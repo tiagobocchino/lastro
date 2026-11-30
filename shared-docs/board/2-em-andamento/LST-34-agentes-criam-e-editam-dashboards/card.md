@@ -14,7 +14,7 @@ especialista: engenheiro-de-dados
 
 - [x] Dashboard em Python (HTML estático, sem custo) gerado pelo agente a partir da gold de uma demanda aprovada
 - [ ] Projeto do Power BI em formato aberto (PBIP/TMDL) gerado pelo agente: modelo, relações e medidas DAX, que abre no Power BI Desktop gratuito
-- [ ] Looker Studio: link de criação (Linking API, gratuita) apontando para a fonte do cliente
+- [x] Looker Studio: link de criação (Linking API, gratuita) apontando para a fonte do cliente (LST-53, 30/11)
 - [x] O agente edita um painel existente a pedido (nova medida, novo visual) sem quebrar o que já existe
 - [x] Toda mudança no painel fica no rastro da demanda
 
@@ -60,7 +60,8 @@ Prints em `evidencias/`.
 ## Falta
 
 1. **Power BI Desktop (Tiago):** baixar o projeto de uma demanda aprovada, abrir o `.pbip` no Desktop e clicar em Atualizar. Os JSON passam nos schemas oficiais, mas o TMDL e o carregamento só o Desktop confirma.
-2. **Looker Studio — bloqueado:** a referência da Linking API só existe em `developers.google.com`, que a rede desta sessão não alcança.
-   - O host foi liberado no ambiente, mas o download foi barrado pelo classificador de permissões, e o leitor de páginas também não resolve o endereço.
-   - Uma fonte de terceiros (antiga) diz que a Linking API não aceita PostgreSQL, só BigQuery, Sheets, Spanner, Analytics, Cloud Storage, Surveys e Search Console.
-   - Não gero link com parâmetro adivinhado. Para fechar este item: ler a referência oficial numa sessão que alcance o site e decidir entre (a) link para um modelo com Google Sheets/BigQuery ou (b) passo a passo do conector PostgreSQL, que já está em `docs/infra/bi.md`.
+2. ~~Looker Studio — bloqueado~~ **resolvido em 30/11 no LST-53:**
+   - a referência oficial da Linking API foi lida;
+   - o caminho escolhido foi a opção (a), um modelo com o conector Planilhas Google ligado à aba `painel_<n>` da planilha do cliente (LST-48);
+   - o link sai do portal (`lastro/looker.py`).
+   - Falta só o Tiago montar os modelos e conferir os totais, o que está registrado no LST-53.
