@@ -2,7 +2,7 @@
 chave: LST-55
 jira: https://adelecrm.atlassian.net/browse/LST-55
 secao: MKT
-status: em-andamento
+status: feito
 especialista: engenheiro-frontend
 ---
 
@@ -64,4 +64,4 @@ especialista: engenheiro-frontend
 - Todos os critérios de aceite estão marcados.
 - Lighthouse no ar depois das imagens em WebP: site 100/100/100/100 no celular, com 184 KB no total.
 - Ajuste de texto pedido pelo Tiago na seção [05] do site: "mapeado em operação real" (d61646c).
-- **Falta:** o "ok" do Tiago para mover o card para Feito.
+- Ok do Tiago em 30/11: card movido para Feito, no Jira e no board.
