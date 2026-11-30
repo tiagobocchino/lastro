@@ -679,7 +679,7 @@ async function telaPainel(did, aviso = "") {
   alvo.innerHTML = `<h2>Dashboard <span class="quem">· versão ${s.versao} de ${e.versoes.length}</span></h2>
     <div class="bloco">
       ${molduraDashboard("p-previa")}
-      <div class="linha-btn"><button class="btn sec" id="p-html">baixar HTML</button><button class="btn sec" id="p-pbi">baixar projeto do Power BI</button><button class="btn sec" id="p-rel">relatório de entrega (Power BI)</button><button class="btn sec" id="p-looker">relatório no Looker Studio</button></div>
+      <div class="linha-btn"><button class="btn sec" id="p-html">baixar HTML</button><button class="btn sec" id="p-pbi">baixar projeto do Power BI</button><button class="btn sec" id="p-rel">relatório de entrega (Power BI)</button><button class="btn sec" id="p-looker">relatório no Looker Studio</button><button class="btn sec" id="p-linhagem">linhagem (Mermaid)</button><button class="btn sec" id="p-notebook">notebook de conferência</button></div>
       <div id="p-looker-op" class="bloco-looker" aria-live="polite"></div>
       <div class="tabela"><table><thead><tr><th>visual</th><th>tipo</th><th>medida</th><th>eixo</th>${pode ? "<th></th>" : ""}</tr></thead><tbody>
         ${s.visuais.map((v) => `<tr><td><code>${esc(v.id)}</code> ${esc(v.titulo)}</td><td>${esc(TIPOS_VISUAL[v.tipo] || v.tipo)}</td><td>${esc(med[v.medida]?.nome || v.medida)}</td><td>${esc(v.eixo || "—")}</td>${pode ? `<td style="text-align:right"><button class="btn sec" data-rem="${esc(v.id)}">remover</button></td>` : ""}</tr>`).join("")}
@@ -703,6 +703,8 @@ async function telaPainel(did, aviso = "") {
   $("#p-pbi").onclick = (ev) => baixarArquivo(`/api/demandas/${did}/painel/powerbi`, ev.target);
   $("#p-rel").onclick = (ev) => baixarArquivo(`/api/demandas/${did}/relatorio/powerbi`, ev.target);
   $("#p-looker").onclick = () => telaLooker(did);
+  $("#p-linhagem").onclick = (ev) => baixarArquivo(`/api/demandas/${did}/painel/linhagem`, ev.target);
+  $("#p-notebook").onclick = (ev) => baixarArquivo(`/api/demandas/${did}/painel/notebook`, ev.target);
   if (!pode) return;
   const mudar = async (corpo) => {
     const botoes = [...document.querySelectorAll("#painel-dem button")];

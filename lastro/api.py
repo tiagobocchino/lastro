@@ -1064,6 +1064,53 @@ def painel_html(did: int, p: Annotated[Plataforma, Depends(plataforma)]) -> File
     return FileResponse(arq, media_type="text/html", filename=f"painel_demanda_{did}.html")
 
 
+def _linhagem_ctx(did: int, s: Sessao, p: Plataforma) -> tuple[dict, dict, dict, str | None]:
+    """Demanda, especificação do painel, valores do painel e a tabela pronta publicada (se o BI estiver ligado)."""
+    from . import paineis
+
+    d, gold, _ = _painel_ctx(did, p)
+    spec = paineis.atual(p.pasta_demanda(did))
+    if not spec:
+        raise HTTPException(409, "crie o painel antes de gerar a linhagem")
+    tabela = None
+    try:
+        bi = AcessoBI(banco, os.environ.get("LASTRO_BANCO_URL", ""))
+        a = bi.acesso(s.tenant)
+        if a and a["ativo"]:
+            tabela = next((t for t in bi.tabelas_publicadas(a["nome"]) if t.startswith(f"painel_{did}_")), None)
+    except BIIndisponivel:
+        pass
+    return d, spec, paineis.dados(spec, gold), tabela
+
+
+@app.get("/api/demandas/{did}/painel/linhagem")
+def painel_linhagem(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> Response:
+    """Linhagem do painel (LST-50) em Markdown com Mermaid: fonte → regras do grill → tabelas → cada visual."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from . import linhagem
+
+    d, spec, valores, tabela = _linhagem_ctx(did, s, p)
+    agora = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y %H:%M")
+    md = linhagem.markdown(d, spec, valores, tabela, agora)
+    p.repo.registrar(s.email, "baixou_linhagem", {"versao": spec["versao"]}, did)
+    return Response(md, media_type="text/markdown; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="linhagem_demanda_{did}.md"'})
+
+
+@app.get("/api/demandas/{did}/painel/notebook")
+def painel_notebook(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> Response:
+    """Notebook de conferência (LST-50): recalcula cada visual do painel com pandas a partir do gold."""
+    from . import linhagem
+
+    d, spec, valores, _ = _linhagem_ctx(did, s, p)
+    nb = linhagem.notebook(d, spec, valores)
+    p.repo.registrar(s.email, "baixou_notebook_conferencia", {"versao": spec["versao"]}, did)
+    return Response(json.dumps(nb, ensure_ascii=False, indent=1), media_type="application/x-ipynb+json",
+                    headers={"Content-Disposition": f'attachment; filename="conferencia_painel_{did}.ipynb"'})
+
+
 @app.get("/api/demandas/{did}/painel/powerbi")
 def painel_powerbi(did: int, request: Request, s: Annotated[Sessao, Depends(sessao)],
                    p: Annotated[Plataforma, Depends(plataforma)], via: str = "https") -> Response:
