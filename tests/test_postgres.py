@@ -850,3 +850,39 @@ def test_looker_por_modelo_pelo_portal(banco_pg, url_pg, monkeypatch, tmp_path: 
     del g.planilhas[pid]["abas"][e["tabela"]]  # o cliente apagou a aba: o portal pede um novo envio em vez de gerar link quebrado
     assert c.post(rota, params={"modelo": "teste"}, headers=adm).status_code == 409
     modulo.banco.fechar()
+
+
+def test_conectar_ao_bi_conferencia_por_tabela_e_erros_conhecidos(banco_pg, url_pg, monkeypatch, tmp_path: Path):
+    """LST-49: o total de controle de cada tabela bate com o SQL direto no BI e ignora id, ano e mês."""
+    import importlib
+
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("LASTRO_HOME", str(tmp_path))
+    monkeypatch.setenv("LASTRO_BANCO_URL", url_pg)
+    import lastro.api as modulo
+
+    modulo = importlib.reload(modulo)
+    t, _, _, did = _empresa_com_gold(banco_pg, carregar())
+    modulo.banco.criar_usuario(t, f"chefe@{t}", "Chefe", "admin", "senha-longa-de-teste")
+    modulo.banco.criar_usuario(t, f"ana@{t}", "Ana", "demandante", "senha-longa-de-teste")
+    c = TestClient(modulo.app)
+
+    def entrar(email: str) -> dict:
+        return {"Authorization": "Bearer " + c.post("/api/login", json={"email": email, "senha": "senha-longa-de-teste"}).json()["token"]}
+
+    adm = entrar(f"chefe@{t}")
+    assert c.get("/api/bi/conferencia", headers=adm).status_code == 409  # BI desligado
+    c.post("/api/bi/credencial", headers=adm)
+    assert c.get("/api/bi/conferencia", headers=entrar(f"ana@{t}")).status_code == 403  # só admin vê o BI
+    r = c.get("/api/bi/conferencia", headers=adm).json()
+    assert set(r["ferramentas"]) == {"powerbi", "datastudio", "postgres"} and r["erros"]
+    tab = next(x for x in r["tabelas"] if x["tabela"].startswith(f"painel_{did}_"))
+    colunas = {x["coluna"]: x["soma"] for x in tab["totais"]}
+    assert "valor_vendido" in colunas and "registros" in colunas and not {"id", "ano", "mes"} & set(colunas)
+    with modulo.banco._dono() as con:
+        esquema = con.execute("SELECT nome FROM interno.bi_acessos WHERE tenant_id = %s", (t,)).fetchone()["nome"]
+        soma, n = con.execute(f'SELECT round(sum(valor_vendido)::numeric, 2), count(*) FROM "{esquema}"."{tab["tabela"]}"').fetchone().values()
+    assert colunas["valor_vendido"] == float(soma) and tab["linhas"] == n == colunas["registros"]
+    assert c.get("/api/bi/erros", params={"texto": "Premium_ASWL_Error"}, headers=adm).json()["erros"][0]["ferramenta"] == "powerbi"
+    modulo.banco.fechar()

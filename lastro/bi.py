@@ -70,6 +70,9 @@ def tipo_pg(tipo_duckdb: str) -> str:
     return TIPOS.get(t, "text")
 
 
+FORA_DO_TOTAL = re.compile(r"(^id$|_id$|^ano$|^mes$|documento|codigo|^cep$|telefone)")  # somar isso não é total de controle
+
+
 @dataclass
 class Tabela:
     nome: str
@@ -344,6 +347,30 @@ class AcessoBI:
         with self.banco._dono() as con:
             r = con.execute(sql.SQL("SELECT {} FROM {}.{}").format(partes, sql.Identifier(esquema), sql.Identifier(tabela))).fetchone()
         return {c: r[c] for c in cols}  # alias por coluna: sem ele todas se chamariam "count" e o dict colapsa
+
+    def totais(self, esquema: str) -> list[dict]:
+        """Total de controle de cada tabela publicada (LST-49): linhas e a soma de cada coluna de valor.
+        Ficam de fora ids, códigos e partes da data, que somados não querem dizer nada."""
+        from psycopg import sql
+
+        numericos = {"bigint", "integer", "smallint", "numeric", "double precision", "real"}
+        with self.banco._dono() as con:
+            cols: dict[str, list[str]] = {}
+            for r in con.execute("SELECT table_name, column_name, data_type FROM information_schema.columns "
+                                 "WHERE table_schema = %s ORDER BY table_name, ordinal_position", (esquema,)):
+                cols.setdefault(r["table_name"], [])
+                if r["data_type"] in numericos and not FORA_DO_TOTAL.search(r["column_name"]):
+                    cols[r["table_name"]].append(r["column_name"])
+            out = []
+            for tabela in self.tabelas_publicadas(esquema):
+                valores = cols.get(tabela, [])
+                partes = [sql.SQL("count(*) AS {}").format(sql.Identifier("__linhas"))]
+                partes += [sql.SQL("round(sum({})::numeric, 2) AS {}").format(sql.Identifier(c), sql.Identifier(c)) for c in valores]
+                r = con.execute(sql.SQL("SELECT {} FROM {}.{}").format(sql.SQL(", ").join(partes), sql.Identifier(esquema),
+                                                                        sql.Identifier(tabela))).fetchone()
+                out.append({"tabela": tabela, "linhas": r["__linhas"],
+                            "totais": [{"coluna": c, "soma": float(r[c]) if r[c] is not None else None} for c in valores]})
+        return out
 
     def marcar_planilha(self, tenant: str, planilha_id: str | None) -> None:
         with self.banco._dono() as con:

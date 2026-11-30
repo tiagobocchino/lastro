@@ -503,38 +503,76 @@ async function telaBI(nova = null, teste = null, chave = null) {
   } else {
     const c = e.conexao;
     const linhas = [["Servidor", c.host], ["Porta", c.porta], ["Banco", c.banco], ["Usuário", c.usuario], ["SSL", c.ssl]];
-    html += `<p class="quem">Use estes dados no conector <b>PostgreSQL</b> do seu BI. Atualizado ${esc(quandoBI(e.publicado_em))}; o Lastro atualiza sozinho depois de cada carga e de cada demanda aprovada.</p>
+    const ferramenta = chave ? ferramentaBI("powerbi") : ferramentaBI();  // chave recém-gerada: mostra onde ela é usada
+    const aba = (id, rotulo) => `<button class="btn sec" type="button" role="tab" data-ferramenta="${id}" aria-selected="${ferramenta === id}" aria-controls="bi-f-${id}">${rotulo}</button>`;
+    html += `<p class="quem">Escolha onde vai montar os relatórios: cada ferramenta tem os seus passos e arquivos. Atualizado ${esc(quandoBI(e.publicado_em))}; o Lastro atualiza sozinho depois de cada carga e de cada demanda aprovada.</p>
       ${teste ? `<p class="${teste.ok ? "ok" : "erro"}"><b>${teste.ok ? "Testado:" : "Atenção:"}</b> ${esc(teste.detalhe)}</p>` : ""}
       ${nova ? `<div class="bloco" style="background:var(--sup-2)"><p><b>Senha do BI</b> (aparece só agora; guarde no gerenciador de senhas ou cole direto no BI):</p>
         <div class="linha-btn" style="align-items:center"><code id="bi-senha" style="overflow-wrap:anywhere">${esc(nova.senha)}</code><button class="btn sec" id="bi-copiar-senha" type="button">copiar</button></div></div>` : ""}
-      <div class="tabela"><table class="contrato"><tbody>${linhas.map(([k, v], i) => `<tr><th>${k}</th><td><code id="bi-v${i}">${esc(v)}</code></td><td style="text-align:right"><button class="btn sec" data-copia="${i}">copiar</button></td></tr>`).join("")}</tbody></table></div>
-      <h2 style="margin:6px 0 0">Tabelas no BI</h2>
-      ${e.tabelas.length ? `<div class="tabela"><table><thead><tr><th>tabela</th><th>de onde vem</th><th>linhas</th></tr></thead><tbody>${e.tabelas.map((t) => `<tr><td><code>${esc(t.tabela)}</code></td><td>${esc(t.origem)}</td><td class="n">${t.mantida ? "mantida (arquivo fora do servidor)" : num(t.linhas)}</td></tr>`).join("")}</tbody></table></div>`
+      <div class="linha-btn abas-bi" role="tablist" aria-label="Ferramenta de BI">${aba("powerbi", "Power BI")}${aba("datastudio", "Data Studio")}${aba("postgres", "Outro (Postgres)")}</div>
+
+      <section id="bi-f-powerbi" role="tabpanel" ${ferramenta === "powerbi" ? "" : "hidden"}>
+        <h2 style="margin:6px 0 0">Power BI sem certificado e sem gateway</h2>
+        <ol class="quem passos-bi">
+          <li>Gere a <b>chave de leitura</b> abaixo e guarde como senha. Chave ${e.chave_ativa ? `ativa desde ${esc(quandoBI(e.chave_criada_em))}, último uso ${esc(quandoBI(e.chave_usada_em))}` : "ainda não gerada"}.</li>
+          <li>No painel de cada demanda, baixe o <b>projeto do Power BI</b> ou o <b>relatório de entrega</b> (várias páginas, pronto para o cliente).</li>
+          <li>Abra o <code>.pbip</code> no Power BI Desktop e cole a chave no parâmetro <code>ChaveLastro</code>. Se ele pedir credencial, escolha <b>Anônimo</b>: quem autentica é a chave.</li>
+          <li>Publique. No Power BI Service a atualização agendada funciona sem gateway (fonte Web, conexão de nuvem).</li></ol>
+        ${chave ? `<div class="bloco" style="background:var(--sup-2)"><p><b>Chave de leitura</b> (aparece só agora; cole no parâmetro <code>ChaveLastro</code> do projeto e guarde como senha):</p>
+          <div class="linha-btn" style="align-items:center"><code id="bi-chave" style="overflow-wrap:anywhere">${esc(chave.chave)}</code><button class="btn sec" id="bi-copiar-chave" type="button">copiar</button></div>
+          <p class="quem">Endereço: <code style="overflow-wrap:anywhere">${esc(chave.base)}</code> · cabeçalho <code>${esc(chave.cabecalho)}</code></p></div>` : ""}
+        <div class="linha-btn"><button class="btn sec" id="bi-chave-gerar">${e.chave_ativa ? "trocar a chave" : "gerar a chave de leitura"}</button>${e.chave_ativa ? `<button class="btn sec" id="bi-chave-revogar">revogar a chave</button>` : ""}</div>
+      </section>
+
+      <section id="bi-f-datastudio" role="tabpanel" ${ferramenta === "datastudio" ? "" : "hidden"}>
+        <h2 style="margin:6px 0 0">Data Studio pela planilha Google</h2>
+        ${e.planilha?.autorizada
+          ? `<p class="quem">As tabelas prontas (<code>painel_…</code>) vão para uma planilha no <b>seu</b> Google Drive a cada publicação. ${e.planilha.url ? `Última atualização ${esc(quandoBI(e.planilha.enviada_em))}: <a href="${esc(e.planilha.url)}" target="_blank" rel="noopener">abrir a planilha</a>.` : "Ainda não enviada."}</p>
+             <div class="linha-btn"><button class="btn sec" id="bi-planilha-enviar">enviar agora</button><button class="btn sec" id="bi-planilha-sair">desconectar</button></div>`
+          : `<p class="quem">Autorize o Google uma vez: o Lastro cria uma planilha no seu Drive e só enxerga essa planilha (permissão <i>drive.file</i>). Sem senha de banco e sem certificado.</p>
+             <div class="linha-btn"><button class="btn sec" id="bi-planilha-autorizar">conectar minha conta Google</button></div>`}
+        <ol class="quem passos-bi">
+          <li>No Data Studio: <b>Criar → Fonte de dados → Planilhas Google</b>.</li>
+          <li>Escolha a planilha do Lastro e a aba <code>painel_…</code> da demanda; deixe "usar a primeira linha como cabeçalho".</li>
+          <li><b>Conectar</b>. Some a coluna <code>registros</code> para contar.</li></ol>
+        <p class="quem">Atalho: no painel da demanda, <b>relatório no Looker Studio</b> copia um relatório pronto já ligado à aba certa.</p>
+      </section>
+
+      <section id="bi-f-postgres" role="tabpanel" ${ferramenta === "postgres" ? "" : "hidden"}>
+        <h2 style="margin:6px 0 0">Postgres (avançado)</h2>
+        <p class="quem">Para Metabase, DBeaver, Power BI em DirectQuery ou qualquer BI com conector <b>PostgreSQL</b>. Só leitura e só a sua empresa. Exige SSL com o certificado do Supabase.</p>
+        <div class="tabela"><table class="contrato"><tbody>${linhas.map(([k, v], i) => `<tr><th>${k}</th><td><code id="bi-v${i}" style="overflow-wrap:anywhere">${esc(v)}</code></td><td style="text-align:right"><button class="btn sec" data-copia="${i}">copiar</button></td></tr>`).join("")}</tbody></table></div>
+        <div class="linha-btn"><button class="btn sec" id="bi-trocar">trocar a senha</button></div>
+        <details><summary>Como conectar (Power BI, Looker Studio, Metabase)</summary><ul class="quem">
+          <li><b>Power BI Desktop</b>: Obter dados → Banco de dados PostgreSQL → servidor <code>${esc(c.host)}:${esc(c.porta)}</code>, banco <code>${esc(c.banco)}</code> → usuário e senha acima. As tabelas <code>d…_fato</code> e <code>d…_dim_…</code> já formam um esquema estrela.</li>
+          <li><b>Looker Studio</b>: Adicionar dados → PostgreSQL → preencha os campos acima, marque "Ativar SSL" e envie o certificado do servidor.</li>
+          <li><b>Metabase</b>: Admin → Bancos de dados → Adicionar → PostgreSQL, com os mesmos dados e SSL.</li></ul></details>
+      </section>
+
+      <h2 style="margin:6px 0 0">Tabelas no BI e conferência</h2>
+      <p class="quem">Compare o total de controle com o cartão do seu relatório: se bater, a conexão está certa.</p>
+      ${e.tabelas.length ? `<div class="tabela"><table class="conferencia-bi"><thead><tr><th>tabela · de onde vem</th><th>linhas</th><th>total de controle</th></tr></thead><tbody>${e.tabelas.map((t) => `<tr><td><code>${esc(t.tabela)}</code><br><span class="quem">${esc(t.origem)}</span></td><td class="n">${t.mantida ? "mantida (arquivo fora do servidor)" : num(t.linhas)}</td><td data-total="${esc(t.tabela)}" class="quem">…</td></tr>`).join("")}</tbody></table></div>`
         : `<p class="quem">Nada publicado ainda. Envie uma fonte ou aprove uma demanda e clique em publicar.</p>`}
       <p class="erro-msg" id="bi-msg" role="status"></p>
-      <div class="linha-btn"><button class="btn" id="bi-publicar">publicar agora</button><button class="btn sec" id="bi-trocar">trocar a senha</button><button class="btn sec" id="bi-desligar">desligar</button></div>
-      <h2 style="margin:6px 0 0">Power BI sem certificado e sem gateway (recomendado)</h2>
-      <p class="quem">O projeto do Power BI baixado no painel da demanda lê estas tabelas pela internet, com uma <b>chave de leitura</b>: não precisa do certificado do banco nem de gateway, e a atualização agendada funciona no Power BI Service. Chave ${e.chave_ativa ? `ativa desde ${esc(quandoBI(e.chave_criada_em))}, último uso ${esc(quandoBI(e.chave_usada_em))}` : "ainda não gerada"}.</p>
-      ${chave ? `<div class="bloco" style="background:var(--sup-2)"><p><b>Chave de leitura</b> (aparece só agora; cole no parâmetro <code>ChaveLastro</code> do projeto e guarde como senha):</p>
-        <div class="linha-btn" style="align-items:center"><code id="bi-chave" style="overflow-wrap:anywhere">${esc(chave.chave)}</code><button class="btn sec" id="bi-copiar-chave" type="button">copiar</button></div>
-        <p class="quem">Endereço: <code>${esc(chave.base)}</code> · cabeçalho <code>${esc(chave.cabecalho)}</code></p></div>` : ""}
-      <h2 style="margin:6px 0 0">Data Studio pela planilha Google</h2>
-      ${e.planilha?.autorizada
-        ? `<p class="quem">As tabelas prontas (<code>painel_…</code>) vão para uma planilha no <b>seu</b> Google Drive a cada publicação; no Data Studio use o conector <b>Planilhas Google</b>, sem senha de banco nem certificado. ${e.planilha.url ? `Última atualização ${esc(quandoBI(e.planilha.enviada_em))}: <a href="${esc(e.planilha.url)}" target="_blank" rel="noopener">abrir a planilha</a>.` : "Ainda não enviada."}</p>
-           <div class="linha-btn"><button class="btn sec" id="bi-planilha-enviar">enviar agora</button><button class="btn sec" id="bi-planilha-sair">desconectar</button></div>`
-        : `<p class="quem">Quer o Data Studio sem senha de banco nem certificado? Autorize o Google uma vez: o Lastro cria uma planilha no seu Drive e só enxerga essa planilha (permissão <i>drive.file</i>).</p>
-           <div class="linha-btn"><button class="btn sec" id="bi-planilha-autorizar">conectar minha conta Google</button></div>`}
-      <div class="linha-btn"><button class="btn sec" id="bi-chave-gerar">${e.chave_ativa ? "trocar a chave" : "gerar a chave de leitura"}</button>${e.chave_ativa ? `<button class="btn sec" id="bi-chave-revogar">revogar a chave</button>` : ""}</div>
-      <details><summary>Como conectar (Power BI, Looker Studio, Metabase)</summary><ul class="quem">
-        <li><b>Power BI Desktop</b> (gratuito): Obter dados → Banco de dados PostgreSQL → servidor <code>${esc(c.host)}:${esc(c.porta)}</code>, banco <code>${esc(c.banco)}</code> → usuário e senha acima. As tabelas <code>d…_fato</code> e <code>d…_dim_…</code> já formam um esquema estrela.</li>
-        <li><b>Looker Studio</b>: Adicionar dados → PostgreSQL → preencha os campos acima e marque "Ativar SSL".</li>
-        <li><b>Metabase</b>: Admin → Bancos de dados → Adicionar → PostgreSQL, com os mesmos dados e SSL.</li></ul></details>`;
+      <div class="linha-btn"><button class="btn" id="bi-publicar">publicar agora</button><button class="btn sec" id="bi-desligar">desligar</button></div>
+
+      <h2 style="margin:6px 0 0">Deu erro?</h2>
+      <form id="bi-erro-busca" class="linha-btn" style="align-items:end"><label for="bi-erro-texto" style="flex:1 1 220px">Cole a mensagem que apareceu<input id="bi-erro-texto" type="text" autocomplete="off"></label><button class="btn sec" type="submit">procurar</button></form>
+      <div id="bi-erros" aria-live="polite"></div>`;
   }
   alvo.innerHTML = html + `</div><div id="exportar"></div>`;
   await telaExportar($("#exportar"));
   const acao = async (botao, fazer) => { botao.disabled = true; try { await fazer(); } catch (err) { $("#bi-msg") ? ($("#bi-msg").textContent = err.message) : alert(err.message); botao.disabled = false; } };
   if ($("#bi-ligar")) $("#bi-ligar").onclick = (ev) => acao(ev.target, async () => { const r = await (await api("/api/bi/credencial", { method: "POST" })).json(); await telaBI(r.credencial, r.teste); });
   if (!e.ligado) return;
+  document.querySelectorAll("[data-ferramenta]").forEach((b) => (b.onclick = () => { ferramentaBI(b.dataset.ferramenta); mostrarFerramentaBI(); }));
+  mostrarFerramentaBI();
+  conferenciaBI();
+  $("#bi-erro-busca").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const r = await (await api(`/api/bi/erros?texto=${encodeURIComponent($("#bi-erro-texto").value)}`)).json();
+    $("#bi-erros").innerHTML = r.erros.length ? listaErrosBI(r.erros) : `<p class="quem">Não reconheci essa mensagem. Veja a lista da ferramenta abaixo ou fale com o suporte do Lastro.</p>`;
+  };
   document.querySelectorAll("[data-copia]").forEach((b) => (b.onclick = () => copiar(b, $(`#bi-v${b.dataset.copia}`).textContent, $(`#bi-v${b.dataset.copia}`))));
   if (nova) $("#bi-copiar-senha").onclick = (ev) => copiar(ev.target, nova.senha, $("#bi-senha"));
   $("#bi-publicar").onclick = (ev) => acao(ev.target, async () => { const r = await (await api("/api/bi/publicar", { method: "POST" })).json(); await telaBI(); if (r.avisos.length) $("#bi-msg").textContent = r.avisos.join(" · "); });
@@ -758,4 +796,34 @@ async function telaLooker(did) {
       finally { b.disabled = false; }
     }));
   } catch (err) { alvo.innerHTML = `<p class="erro-msg">${esc(err.message)}</p>`; }
+}
+
+// LST-49: a ferramenta escolhida na tela "Conectar ao BI" fica lembrada neste navegador (só conveniência).
+function ferramentaBI(nova) {
+  try { if (nova) localStorage.setItem("lastro.bi.ferramenta", nova); return localStorage.getItem("lastro.bi.ferramenta") || "powerbi"; }
+  catch { return nova || "powerbi"; }
+}
+
+let dadosConferenciaBI = null;
+
+function mostrarFerramentaBI() {
+  const f = ferramentaBI();
+  document.querySelectorAll("[data-ferramenta]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.ferramenta === f)));
+  document.querySelectorAll('[id^="bi-f-"]').forEach((s) => (s.hidden = s.id !== `bi-f-${f}`));
+  if (dadosConferenciaBI && !$("#bi-erro-texto")?.value) $("#bi-erros").innerHTML = listaErrosBI(dadosConferenciaBI.erros.filter((x) => x.ferramenta === f));
+}
+
+function listaErrosBI(erros) {
+  return `<ul class="erros-bi">${erros.map((x) => `<li><p><b>${esc(x.mensagem)}</b></p><p class="quem"><b>Por quê:</b> ${esc(x.causa)}</p><p class="quem"><b>O que fazer:</b> ${esc(x.correcao)}</p></li>`).join("")}</ul>`;
+}
+
+async function conferenciaBI() {
+  try {
+    dadosConferenciaBI = await (await api("/api/bi/conferencia")).json();
+    for (const t of dadosConferenciaBI.tabelas) {
+      const cel = document.querySelector(`[data-total="${CSS.escape(t.tabela)}"]`);
+      if (cel) cel.innerHTML = t.totais.length ? t.totais.map((x) => `${esc(x.coluna)} <b class="n">${x.soma === null ? "vazio" : num(x.soma)}</b>`).join("<br>") : "—";
+    }
+    mostrarFerramentaBI();
+  } catch (err) { document.querySelectorAll("[data-total]").forEach((c) => (c.textContent = "não consegui somar")); }
 }

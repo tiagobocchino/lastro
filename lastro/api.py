@@ -652,6 +652,27 @@ def estado_bi(s: Annotated[Sessao, Depends(sessao)]) -> dict:
     return _estado_bi(bi, s.tenant)
 
 
+@app.get("/api/bi/conferencia")
+def conferencia_bi(s: Annotated[Sessao, Depends(sessao)]) -> dict:
+    """Tela "Conectar ao BI" (LST-49): total de controle por tabela publicada e os erros conhecidos por ferramenta."""
+    from . import bi_erros
+
+    _papel(s, {"admin"})
+    bi = _bi()
+    a = bi.acesso(s.tenant)
+    if not a or not a["ativo"]:
+        raise HTTPException(409, "ligue o BI da empresa para conferir as tabelas")
+    return {"tabelas": bi.totais(a["nome"]), "ferramentas": bi_erros.FERRAMENTAS, "erros": bi_erros.ERROS}
+
+
+@app.get("/api/bi/erros")
+def buscar_erro_bi(texto: str, s: Annotated[Sessao, Depends(sessao)]) -> dict:
+    """Colei a mensagem do BI: o que faço? Devolve os erros conhecidos que batem com o texto."""
+    from . import bi_erros
+
+    return {"erros": bi_erros.buscar(texto[:2000])}
+
+
 @app.post("/api/bi/credencial")
 def credencial_bi(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     """Liga o BI ou troca a senha. A senha volta só nesta resposta."""
