@@ -787,3 +787,66 @@ def test_relatorio_powerbi_de_entrega_pelo_portal(banco_pg, url_pg, monkeypatch,
         f"Lastro_relatorio_{did}.SemanticModel/definition/expressions.tmdl").decode()
     assert any(n.endswith("pages/visao_geral/page.json") for n in z.namelist())
     modulo.banco.fechar()
+
+
+def test_looker_por_modelo_pelo_portal(banco_pg, url_pg, monkeypatch, tmp_path: Path):
+    """LST-53: o link só sai com modelo cadastrado, colunas que o modelo usa e a aba da demanda na planilha do cliente."""
+    import importlib
+    from urllib.parse import parse_qs, urlsplit
+
+    import httpx
+    from fastapi.testclient import TestClient
+
+    from tests.google_falso import GoogleFalso
+
+    monkeypatch.setenv("LASTRO_HOME", str(tmp_path))
+    monkeypatch.setenv("LASTRO_BANCO_URL", url_pg)
+    monkeypatch.setenv("LASTRO_OAUTH_GOOGLE_SHEETS_CLIENT_ID", "app-google")
+    monkeypatch.setenv("LASTRO_OAUTH_GOOGLE_SHEETS_CLIENT_SECRET", "segredo-google")
+    for chave in ("VENDAS", "FUNIL", "PRODUTOS", "RH"):
+        monkeypatch.delenv(f"LASTRO_LOOKER_{chave}", raising=False)
+    import lastro.api as modulo
+
+    modulo = importlib.reload(modulo)
+    g = GoogleFalso()
+    monkeypatch.setattr(modulo, "_cliente_oauth", lambda: httpx.Client(transport=g.transporte()))
+    t, _, _, did = _empresa_com_gold(banco_pg, carregar())
+    modulo.banco.criar_usuario(t, f"chefe@{t}", "Chefe", "admin", "senha-longa-de-teste")
+    c = TestClient(modulo.app)
+    adm = {"Authorization": "Bearer " + c.post("/api/login", json={"email": f"chefe@{t}", "senha": "senha-longa-de-teste"}).json()["token"]}
+    rota = f"/api/demandas/{did}/relatorio/looker"
+    assert c.get(rota, headers=adm).status_code == 409  # BI desligado
+    c.post("/api/bi/credencial", headers=adm)
+    e = c.get(rota, headers=adm).json()
+    assert e["tabela"].startswith(f"painel_{did}_") and e["planilha"] == {"autorizada": False, "enviada": False}
+    # exemplo de orçamentos não tem vendedor_nome nem valores_produtos: nenhum modelo da gimi serve, e o portal diz por quê
+    assert all(not m["serve"] and m["faltam"] for m in e["modelos"])
+    assert c.post(rota, params={"modelo": "vendas"}, headers=adm).status_code == 409
+    assert c.post(rota, params={"modelo": "inexistente"}, headers=adm).status_code == 404
+
+    # um modelo que só usa o que a tabela tem, cadastrado com o link colado do navegador
+    from lastro import looker
+
+    with modulo.banco._dono() as con:
+        cols = {x["column_name"] for x in con.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_name = %s", (e["tabela"],))}
+    teste = looker.Modelo("teste", "Teste", "teste", frozenset({"registros"} & cols), (looker.Pagina("P", ("Cartão: registros",)),), ())
+    monkeypatch.setitem(looker.MODELOS, "teste", teste)
+    assert c.post(rota, params={"modelo": "teste"}, headers=adm).status_code == 409  # não cadastrado
+    monkeypatch.setenv("LASTRO_LOOKER_TESTE", "https://lookerstudio.google.com/reporting/AbCdEfGh123456/page/p_x")
+    r = c.post(rota, params={"modelo": "teste"}, headers=adm)
+    assert r.status_code == 409 and "planilha" in r.json()["detail"]  # sem a conta Google
+
+    url = c.post("/api/bi/planilha/autorizar", headers=adm).json()["url"]
+    c.get("/oauth/retorno", params={"code": "codigo", "state": parse_qs(url.split("?", 1)[1])["state"][0]}, follow_redirects=False)
+    pid = c.get("/api/bi", headers=adm).json()["planilha"]["id"]
+    r = c.post(rota, params={"modelo": "teste"}, headers=adm)
+    assert r.status_code == 200, r.text
+    q = {k: v[0] for k, v in parse_qs(urlsplit(r.json()["url"]).query).items()}
+    aba = g.planilhas[pid]["abas"][e["tabela"]]
+    assert q["c.reportId"] == "AbCdEfGh123456" and q["ds.ds0.spreadsheetId"] == pid and q["ds.ds0.worksheetId"] == str(aba["id"])
+    assert q["ds.ds0.connector"] == "googleSheets" and q["c.mode"] == "edit"
+
+    del g.planilhas[pid]["abas"][e["tabela"]]  # o cliente apagou a aba: o portal pede um novo envio em vez de gerar link quebrado
+    assert c.post(rota, params={"modelo": "teste"}, headers=adm).status_code == 409
+    modulo.banco.fechar()

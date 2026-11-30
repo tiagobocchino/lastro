@@ -10,7 +10,7 @@ import os
 import re
 import time
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import httpx
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
@@ -756,22 +756,29 @@ def _enviar_planilha(tenant: str, email: str = "lastro") -> dict:
         raise BIIndisponivel("ligue o BI da empresa antes de enviar para a planilha")
     http = _cliente_oauth()
     try:
-        g = oauth.GerenteToken(planilha_bi.CONTRATO, oauth.app_do_ambiente(planilha_bi.CONTRATO["app_oauth"], ""),
-                               cofre, tenant, planilha_bi.SAAS, http)
-
-        def token(forcar: bool = False) -> str:
-            if forcar:
-                g.forcar_renovacao()
-            return g.token()
-
         tabelas = {t: bi.linhas(a["nome"], t) for t in bi.tabelas_publicadas(a["nome"]) if t.startswith(planilha_bi.PREFIXO)}
         agora = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y %H:%M")
-        r = planilha_bi.enviar(planilha_bi.Planilha(http, token), tabelas, a.get("planilha_id"), f"Lastro · BI · {tenant}", agora)
+        r = planilha_bi.enviar(_planilha_google(tenant, http), tabelas, a.get("planilha_id"), f"Lastro · BI · {tenant}", agora)
     finally:
         http.close()
     bi.marcar_planilha(tenant, r["planilha_id"])
     banco.repo(tenant, email, "admin").registrar(email, "enviou_planilha_bi", {"abas": len(r["abas"]), "avisos": r["avisos"]})
     return r
+
+
+def _planilha_google(tenant: str, http: Any) -> Any:
+    """Cliente da Sheets API com o token da empresa (renova sozinho)."""
+    from . import planilha_bi
+
+    g = oauth.GerenteToken(planilha_bi.CONTRATO, oauth.app_do_ambiente(planilha_bi.CONTRATO["app_oauth"], ""),
+                           cofre, tenant, planilha_bi.SAAS, http)
+
+    def token(forcar: bool = False) -> str:
+        if forcar:
+            g.forcar_renovacao()
+        return g.token()
+
+    return planilha_bi.Planilha(http, token)
 
 
 def _planilha_autorizada(tenant: str) -> bool:
@@ -1105,6 +1112,65 @@ def relatorio_powerbi(did: int, request: Request, s: Annotated[Sessao, Depends(s
     p.repo.registrar(s.email, "baixou_relatorio_powerbi", {"tabela": tabela}, did)
     return Response(buf.getvalue(), media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="lastro_relatorio_{did}_powerbi.zip"'})
+
+
+# ---- Looker Studio por modelo (LST-53): link da Linking API para a aba da demanda na planilha do cliente ------
+
+def _looker_ctx(did: int, s: Sessao, p: Plataforma) -> tuple[dict, dict, str, set[str]]:
+    d = p.repo.demanda(did)
+    if not d:
+        raise HTTPException(404, "demanda não encontrada")
+    if d["status"] != "aprovada":
+        raise HTTPException(409, "o relatório de entrega sai só de demanda aprovada")
+    bi = _bi()
+    a = bi.acesso(s.tenant)
+    if not a or not a["ativo"]:
+        raise HTTPException(409, "ligue o BI da empresa: o relatório lê a tabela pronta publicada nele")
+    tabela = next((t for t in bi.tabelas_publicadas(a["nome"]) if t.startswith(f"painel_{did}_")), None)
+    if not tabela:
+        raise HTTPException(409, "a tabela pronta desta demanda ainda não foi publicada: clique em publicar no BI")
+    return d, a, tabela, {c for c, _ in bi.colunas(a["nome"], tabela)}
+
+
+@app.get("/api/demandas/{did}/relatorio/looker")
+def looker_modelos(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """Modelos do Looker Studio que servem para a tabela pronta desta demanda e se a planilha do cliente está pronta."""
+    from . import looker
+
+    _, a, tabela, cols = _looker_ctx(did, s, p)
+    return {"tabela": tabela, "modelos": looker.compativeis(cols),
+            "planilha": {"autorizada": _planilha_autorizada(s.tenant), "enviada": bool(a.get("planilha_id"))}}
+
+
+@app.post("/api/demandas/{did}/relatorio/looker")
+def looker_link(did: int, modelo: str, s: Annotated[Sessao, Depends(sessao)],
+                p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """Link que copia o modelo no Looker Studio de quem clica, já ligado à aba da demanda na planilha do cliente."""
+    from . import looker, planilha_bi
+
+    m = looker.MODELOS.get(modelo)
+    if not m:
+        raise HTTPException(404, "modelo desconhecido")
+    _, a, tabela, cols = _looker_ctx(did, s, p)
+    if faltam := m.faltam(cols):
+        raise HTTPException(409, f"o modelo {m.titulo} usa colunas que esta tabela não tem: {', '.join(faltam)}")
+    rid = m.report_id()
+    if not rid:
+        raise HTTPException(409, f"o modelo {m.titulo} ainda não foi cadastrado no Lastro ({m.variavel})")
+    if not _planilha_autorizada(s.tenant) or not a.get("planilha_id"):
+        raise HTTPException(409, "conecte a conta Google e envie as tabelas para a planilha (aba BI) antes de abrir no Looker")
+    http = _cliente_oauth()
+    try:
+        abas = _planilha_google(s.tenant, http).abas(a["planilha_id"])
+    except (oauth.Credencial, planilha_bi.ErroPlanilha) as e:
+        raise HTTPException(502, str(e)) from e
+    finally:
+        http.close()
+    if abas is None or tabela not in abas:
+        raise HTTPException(409, "a aba desta demanda não está na planilha: clique em enviar agora na aba BI")
+    url = looker.link(m, rid, a["planilha_id"], abas[tabela], f"Lastro · {m.titulo} · demanda {did}")
+    p.repo.registrar(s.email, "abriu_looker", {"modelo": m.chave, "tabela": tabela}, did)
+    return {"url": url, "modelo": m.chave, "aba": tabela}
 
 
 # ---- Demonstração do site (LST-39, ADR 0010) ------------------------------------------------

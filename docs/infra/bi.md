@@ -91,6 +91,17 @@ Detalhes:
 
 ## Looker Studio, agora chamado Data Studio (gratuito)
 
+### Relatório pronto por modelo (LST-53)
+
+O caminho com menos passos para o cliente: o Tiago monta um **modelo** por tipo de relatório (vendas por vendedor, funil, produtos, RH), seguindo `docs/looker/roteiro-modelos.md`, e cadastra o link de cada modelo no Render (`LASTRO_LOOKER_VENDAS`, `_FUNIL`, `_PRODUTOS`, `_RH`; vale o link inteiro ou só o ID). No portal, o botão **relatório no Looker Studio** da demanda:
+
+- lista os modelos e diz quais servem para a tabela pronta, com as colunas que faltam nos que não servem;
+- gera o link da [Linking API](https://developers.google.com/looker-studio/integrate/linking-api), que copia o modelo para o Looker Studio de quem clica, já ligado à aba `painel_<id>_…` da planilha Google do cliente (fonte `ds0`, conector Planilhas Google);
+- exige a planilha conectada e enviada (seção acima); se a aba sumiu, pede um novo envio em vez de gerar um link quebrado.
+
+O modelo precisa estar compartilhado como "qualquer pessoa com o link pode ver". Campo calculado fica no gráfico, nunca na fonte: o link troca a fonte inteira.
+
+
 Passos conferidos na documentação oficial (`docs/infra/fontes/datastudio-connect-to-postgresql.txt`).
 
 1. Em https://lookerstudio.google.com: **Criar → Fonte de dados → PostgreSQL**. Autorize, se ele pedir.

@@ -641,7 +641,8 @@ async function telaPainel(did, aviso = "") {
   alvo.innerHTML = `<h2>Dashboard <span class="quem">· versão ${s.versao} de ${e.versoes.length}</span></h2>
     <div class="bloco">
       ${molduraDashboard("p-previa")}
-      <div class="linha-btn"><button class="btn sec" id="p-html">baixar HTML</button><button class="btn sec" id="p-pbi">baixar projeto do Power BI</button><button class="btn sec" id="p-rel">relatório de entrega (Power BI)</button></div>
+      <div class="linha-btn"><button class="btn sec" id="p-html">baixar HTML</button><button class="btn sec" id="p-pbi">baixar projeto do Power BI</button><button class="btn sec" id="p-rel">relatório de entrega (Power BI)</button><button class="btn sec" id="p-looker">relatório no Looker Studio</button></div>
+      <div id="p-looker-op" class="bloco-looker" aria-live="polite"></div>
       <div class="tabela"><table><thead><tr><th>visual</th><th>tipo</th><th>medida</th><th>eixo</th>${pode ? "<th></th>" : ""}</tr></thead><tbody>
         ${s.visuais.map((v) => `<tr><td><code>${esc(v.id)}</code> ${esc(v.titulo)}</td><td>${esc(TIPOS_VISUAL[v.tipo] || v.tipo)}</td><td>${esc(med[v.medida]?.nome || v.medida)}</td><td>${esc(v.eixo || "—")}</td>${pode ? `<td style="text-align:right"><button class="btn sec" data-rem="${esc(v.id)}">remover</button></td>` : ""}</tr>`).join("")}
       </tbody></table></div>
@@ -663,6 +664,7 @@ async function telaPainel(did, aviso = "") {
   $("#p-html").onclick = (ev) => baixarArquivo(`/api/demandas/${did}/painel/html`, ev.target);
   $("#p-pbi").onclick = (ev) => baixarArquivo(`/api/demandas/${did}/painel/powerbi`, ev.target);
   $("#p-rel").onclick = (ev) => baixarArquivo(`/api/demandas/${did}/relatorio/powerbi`, ev.target);
+  $("#p-looker").onclick = () => telaLooker(did);
   if (!pode) return;
   const mudar = async (corpo) => {
     const botoes = [...document.querySelectorAll("#painel-dem button")];
@@ -728,4 +730,32 @@ async function telaConversa(did, aviso = "") {
     try { await api(`/api/demandas/${did}/conversa/${b.dataset.rev}/revisao`, { method: "POST", json: { aprovado: b.dataset.ok === "1", parecer: "" } }); await telaConversa(did, "ok:Revisão registrada no rastro."); }
     catch (err) { $("#c-msg").textContent = err.message; }
   }));
+}
+
+// LST-53: Looker Studio por modelo. O Lastro confere as colunas e gera o link da Linking API para a aba da demanda.
+async function telaLooker(did) {
+  const alvo = $("#p-looker-op");
+  alvo.innerHTML = `<p class="quem">conferindo os modelos…</p>`;
+  try {
+    const e = await (await api(`/api/demandas/${did}/relatorio/looker`)).json();
+    const planilhaOk = e.planilha.autorizada && e.planilha.enviada;
+    const linhas = e.modelos.map((m) => {
+      if (!m.serve) return `<li><b>${esc(m.titulo)}</b>: não serve para esta tabela (faltam ${esc(m.faltam.join(", "))})</li>`;
+      if (!m.cadastrado) return `<li><b>${esc(m.titulo)}</b>: o modelo ainda não foi cadastrado no Lastro</li>`;
+      return `<li><b>${esc(m.titulo)}</b> <button class="btn sec" data-looker="${esc(m.chave)}" ${planilhaOk ? "" : "disabled"}>gerar link</button></li>`;
+    }).join("");
+    alvo.innerHTML = `<p class="quem">O link copia o modelo para o <b>seu</b> Looker Studio, já ligado à aba <code>${esc(e.tabela)}</code> da sua planilha Google.</p>
+      ${planilhaOk ? "" : `<p class="erro-msg">Conecte a conta Google e envie as tabelas para a planilha na aba BI antes de gerar o link.</p>`}
+      <ul class="lista-looker">${linhas}</ul><p id="p-looker-msg" role="status"></p>`;
+    alvo.querySelectorAll("[data-looker]").forEach((b) => (b.onclick = async () => {
+      const msg = $("#p-looker-msg");
+      b.disabled = true; msg.className = "quem"; msg.textContent = "gerando o link…";
+      try {
+        const r = await (await api(`/api/demandas/${did}/relatorio/looker?modelo=${encodeURIComponent(b.dataset.looker)}`, { method: "POST" })).json();
+        msg.className = "ok";
+        msg.innerHTML = `<a href="${esc(r.url)}" target="_blank" rel="noopener">abrir no Looker Studio</a> · confira o total com o da tabela de conferência.`;
+      } catch (err) { msg.className = "erro-msg"; msg.textContent = err.message; }
+      finally { b.disabled = false; }
+    }));
+  } catch (err) { alvo.innerHTML = `<p class="erro-msg">${esc(err.message)}</p>`; }
 }
