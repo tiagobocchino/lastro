@@ -155,6 +155,14 @@ def executar(banco: Any, cofre: Any, cfg: Any, carga: dict, agora: float | None 
     repo.atualizar_carga(carga["id"], ultima_execucao=agora, dia_cota=hoje,
                          chamadas_no_dia=gasto_meu + resultado["chamadas"], **campos)
     repo.registrar("agendador", "executou_carga", {k: v for k, v in resultado.items() if k != "tenant"})
+    if resultado.get("status") == "ok":  # LST-64: os indicadores que usam esta fonte acompanham a carga
+        try:
+            from . import indicadores
+            from .servico import Plataforma
+
+            resultado["indicadores"] = indicadores.atualizar_empresa(Plataforma(cfg, repo), carga["fonte_id"])
+        except Exception as e:  # noqa: BLE001  (a carga valeu; o indicador aparece com aviso na próxima)
+            resultado["aviso"] = (resultado.get("aviso", "") + f" Indicadores não recalcularam: {type(e).__name__}.").strip()
     if espelho:
         try:
             espelho.sincronizar(pasta, carga["tenant_id"])

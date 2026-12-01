@@ -86,57 +86,64 @@ class Arquiteto(Agente):
         return modelo
 
 
+def etapas_pipeline(m: dict, perfil: dict) -> list[tuple[str, str]]:
+    """O SQL do pipeline (bronze → silver → dimensões → fato) a partir do modelo aprovado e do perfil das colunas.
+    Puro e determinístico: o Engenheiro usa na análise e os indicadores (LST-64) reaplicam as mesmas regras aos dados
+    novos da fonte, sem rodar agente e sem tocar no gold aprovado."""
+    etapas: list[tuple[str, str]] = []
+    etapas.append(("bronze", f"CREATE OR REPLACE TABLE bronze AS SELECT *, current_timestamp AS _carregado_em FROM {m['view']}"))
+    selecao = []
+    for c in perfil["colunas"]:
+        n = c["nome"]
+        if c["papel"] == "texto":
+            expr = f"trim(CAST({q(n)} AS VARCHAR))"
+            # Regras de negócio só entram quando o cliente respondeu no grill (ADR 0011); nada é deduzido.
+            regras = m.get("regras_texto", {}).get(n, {})
+            if regras.get("unificar_grafias"):
+                expr = f"upper({expr})"
+            if regras.get("vazios"):
+                lista = ", ".join("'" + v.upper().replace("'", "''") + "'" for v in regras["vazios"])
+                expr = f"CASE WHEN upper({expr}) IN ({lista}) THEN NULL ELSE {expr} END"
+            selecao.append(f"NULLIF({expr}, '') AS {ident(n)}")
+        elif c["papel"] == "data":
+            selecao.append(f"TRY_CAST({q(n)} AS DATE) AS {ident(n)}")
+        else:
+            selecao.append(f"{q(n)} AS {ident(n)}")
+    silver = f"CREATE OR REPLACE TABLE silver AS SELECT {', '.join(selecao)} FROM bronze"
+    if m["filtro"]:
+        silver += f" WHERE {m['filtro']}"
+    if m["chave"]:
+        ordem = f"{q(m['data'])} DESC NULLS LAST" if m["data"] else "_carregado_em DESC"
+        silver += f" QUALIFY row_number() OVER (PARTITION BY {q(m['chave'])} ORDER BY {ordem}) = 1"
+    etapas.append(("silver", silver))
+    juncoes, chaves_fato = [], []
+    for d in m["dimensoes"]:
+        i = ident(d)
+        # SQL portável (sem USING e com apelido na subconsulta) para a tradução por trilha (LST-15)
+        etapas.append((f"dim_{i}", f"CREATE OR REPLACE TABLE dim_{i} AS SELECT row_number() OVER (ORDER BY {i}) AS {i}_id, {i} FROM (SELECT DISTINCT {i} FROM silver) AS d"))
+        juncoes.append(f"LEFT JOIN dim_{i} ON dim_{i}.{i} = silver.{i}")
+        chaves_fato.append(f"dim_{i}.{i}_id")
+    if m["data"]:
+        dt = ident(m["data"])
+        etapas.append((
+            "dim_data",
+            f"CREATE OR REPLACE TABLE dim_data AS SELECT DISTINCT {dt} AS data, year({dt}) AS ano, month({dt}) AS mes,"
+            f" strftime({dt}, '%Y-%m') AS ano_mes FROM silver WHERE {dt} IS NOT NULL",
+        ))
+        chaves_fato.append(f"silver.{dt} AS data")
+    medidas = [f"silver.{ident(x)}" for x in m["medidas"]]
+    extra = [f"silver.{ident(m['chave'])}"] if m["chave"] else []
+    etapas.append(("fato", f"CREATE OR REPLACE TABLE fato AS SELECT {', '.join(extra + chaves_fato + medidas) or '*'} FROM silver {' '.join(juncoes)}"))
+    return etapas
+
+
 class Engenheiro(Agente):
     nome = "engenheiro"
 
     def executar(self, ctx: Contexto) -> dict:
         ctx.politica.exigir(self.nome, "sandbox_temporario")
         m = ctx.memoria["modelo"]
-        perfil = ctx.memoria["perfis"][m["view"]]
-        etapas: list[tuple[str, str]] = []
-        etapas.append(("bronze", f"CREATE OR REPLACE TABLE bronze AS SELECT *, current_timestamp AS _carregado_em FROM {m['view']}"))
-        selecao = []
-        for c in perfil["colunas"]:
-            n = c["nome"]
-            if c["papel"] == "texto":
-                expr = f"trim(CAST({q(n)} AS VARCHAR))"
-                # Regras de negócio só entram quando o cliente respondeu no grill (ADR 0011); nada é deduzido.
-                regras = m.get("regras_texto", {}).get(n, {})
-                if regras.get("unificar_grafias"):
-                    expr = f"upper({expr})"
-                if regras.get("vazios"):
-                    lista = ", ".join("'" + v.upper().replace("'", "''") + "'" for v in regras["vazios"])
-                    expr = f"CASE WHEN upper({expr}) IN ({lista}) THEN NULL ELSE {expr} END"
-                selecao.append(f"NULLIF({expr}, '') AS {ident(n)}")
-            elif c["papel"] == "data":
-                selecao.append(f"TRY_CAST({q(n)} AS DATE) AS {ident(n)}")
-            else:
-                selecao.append(f"{q(n)} AS {ident(n)}")
-        silver = f"CREATE OR REPLACE TABLE silver AS SELECT {', '.join(selecao)} FROM bronze"
-        if m["filtro"]:
-            silver += f" WHERE {m['filtro']}"
-        if m["chave"]:
-            ordem = f"{q(m['data'])} DESC NULLS LAST" if m["data"] else "_carregado_em DESC"
-            silver += f" QUALIFY row_number() OVER (PARTITION BY {q(m['chave'])} ORDER BY {ordem}) = 1"
-        etapas.append(("silver", silver))
-        juncoes, chaves_fato = [], []
-        for d in m["dimensoes"]:
-            i = ident(d)
-            # SQL portável (sem USING e com apelido na subconsulta) para a tradução por trilha (LST-15)
-            etapas.append((f"dim_{i}", f"CREATE OR REPLACE TABLE dim_{i} AS SELECT row_number() OVER (ORDER BY {i}) AS {i}_id, {i} FROM (SELECT DISTINCT {i} FROM silver) AS d"))
-            juncoes.append(f"LEFT JOIN dim_{i} ON dim_{i}.{i} = silver.{i}")
-            chaves_fato.append(f"dim_{i}.{i}_id")
-        if m["data"]:
-            dt = ident(m["data"])
-            etapas.append((
-                "dim_data",
-                f"CREATE OR REPLACE TABLE dim_data AS SELECT DISTINCT {dt} AS data, year({dt}) AS ano, month({dt}) AS mes,"
-                f" strftime({dt}, '%Y-%m') AS ano_mes FROM silver WHERE {dt} IS NOT NULL",
-            ))
-            chaves_fato.append(f"silver.{dt} AS data")
-        medidas = [f"silver.{ident(x)}" for x in m["medidas"]]
-        extra = [f"silver.{ident(m['chave'])}"] if m["chave"] else []
-        etapas.append(("fato", f"CREATE OR REPLACE TABLE fato AS SELECT {', '.join(extra + chaves_fato + medidas) or '*'} FROM silver {' '.join(juncoes)}"))
+        etapas = etapas_pipeline(m, ctx.memoria["perfis"][m["view"]])
         for nome, sql in etapas:
             ctx.sandbox.executar_pipeline(sql)
         gold = ctx.pasta_demanda / "gold"

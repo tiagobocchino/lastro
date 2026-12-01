@@ -48,6 +48,14 @@ CREATE TABLE IF NOT EXISTS demo_eventos (
 CREATE TABLE IF NOT EXISTS tenant_modulos (
   tenant_id TEXT NOT NULL REFERENCES tenants(id), modulo TEXT NOT NULL, ligado INTEGER NOT NULL,
   atualizado_em REAL NOT NULL, atualizado_por TEXT NOT NULL, PRIMARY KEY (tenant_id, modulo));
+CREATE TABLE IF NOT EXISTS indicadores (
+  id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), nome TEXT NOT NULL, demanda_id INTEGER NOT NULL,
+  medida TEXT NOT NULL, periodo TEXT NOT NULL CHECK (periodo IN ('mes','total')), meta REAL,
+  sentido TEXT NOT NULL DEFAULT 'maior' CHECK (sentido IN ('maior','menor')), ativo INTEGER NOT NULL DEFAULT 1,
+  criado_por TEXT NOT NULL, criado_em REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS indicador_valores (
+  id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), indicador_id INTEGER NOT NULL REFERENCES indicadores(id),
+  em REAL NOT NULL, valor REAL, anterior REAL, variacao REAL, ate TEXT, rotulo TEXT NOT NULL DEFAULT '', alertas TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS erros_api (
   id INTEGER PRIMARY KEY, em REAL NOT NULL, metodo TEXT NOT NULL, rota TEXT NOT NULL, status INTEGER NOT NULL, mensagem TEXT);
 CREATE TABLE IF NOT EXISTS metricas_api (
@@ -268,7 +276,40 @@ class Repo:
         inicio = time.mktime(time.localtime()[:2] + (1, 0, 0, 0, 0, 0, -1))
         analises = self.con.execute("SELECT count(*) FROM demandas WHERE tenant_id=? AND criado_em >= ?", (self.tenant, inicio)).fetchone()[0]
         fontes = self.con.execute("SELECT count(*) FROM fontes WHERE tenant_id=?", (self.tenant,)).fetchone()[0]
-        return {"analises_mes": int(analises), "fontes": int(fontes)}
+        ind = self.con.execute("SELECT count(*) FROM indicadores WHERE tenant_id=? AND ativo=1", (self.tenant,)).fetchone()[0]
+        return {"analises_mes": int(analises), "fontes": int(fontes), "indicadores": int(ind)}
+
+    # ---- indicadores (LST-64) ---------------------------------------------------------------
+    def indicadores(self) -> list[dict]:
+        rows = self.con.execute("SELECT * FROM indicadores WHERE tenant_id=? AND ativo=1 ORDER BY id", (self.tenant,)).fetchall()
+        return [dict(r) | {"medida": json.loads(r["medida"]), "ativo": bool(r["ativo"])} for r in rows]
+
+    def indicador(self, ind_id: int) -> dict | None:
+        r = self.con.execute("SELECT * FROM indicadores WHERE tenant_id=? AND id=? AND ativo=1", (self.tenant, ind_id)).fetchone()
+        return dict(r) | {"medida": json.loads(r["medida"]), "ativo": True} if r else None
+
+    def criar_indicador(self, nome: str, demanda_id: int, medida: dict, periodo: str, meta: float | None, sentido: str, autor: str) -> int:
+        cur = self.con.execute(
+            "INSERT INTO indicadores (tenant_id, nome, demanda_id, medida, periodo, meta, sentido, criado_por, criado_em) VALUES (?,?,?,?,?,?,?,?,?)",
+            (self.tenant, nome, demanda_id, json.dumps(medida, ensure_ascii=False), periodo, meta, sentido, autor, time.time()))
+        self.con.commit()
+        return int(cur.lastrowid)
+
+    def desativar_indicador(self, ind_id: int) -> None:
+        self.con.execute("UPDATE indicadores SET ativo=0 WHERE tenant_id=? AND id=?", (self.tenant, ind_id))
+        self.con.commit()
+
+    def gravar_valor_indicador(self, ind_id: int, snap: dict) -> None:
+        self.con.execute("INSERT INTO indicador_valores (tenant_id, indicador_id, em, valor, anterior, variacao, ate, rotulo, alertas) "
+                         "VALUES (?,?,?,?,?,?,?,?,?)", (self.tenant, ind_id, snap.get("em", time.time()), snap.get("valor"), snap.get("anterior"),
+                                                         snap.get("variacao"), snap.get("ate"), snap.get("rotulo", ""),
+                                                         json.dumps(snap.get("alertas", []), ensure_ascii=False)))
+        self.con.commit()
+
+    def valores_indicador(self, ind_id: int, limite: int = 24) -> list[dict]:
+        rows = self.con.execute("SELECT * FROM indicador_valores WHERE tenant_id=? AND indicador_id=? ORDER BY em DESC, id DESC LIMIT ?",
+                                (self.tenant, ind_id, limite)).fetchall()
+        return [dict(r) | {"alertas": json.loads(r["alertas"])} for r in reversed(rows)]
 
     def cargas(self) -> list[dict]:
         rows = self.con.execute("SELECT * FROM cargas WHERE tenant_id=? ORDER BY id", (self.tenant,)).fetchall()

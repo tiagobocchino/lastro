@@ -26,13 +26,14 @@ def _numero(d: dict) -> dict | None:
 
 
 def montar(demandas: list[dict], cargas: list[dict], uso: dict[str, int], escolhas: dict[str, bool], papel: str,
-           n_fontes: int, n_usuarios: int) -> dict[str, Any]:
+           n_fontes: int, n_usuarios: int, alertas_indicadores: list[dict] | None = None) -> dict[str, Any]:
     perm = modulos.permissoes(escolhas, papel)
     pode = lambda m, a: a in perm.get(m, [])
     aprovadas = [d for d in demandas if d["status"] == "aprovada"]
     numeros = [n for n in (_numero(d) for d in aprovadas) if n][:MAX_NUMEROS]
 
-    atencao: list[dict] = []
+    atencao: list[dict] = [{"tipo": "indicador", "nivel": "erro" if a["tipo"] == "erro" else "aviso", "texto": a["texto"],
+                            "rota": "indicadores", "alvo": a.get("indicador")} for a in (alertas_indicadores or [])]
     if pode("analises", "revisar"):
         em_rev = [d for d in demandas if d["status"] == "em_revisao"]
         if em_rev:

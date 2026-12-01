@@ -258,11 +258,92 @@ def tela_inicio(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, 
     demandas = p.repo.demandas() if modulos.ligados(escolhas)["analises"] else []
     cargas = p.repo.cargas() if s.papel == "admin" else []
     equipe = {u["email"]: u["nome"] for u in banco.usuarios(s.tenant)}
+    alertas_ind = []
+    if "indicadores" in modulos.permissoes(escolhas, s.papel):  # LST-64: alertas do último cálculo de cada indicador
+        for ind in p.repo.indicadores():
+            ult = p.repo.valores_indicador(ind["id"], 1)
+            alertas_ind += [a | {"indicador": ind["id"]} for a in (ult[-1]["alertas"] if ult else [])]
     r = inicio.montar(demandas, cargas, p.repo.uso_cota(), escolhas, s.papel, len(p.repo.fontes()),
-                      len(equipe) if s.papel == "admin" else 0)
+                      len(equipe) if s.papel == "admin" else 0, alertas_ind)
     for n in r["numeros"]:  # o revisor é gravado pelo e-mail; a tela mostra o nome
         n["revisor"] = equipe.get(n["revisor"], n["revisor"])
     return r
+
+
+# ---- Indicadores com metas e alertas (LST-64) ------------------------------------------------
+
+def _indicador_publico(p: Plataforma, ind: dict) -> dict:
+    hist = p.repo.valores_indicador(ind["id"], 12)
+    atual = hist[-1] if hist else None
+    return {"id": ind["id"], "nome": ind["nome"], "demanda_id": ind["demanda_id"], "periodo": ind["periodo"], "meta": ind["meta"],
+            "sentido": ind["sentido"], "medida": ind["medida"].get("nome"), "razao": ind["medida"].get("agregacao") == "razao",
+            "atual": atual, "historico": [h["valor"] for h in hist]}
+
+
+@app.get("/api/indicadores")
+def listar_indicadores(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    _modulo(s, p, "indicadores", "ver")
+    out: dict = {"indicadores": [_indicador_publico(p, i) for i in p.repo.indicadores()],
+                 "pode_gerenciar": modulos.MODULOS["indicadores"].pode(s.papel, "gerenciar")}
+    if out["pode_gerenciar"]:
+        out["analises"] = [{"id": d["id"], "pergunta": d["pergunta"]} for d in p.repo.demandas() if d["status"] == "aprovada"]
+        out["cota"] = next(c for c in modulos.catalogo(p.repo.modulos(), p.repo.uso_cota()) if c["id"] == "indicadores")["cotas"][0]
+    return out
+
+
+class NovoIndicador(BaseModel):
+    demanda_id: int
+    nome: str = ""
+    periodo: str = "mes"
+    meta: float | None = None
+    sentido: str = "maior"
+
+
+@app.post("/api/indicadores")
+def criar_indicador(dados: NovoIndicador, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    from . import indicadores, paineis
+
+    _modulo(s, p, "indicadores", "gerenciar")
+    _cota(p, "indicadores", "indicadores")
+    if dados.periodo not in indicadores.PERIODOS or dados.sentido not in indicadores.SENTIDOS:
+        raise HTTPException(400, "período ou sentido inválido")
+    d = p.repo.demanda(dados.demanda_id)
+    if not d:
+        raise HTTPException(404, "análise não encontrada")
+    if d["status"] != "aprovada":
+        raise HTTPException(409, "o indicador nasce de análise aprovada")
+    try:
+        medida = indicadores.medida_da_analise(d, paineis.atual(p.pasta_demanda(d["id"])))
+    except indicadores.IndicadorInvalido as e:
+        raise HTTPException(409, str(e)) from e
+    nome = dados.nome.strip()[:80] or medida["nome"]
+    iid = p.repo.criar_indicador(nome, d["id"], medida, dados.periodo, dados.meta, dados.sentido, s.email)
+    ind = p.repo.indicador(iid)
+    indicadores.atualizar(p, ind)
+    p.repo.registrar(s.email, "criou_indicador", {"indicador": iid, "nome": nome, "periodo": dados.periodo, "meta": dados.meta}, d["id"])
+    return _indicador_publico(p, ind)
+
+
+@app.post("/api/indicadores/{iid}/recalcular")
+def recalcular_indicador(iid: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    from . import indicadores
+
+    _modulo(s, p, "indicadores", "gerenciar")
+    ind = p.repo.indicador(iid)
+    if not ind:
+        raise HTTPException(404, "indicador não encontrado")
+    indicadores.atualizar(p, ind)
+    return _indicador_publico(p, ind)
+
+
+@app.delete("/api/indicadores/{iid}")
+def remover_indicador(iid: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    _modulo(s, p, "indicadores", "gerenciar")
+    if not p.repo.indicador(iid):
+        raise HTTPException(404, "indicador não encontrado")
+    p.repo.desativar_indicador(iid)  # o histórico fica; o indicador sai da tela
+    p.repo.registrar(s.email, "removeu_indicador", {"indicador": iid})
+    return {"removido": iid}
 
 
 @app.get("/api/modulos")

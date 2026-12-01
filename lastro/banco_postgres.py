@@ -262,6 +262,41 @@ class RepoPostgres:
             ).fetchone()
         return int(r["id"])
 
+    # ---- indicadores (LST-64) ---------------------------------------------------------------
+    def indicadores(self) -> list[dict]:
+        with self._con() as con:
+            return [dict(r) for r in con.execute("SELECT * FROM indicadores WHERE tenant_id=%s AND ativo ORDER BY id", (self.tenant,))]
+
+    def indicador(self, ind_id: int) -> dict | None:
+        with self._con() as con:
+            r = con.execute("SELECT * FROM indicadores WHERE tenant_id=%s AND id=%s AND ativo", (self.tenant, ind_id)).fetchone()
+        return dict(r) if r else None
+
+    def criar_indicador(self, nome: str, demanda_id: int, medida: dict, periodo: str, meta: float | None, sentido: str, autor: str) -> int:
+        with self._con() as con:
+            r = con.execute("INSERT INTO indicadores (tenant_id, nome, demanda_id, medida, periodo, meta, sentido, criado_por) "
+                            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+                            (self.tenant, nome, demanda_id, Jsonb(medida), periodo, meta, sentido, autor)).fetchone()
+        return int(r["id"])
+
+    def desativar_indicador(self, ind_id: int) -> None:
+        with self._con() as con:
+            con.execute("UPDATE indicadores SET ativo=false WHERE tenant_id=%s AND id=%s", (self.tenant, ind_id))
+
+    def gravar_valor_indicador(self, ind_id: int, snap: dict) -> None:
+        with self._con() as con:
+            con.execute("INSERT INTO indicador_valores (tenant_id, indicador_id, em, valor, anterior, variacao, ate, rotulo, alertas) "
+                        "VALUES (%s,%s,to_timestamp(%s),%s,%s,%s,%s,%s,%s)",
+                        (self.tenant, ind_id, snap.get("em", time.time()), snap.get("valor"), snap.get("anterior"), snap.get("variacao"),
+                         snap.get("ate"), snap.get("rotulo", ""), Jsonb(snap.get("alertas", []))))
+
+    def valores_indicador(self, ind_id: int, limite: int = 24) -> list[dict]:
+        with self._con() as con:
+            rows = [dict(r) for r in con.execute(
+                "SELECT id, indicador_id, extract(epoch FROM em) AS em, valor, anterior, variacao, ate::text AS ate, rotulo, alertas "
+                "FROM indicador_valores WHERE tenant_id=%s AND indicador_id=%s ORDER BY em DESC, id DESC LIMIT %s", (self.tenant, ind_id, limite))]
+        return [r | {"em": float(r["em"])} for r in reversed(rows)]
+
     # ---- módulos (LST-61, ADR 0012) --------------------------------------------------------
     def modulos(self) -> dict[str, bool]:
         with self._con() as con:
@@ -279,8 +314,10 @@ class RepoPostgres:
             r = con.execute(
                 "SELECT (SELECT count(*) FROM demandas WHERE tenant_id=%s "
                 "        AND criado_em >= date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo') AS analises,"
-                "       (SELECT count(*) FROM fontes WHERE tenant_id=%s) AS fontes", (self.tenant, self.tenant)).fetchone()
-        return {"analises_mes": int(r["analises"]), "fontes": int(r["fontes"])}
+                "       (SELECT count(*) FROM fontes WHERE tenant_id=%s) AS fontes,"
+                "       (SELECT count(*) FROM indicadores WHERE tenant_id=%s AND ativo) AS indicadores",
+                (self.tenant, self.tenant, self.tenant)).fetchone()
+        return {"analises_mes": int(r["analises"]), "fontes": int(r["fontes"]), "indicadores": int(r["indicadores"])}
 
     def cargas(self) -> list[dict]:
         with self._con() as con:

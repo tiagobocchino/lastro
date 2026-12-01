@@ -85,6 +85,7 @@ const ROTAS = {
   analises: { lado: true, f: (id) => telaAnalises(id) },
   conectores: { lado: true, f: (saas) => telaConectores(saas) },
   bi: { lado: false, f: () => telaBIRota() },
+  indicadores: { lado: false, f: (alvo) => telaIndicadores(alvo) },
   configuracoes: { lado: true, f: (sub) => telaConfig(sub) },
   conta: { lado: false, f: () => telaMinhaConta() },
 };
@@ -973,4 +974,66 @@ async function conferenciaBI() {
     }
     mostrarFerramentaBI();
   } catch (err) { document.querySelectorAll("[data-total]").forEach((c) => (c.textContent = "não consegui somar")); }
+}
+
+// ---- Indicadores com metas e alertas (LST-64) ----------------------------------------------------------
+const pctInd = (v) => v == null ? "—" : (v * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%";
+function sparkline(vals) {
+  const v = vals.filter((x) => x != null);
+  if (v.length < 2) return `<p class="quem spark-vazio">o histórico aparece a partir do segundo cálculo</p>`;
+  const max = Math.max(...v), min = Math.min(...v), amp = max - min, n = vals.length - 1;
+  const y = (x) => amp ? 36 - (30 * (x - min)) / amp : 20;  // sem variação: linha no meio
+  const pts = vals.map((x, i) => x == null ? null : `${((100 * i) / n).toFixed(1)},${y(x).toFixed(1)}`).filter(Boolean).join(" ");
+  return `<svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="histórico de ${v.length} cálculos"><polyline points="${pts}" fill="none" stroke="var(--ouro)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+async function telaIndicadores(alvo, aviso = "") {
+  const r = await (await api("/api/indicadores")).json();
+  const fmtI = (ind, v) => ind.razao ? pctInd(v) : num(v);
+  const cards = r.indicadores.map((ind) => {
+    const a = ind.atual || {}, v = a.variacao, maior = ind.sentido === "maior";
+    const bom = v == null ? "" : (v >= 0) === maior ? "sobe" : "desce";
+    const naMeta = ind.meta == null || a.valor == null ? null : maior ? a.valor >= ind.meta : a.valor <= ind.meta;
+    return `<article class="bloco indicador${(a.alertas || []).length ? " com-alerta" : ""}" id="ind-${ind.id}">
+      <div class="ind-topo"><h2>${esc(ind.nome)}</h2>${naMeta == null ? "" : `<span class="selo ${naMeta ? "ok-selo" : "alerta-selo"}">${naMeta ? "na meta" : maior ? "abaixo da meta" : "acima da meta"}</span>`}</div>
+      <b class="ind-valor">${fmtI(ind, a.valor)}</b>
+      <p class="quem">${esc(a.rotulo || (ind.periodo === "mes" ? "mês até hoje" : "total"))}${a.anterior != null ? ` · mês anterior: ${fmtI(ind, a.anterior)}` : ""}${v != null ? ` <span class="delta ${bom}">${v >= 0 ? "▲" : "▼"} ${pctInd(Math.abs(v))}</span>` : ""}</p>
+      ${ind.meta != null ? `<p class="quem">meta: <b>${fmtI(ind, ind.meta)}</b> (${maior ? "maior é melhor" : "menor é melhor"})</p>` : ""}
+      ${sparkline(ind.historico)}
+      ${(a.alertas || []).map((x) => `<p class="ind-alerta">${esc(x.texto)}</p>`).join("")}
+      <div class="linha-btn"><button class="btn sec" data-prova="${ind.demanda_id}">ver de onde vem</button>
+        ${r.pode_gerenciar ? `<button class="btn sec" data-recalc="${ind.id}">recalcular</button><button class="btn sec" data-remover="${ind.id}">remover</button>` : ""}</div>
+    </article>`;
+  }).join("");
+  const form = r.pode_gerenciar ? `<details class="bloco novo-ind"${r.indicadores.length ? "" : " open"}><summary><b>${icone("mais")} novo indicador</b> <span class="quem">${r.cota ? `${r.cota.usado} de ${r.cota.limite} na cota grátis` : ""}</span></summary>
+      ${r.analises.length ? `<form id="f-ind" class="duas-col" style="align-items:end;margin-top:12px">
+        <label for="i-dem">Análise aprovada<select id="i-dem" required>${r.analises.map((d) => `<option value="${d.id}">${esc(d.pergunta)}</option>`).join("")}</select></label>
+        <label for="i-nome">Nome <small>(opcional)</small><input id="i-nome" type="text" maxlength="80" placeholder="ex.: Vendas do mês"></label>
+        <label for="i-per">Período<select id="i-per"><option value="mes">mês até hoje, contra o mês anterior</option><option value="total">tudo o que a análise cobre</option></select></label>
+        <label for="i-meta">Meta <small>(opcional)</small><input id="i-meta" type="number" step="any" inputmode="decimal"></label>
+        <label for="i-sent">Sentido<select id="i-sent"><option value="maior">maior é melhor</option><option value="menor">menor é melhor</option></select></label>
+        <button class="btn" type="submit">criar indicador</button></form>`
+        : `<p class="quem">O indicador nasce de uma análise aprovada. Aprove a primeira análise para criar indicadores.</p>`}</details>` : "";
+  $("#painel").innerHTML = `<h1>Indicadores</h1><p class="quem">Os números que você acompanha, recalculados com as regras aprovadas depois de cada carga. Avisamos quando um deles sai da meta ou piora.</p>
+    <p class="${aviso.startsWith("erro:") ? "erro-msg" : "ok"}" id="i-msg" role="status">${esc(aviso.replace(/^erro:/, ""))}</p>${form}
+    ${r.indicadores.length ? `<div class="indicadores">${cards}</div>` : `<div class="vazio">${icone("alvo", "ic-g")}<div><b>Nenhum indicador ainda.</b><p class="quem">${r.pode_gerenciar ? "Escolha uma análise aprovada acima, dê uma meta e acompanhe aqui." : "Peça a um gestor ou ao admin para criar os indicadores da empresa."}</p></div></div>`}`;
+  if ($("#f-ind")) $("#f-ind").onsubmit = async (e) => {
+    e.preventDefault();
+    const b = e.target.querySelector("button"); if (b.disabled) return; b.disabled = true; b.textContent = "calculando…";
+    const meta = $("#i-meta").value === "" ? null : Number($("#i-meta").value);
+    try { await api("/api/indicadores", { method: "POST", json: { demanda_id: Number($("#i-dem").value), nome: $("#i-nome").value, periodo: $("#i-per").value, meta, sentido: $("#i-sent").value } }); await telaIndicadores(null, "Indicador criado e calculado."); }
+    catch (err) { await telaIndicadores(null, `erro:${err.message}`); }
+  };
+  document.querySelectorAll("[data-prova]").forEach((b) => (b.onclick = () => ir("analises", Number(b.dataset.prova))));
+  document.querySelectorAll("[data-recalc]").forEach((b) => (b.onclick = async () => {
+    b.disabled = true; b.textContent = "recalculando…";
+    try { await api(`/api/indicadores/${b.dataset.recalc}/recalcular`, { method: "POST" }); await telaIndicadores(b.dataset.recalc, "Recalculado com os dados de agora."); }
+    catch (err) { await telaIndicadores(null, `erro:${err.message}`); }
+  }));
+  document.querySelectorAll("[data-remover]").forEach((b) => (b.onclick = async () => {
+    if (b.dataset.confirmar !== "1") { b.dataset.confirmar = "1"; b.textContent = "confirmar remoção"; return; }
+    try { await api(`/api/indicadores/${b.dataset.remover}`, { method: "DELETE" }); await telaIndicadores(null, "Indicador removido. O histórico fica guardado."); }
+    catch (err) { await telaIndicadores(null, `erro:${err.message}`); }
+  }));
+  if (alvo && $(`#ind-${alvo}`)) { $(`#ind-${alvo}`).classList.add("destaque"); $(`#ind-${alvo}`).scrollIntoView({ block: "center", behavior: suave() }); }
 }

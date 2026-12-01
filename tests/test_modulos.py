@@ -13,15 +13,16 @@ from lastro.config import RAIZ
 def test_padrao_mantem_o_que_ja_existia_e_em_breve_nunca_liga():
     lig = modulos.ligados({})
     assert lig["analises"] and lig["conectores"] and lig["bi"] and lig["inicio"] and lig["configuracoes"]
-    assert not any(lig[m] for m in ("indicadores", "crm", "tarefas", "financeiro"))  # em breve
+    assert lig["indicadores"]  # LST-64: disponível e ligado por padrão
+    assert not any(lig[m] for m in ("crm", "tarefas", "financeiro"))  # em breve
     assert modulos.ligados({"crm": True})["crm"] is False and modulos.ligados({"inicio": False})["inicio"] is True
     assert modulos.ligados({"bi": False})["bi"] is False
 
 
 def test_permissoes_por_papel_montam_o_menu():
-    assert set(modulos.permissoes({}, "admin")) == {"inicio", "analises", "conectores", "bi", "configuracoes"}
+    assert set(modulos.permissoes({}, "admin")) == {"inicio", "analises", "conectores", "bi", "indicadores", "configuracoes"}
     leitor = modulos.permissoes({}, "leitor")
-    assert set(leitor) == {"inicio", "analises"} and leitor["analises"] == ["ver"]
+    assert set(leitor) == {"inicio", "analises", "indicadores"} and leitor["analises"] == ["ver"] and leitor["indicadores"] == ["ver"]
     assert "criar" in modulos.permissoes({}, "gestor")["analises"] and "configuracoes" not in modulos.permissoes({}, "gestor")
     with pytest.raises(modulos.ModuloDesligado):
         modulos.exigir({"analises": False}, "admin", "analises", "criar")
@@ -69,7 +70,7 @@ def test_me_devolve_empresa_papel_e_o_menu(portal):
     me = c.get("/api/me", headers=cab("gestor@acme")).json()
     assert me["empresa"] == "Empresa acme" and me["papel"] == "gestor" and "criar" in me["modulos"]["analises"]
     assert "configuracoes" not in me["modulos"]
-    assert set(c.get("/api/me", headers=cab("leitor@acme")).json()["modulos"]) == {"inicio", "analises"}
+    assert set(c.get("/api/me", headers=cab("leitor@acme")).json()["modulos"]) == {"inicio", "analises", "indicadores"}
 
 
 def test_admin_liga_e_desliga_modulo_e_a_api_respeita(portal):
@@ -77,7 +78,7 @@ def test_admin_liga_e_desliga_modulo_e_a_api_respeita(portal):
     adm, ges = cab("admin@acme"), cab("gestor@acme")
     assert c.get("/api/modulos", headers=ges).status_code == 403  # só admin vê Configurações
     cat = {m["id"]: m for m in c.get("/api/modulos", headers=adm).json()["modulos"]}
-    assert cat["analises"]["ligado"] and cat["crm"]["estado"] == "em_breve" and cat["conectores"]["cotas"][0]["usado"] == 0
+    assert cat["analises"]["ligado"] and cat["indicadores"]["ligado"] and cat["crm"]["estado"] == "em_breve" and cat["conectores"]["cotas"][0]["usado"] == 0
     fid = _csv(c, adm).json()["id"]
     assert c.put("/api/modulos/analises", headers=ges, json={"ligado": False}).status_code == 403
     assert c.put("/api/modulos/analises", headers=adm, json={"ligado": False}).status_code == 200

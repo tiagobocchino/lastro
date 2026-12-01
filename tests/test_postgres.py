@@ -958,3 +958,52 @@ def test_modulos_e_papeis_novos_no_postgres(banco_pg, url_pg, monkeypatch, tmp_p
     with pytest.raises(psycopg.errors.InsufficientPrivilege):  # gestor não grava módulo nem pelo banco
         modulo.banco.repo(a, f"gestor@{a}", "gestor").definir_modulo("bi", True, f"gestor@{a}")
     modulo.banco.fechar()
+
+
+def test_indicadores_nos_dois_bancos_e_isolados(banco):
+    """LST-64: indicador e histórico com a mesma interface; outra empresa não vê."""
+    b, a, o = banco
+    r = b.repo(a, f"adm@{a}", "admin")
+    fid = r.adicionar_fonte("f", "arquivo", "/f.csv")
+    did = r.criar_demanda(f"adm@{a}", "p", [fid])
+    iid = r.criar_indicador("Vendas", did, {"coluna": "v", "agregacao": "soma", "nome": "V"}, "mes", 100.0, "maior", f"adm@{a}")
+    r.gravar_valor_indicador(iid, {"valor": 80.0, "anterior": 100.0, "variacao": -0.2, "ate": "2026-11-30", "rotulo": "x",
+                                   "alertas": [{"tipo": "meta", "texto": "abaixo"}], "em": 1.0})
+    r.gravar_valor_indicador(iid, {"valor": 90.0, "anterior": None, "variacao": None, "ate": None, "rotulo": "y", "alertas": [], "em": 2.0})
+    ind = r.indicador(iid)
+    assert ind["nome"] == "Vendas" and ind["medida"]["coluna"] == "v" and ind["meta"] == 100.0 and ind["ativo"]
+    hist = r.valores_indicador(iid)
+    assert [h["valor"] for h in hist] == [80.0, 90.0] and hist[0]["alertas"][0]["tipo"] == "meta" and hist[0]["ate"] == "2026-11-30"
+    assert r.uso_cota()["indicadores"] == 1
+    outra = b.repo(o, f"adm@{o}", "admin")
+    assert outra.indicadores() == [] and outra.indicador(iid) is None and outra.valores_indicador(iid) == []
+    outra.desativar_indicador(iid)  # não mexe no de outra empresa
+    assert r.indicador(iid)
+    r.desativar_indicador(iid)
+    assert r.indicadores() == [] and r.valores_indicador(iid)  # o histórico fica
+
+
+def test_rls_indicadores_por_papel_e_empresa(dois_tokens):
+    import psycopg
+
+    a, o, como = dois_tokens
+    adm = como(a)
+    did = adm.execute("SELECT id FROM demandas LIMIT 1").fetchone()["id"]
+    novo = "INSERT INTO indicadores (tenant_id, nome, demanda_id, medida, periodo, criado_por) VALUES (%s,'v',%s,'{}','mes','x') RETURNING id"
+    iid = adm.execute(novo, (a, did)).fetchone()["id"]
+    adm.execute("INSERT INTO indicador_valores (tenant_id, indicador_id, valor) VALUES (%s,%s,1)", (a, iid))
+    adm.commit()
+    leitor = como(a, "leitor")
+    assert leitor.execute("SELECT count(*) AS n FROM indicador_valores").fetchone()["n"] == 1  # leitor vê
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # mas não cria
+        leitor.execute(novo, (a, did))
+    leitor.rollback()
+    leitor.execute("SET ROLE authenticated")
+    assert leitor.execute("UPDATE indicadores SET meta=1").rowcount == 0
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # ninguém apaga histórico
+        leitor.execute("DELETE FROM indicador_valores")
+    outra = como(o)
+    assert outra.execute("SELECT count(*) AS n FROM indicadores").fetchone()["n"] == 0
+    assert outra.execute("UPDATE indicadores SET meta=1").rowcount == 0
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        outra.execute("INSERT INTO indicador_valores (tenant_id, indicador_id, valor) VALUES (%s,%s,1)", (a, iid))
