@@ -21,10 +21,50 @@ import duckdb
 
 MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 LIMITE_CUBO = 15_000  # linhas do cubo embutido (~1 MB); acima disso os filtros saem e o painel fica fixo
-REAGREGAVEL = {"soma", "contagem", "media", "minimo", "maximo"}  # "distintos" não se soma entre grupos
-SOMAVEL = {"soma", "contagem"}  # só estas têm "outros" e % do total
+REAGREGAVEL = {"soma", "contagem", "media", "minimo", "maximo", "positivos", "razao"}  # "distintos" não se soma entre grupos
+SOMAVEL = {"soma", "contagem", "positivos"}  # só estas têm "outros" e % do total
 VAZIO = "(vazio)"
 PREFERIDOS = ("empresa", "company", "regiao", "estado", "uf", "segmento", "setor", "status")
+
+
+def mes_anterior(ano_mes: str) -> str:
+    """'2026-03' → '2026-02'; '2026-01' → '2025-12'."""
+    a, m = int(ano_mes[:4]), int(ano_mes[5:7])
+    return f"{a - 1}-12" if m == 1 else f"{a}-{m - 1:02d}"
+
+
+def com_variacao(serie: list, ultimo: str | None) -> list[tuple]:
+    """Série por mês → (mês, valor, variação contra o mês anterior, parcial). Sem o mês anterior na série, a variação
+    fica vazia; o mês do último dia com dado é parcial quando esse dia não é o fim do mês (LST-58, grill de 01/12)."""
+    import calendar
+
+    valores = {str(k): v for k, v in serie}
+    parcial_mes = None
+    if ultimo:
+        a, m, d = int(ultimo[:4]), int(ultimo[5:7]), int(ultimo[8:10])
+        if d < calendar.monthrange(a, m)[1]:
+            parcial_mes = ultimo[:7]
+    out = []
+    for k, v in serie:
+        ant = valores.get(mes_anterior(str(k))) if k else None
+        var = (v / ant - 1) if v is not None and ant else None
+        out.append((k, v, var, str(k) == parcial_mes))
+    return out
+
+
+def rotulo_mtd(ultimo: str) -> str:
+    """'2026-03-31' → '01 a 31/mar vs 01 a 28/fev' (o mês anterior para no último dia dele)."""
+    import calendar
+
+    a, m, d = int(ultimo[:4]), int(ultimo[5:7]), int(ultimo[8:10])
+    pa, pm = (a - 1, 12) if m == 1 else (a, m - 1)
+    dp = min(d, calendar.monthrange(pa, pm)[1])
+    return f"01 a {d:02d}/{MESES[m - 1]} vs 01 a {dp:02d}/{MESES[pm - 1]}"
+
+
+def fmt(m: dict, v: Any) -> str:
+    """Razão sai em %, o resto como número."""
+    return _p1(v) if m.get("agregacao") == "razao" else _num(v)
 
 
 def _q(p: Path) -> str:
@@ -81,8 +121,12 @@ def _filtros(spec: dict, con: duckdb.DuckDBPyConnection, gold: Path, eixos: set[
 
 
 def _colunas_medida(m: dict) -> list[tuple[str, str]]:
-    col = f'fato."{m["coluna"]}"'
     a = m["agregacao"]
+    if a == "razao":  # as partes vêm do numerador e do denominador, que são medidas do painel
+        return []
+    col = f'fato."{m["coluna"]}"'
+    if a == "positivos":
+        return [(f"{m['id']}__c", f"count_if({col} > 0)")]
     if a == "soma":
         return [(f"{m['id']}__s", f"sum({col})")]
     if a == "contagem":
@@ -103,6 +147,11 @@ def cubo(spec: dict, gold: Path) -> dict:
         for arq in gold.glob("*.parquet"):
             con.execute(f"CREATE VIEW \"{arq.stem}\" AS SELECT * FROM read_parquet('{_q(arq)}')")
         tem_tempo = (gold / "dim_data.parquet").exists()
+        ultimo = None
+        if tem_tempo:
+            d = con.execute("SELECT max(CAST(data AS DATE)) FROM fato").fetchone()[0]
+            ultimo = d.isoformat() if d else None
+        mtd = bool(ultimo) and any(v.get("periodo") == "mes_ate_hoje" for v in spec["visuais"])
         eixos = {v["eixo"] for v in spec["visuais"] if v.get("eixo") and v["eixo"] not in {"ano", "ano_mes"}}
         filtros = _filtros(spec, con, gold, eixos, tem_tempo)
         medidas = [m for m in spec["medidas"] if m["agregacao"] in REAGREGAVEL]
@@ -114,8 +163,10 @@ def cubo(spec: dict, gold: Path) -> dict:
             if tem_tempo:
                 sel += ["dim_data.ano AS ano", "dim_data.mes AS mes", "dim_data.ano_mes AS ano_mes"]
                 joins.append("LEFT JOIN dim_data USING (data)")
+            if mtd:  # LST-58: o mês anterior conta só até o mesmo dia do último dia com dado
+                sel.append(f"coalesce(day(fato.data) <= {int(ultimo[8:10])}, false) AS ate_dia")
             sel += ["count(*) AS registros"] + [f'{expr} AS "{nome}"' for nome, expr in partes]
-            grupos = ", ".join(str(i + 1) for i in range(len(dims) + (3 if tem_tempo else 0))) or "()"
+            grupos = ", ".join(str(i + 1) for i in range(len(dims) + (3 if tem_tempo else 0) + (1 if mtd else 0))) or "()"
             sql = f"SELECT {', '.join(sel)} FROM fato {' '.join(joins)} GROUP BY {grupos}"
             res = con.execute(sql)
             nomes = [d[0] for d in res.description]
@@ -125,15 +176,20 @@ def cubo(spec: dict, gold: Path) -> dict:
             filtros = filtros[:-1] if filtros[-1] != "ano" else [*filtros[:-2], "ano"]  # tira o último filtro de dimensão
         valores = {f: sorted({r[nomes.index(f)] for r in linhas if r[nomes.index(f)] is not None}, key=str) for f in filtros}
         return {"colunas": nomes, "linhas": [[(float(x) if isinstance(x, Decimal) else x) for x in r] for r in linhas],
-                "filtros": filtros, "valores": valores, "tempo": tem_tempo, "grande": len(linhas) > LIMITE_CUBO}
+                "filtros": filtros, "valores": valores, "tempo": tem_tempo, "grande": len(linhas) > LIMITE_CUBO, "ultimo": ultimo}
     finally:
         con.close()
 
 
 # ---- as contas (o script do painel faz as mesmas) ------------------------------------------------
 
-def _valor(m: dict, linhas: list[list], ix: dict[str, int]) -> float | None:
+def _valor(m: dict, linhas: list[list], ix: dict[str, int], med: dict[str, dict] | None = None) -> float | None:
     a, i = m["agregacao"], m["id"]
+    if a == "razao":  # divisão por zero fica vazia
+        n, d = _valor(med[m["numerador"]], linhas, ix, med), _valor(med[m["denominador"]], linhas, ix, med)
+        return n / d if n is not None and d else None
+    if a == "positivos":
+        return sum(r[ix[f"{i}__c"]] or 0 for r in linhas)
     if a == "soma":
         return sum(r[ix[f"{i}__s"]] or 0 for r in linhas)
     if a == "contagem":
@@ -146,11 +202,29 @@ def _valor(m: dict, linhas: list[list], ix: dict[str, int]) -> float | None:
     return (min(vals) if a == "minimo" else max(vals)) if vals else None
 
 
-def _grupos(m: dict, linhas: list[list], ix: dict[str, int], eixo: str) -> list[tuple[Any, float | None]]:
+def _grupos(m: dict, linhas: list[list], ix: dict[str, int], eixo: str, med: dict[str, dict] | None = None) -> list[tuple[Any, float | None]]:
     por: dict[Any, list] = {}
     for r in linhas:
         por.setdefault(r[ix[eixo]], []).append(r)
-    return [(k, _valor(m, v, ix)) for k, v in por.items()]
+    return [(k, _valor(m, v, ix, med)) for k, v in por.items()]
+
+
+def _mtd(m: dict, linhas: list[list], ix: dict[str, int], med: dict, ultimo: str | None) -> dict | None:
+    if not ultimo:
+        return None
+    a, ms = int(ultimo[:4]), int(ultimo[5:7])
+    pa, pm = (a - 1, 12) if ms == 1 else (a, ms - 1)
+    atual_l = [r for r in linhas if r[ix["ano"]] is not None and int(r[ix["ano"]]) == a and int(r[ix["mes"]]) == ms]
+    atual = _valor(m, atual_l, ix, med) if atual_l else None  # mês sem registro: vazio, como no SQL do painel fixo
+    ant_l = [r for r in linhas if r[ix["ano"]] is not None and int(r[ix["ano"]]) == pa and int(r[ix["mes"]]) == pm and r[ix["ate_dia"]]]
+    anterior = _valor(m, ant_l, ix, med) if ant_l else None
+    return {"ate": ultimo, "atual": atual, "anterior": anterior,
+            "variacao": (atual / anterior - 1) if atual is not None and anterior else None}
+
+
+def principal(spec: dict) -> dict | None:
+    """O KPI que vira os cartões: o primeiro sem período (o mês até hoje é um bloco à parte)."""
+    return next((v for v in spec["visuais"] if v["tipo"] == "kpi" and not v.get("periodo")), None)
 
 
 def contas(spec: dict, c: dict, escolha: dict[str, str] | None = None) -> dict:
@@ -159,10 +233,10 @@ def contas(spec: dict, c: dict, escolha: dict[str, str] | None = None) -> dict:
     escolha = escolha or {}
     linhas = [r for r in c["linhas"] if all(str(r[ix[f]]) == str(v) for f, v in escolha.items() if v not in ("", None))]
     med = {m["id"]: m for m in spec["medidas"]}
-    kpi = next((v for v in spec["visuais"] if v["tipo"] == "kpi"), None)
+    kpi = principal(spec)
     m = med[kpi["medida"]] if kpi else spec["medidas"][0]
     out: dict[str, Any] = {"medida": m["id"], "registros": sum(r[ix["registros"]] for r in linhas)}
-    out["total"] = _valor(m, linhas, ix) if m["agregacao"] in REAGREGAVEL else None
+    out["total"] = _valor(m, linhas, ix, med) if m["agregacao"] in REAGREGAVEL else None
     out["media"] = (out["total"] / out["registros"]) if m["agregacao"] == "soma" and out["registros"] else None
     out["comparacao"] = None
     if c["tempo"] and m["agregacao"] in REAGREGAVEL:
@@ -170,22 +244,25 @@ def contas(spec: dict, c: dict, escolha: dict[str, str] | None = None) -> dict:
         if com_data:
             ano = int(max(r[ix["ano"]] for r in com_data))
             mes = int(max(r[ix["mes"]] for r in com_data if int(r[ix["ano"]]) == ano))
-            atual = _valor(m, [r for r in com_data if int(r[ix["ano"]]) == ano and int(r[ix["mes"]]) <= mes], ix)
+            atual = _valor(m, [r for r in com_data if int(r[ix["ano"]]) == ano and int(r[ix["mes"]]) <= mes], ix, med)
             anterior = [r for r in com_data if int(r[ix["ano"]]) == ano - 1 and int(r[ix["mes"]]) <= mes]
-            base = _valor(m, anterior, ix) if anterior else None
+            base = _valor(m, anterior, ix, med) if anterior else None
             out["comparacao"] = {"ano": ano, "mes": mes, "atual": atual, "anterior": base,
                                  "variacao": (atual / base - 1) if atual is not None and base else None}
     for v in spec["visuais"]:
         mv = med[v["medida"]]
-        if v["tipo"] == "kpi":
-            out[v["id"]] = _valor(mv, linhas, ix) if mv["agregacao"] in REAGREGAVEL else None
+        if v["tipo"] == "kpi" and v.get("periodo") == "mes_ate_hoje":
+            out[v["id"]] = _mtd(mv, linhas, ix, med, c.get("ultimo")) if mv["agregacao"] in REAGREGAVEL else None
+        elif v["tipo"] == "kpi":
+            out[v["id"]] = _valor(mv, linhas, ix, med) if mv["agregacao"] in REAGREGAVEL else None
         elif mv["agregacao"] not in REAGREGAVEL:
             out[v["id"]] = None
         elif v["eixo"] in ("ano_mes", "ano"):
-            out[v["id"]] = sorted(((k, val) for k, val in _grupos(mv, [r for r in linhas if r[ix["ano"]] is not None], ix, v["eixo"])),
-                                  key=lambda x: str(x[0]))
+            serie = sorted(((k, val) for k, val in _grupos(mv, [r for r in linhas if r[ix["ano"]] is not None], ix, v["eixo"], med)),
+                           key=lambda x: str(x[0]))
+            out[v["id"]] = com_variacao(serie, c.get("ultimo")) if v.get("comparar") == "mes_anterior" else serie
         else:
-            g = sorted(_grupos(mv, linhas, ix, v["eixo"]), key=lambda x: -(x[1] or 0))
+            g = sorted(_grupos(mv, linhas, ix, v["eixo"], med), key=lambda x: -(x[1] or 0))
             total = sum(x[1] or 0 for x in g) if mv["agregacao"] in SOMAVEL else None
             if v["tipo"] == "barras":
                 topo = g[:10]
@@ -203,24 +280,51 @@ def _rot_filtro(f: str) -> str:
     return {"ano": "Ano", "company": "Empresa"}.get(f, f.replace("_", " ").capitalize())
 
 
+def _delta(var: float | None) -> str:
+    if var is None:
+        return '<span class="delta">—</span>'
+    return f'<span class="delta {"sobe" if var >= 0 else "desce"}">{"▲ " if var >= 0 else "▼ "}{_pct(var)}</span>'
+
+
+def _tabela_mes(d: list, mv: dict) -> str:
+    """Série por mês em tabela; com variação (LST-58) ganha a coluna "vs mês anterior" e o mês parcial marcado."""
+    com_var = bool(d) and len(d[0]) == 4
+    cab = f'<th>mês</th><th class="n">{_e(mv["nome"])}</th>' + ('<th class="n">vs mês anterior</th>' if com_var else "")
+    marca = ' <small class="parcial">parcial</small>'
+    corpo = "".join(
+        f"<tr><td>{_e(x[0])}{marca if com_var and x[3] else ''}</td><td class='n'>{fmt(mv, x[1])}</td>"
+        + (f"<td class='n'>{_delta(x[2])}</td>" if com_var else "") + "</tr>" for x in d)
+    return f'<div class="rolar"><table><thead><tr>{cab}</tr></thead><tbody>{corpo}</tbody></table></div>'
+
+
 def _corpo(v: dict, d: Any, mv: dict) -> str:
     if d is None:
+        if v.get("periodo"):
+            return '<p class="quieta">Sem data na demanda para calcular o mês até hoje.</p>'
         return '<p class="quieta">Esta medida (valores distintos) não se soma entre filtros: use o Power BI para esta visão.</p>'
+    if v["tipo"] == "kpi" and v.get("periodo") == "mes_ate_hoje":
+        base = "sem dados no mês anterior" if d["anterior"] is None else f"mês anterior: {fmt(mv, d['anterior'])}"
+        return (f'<b class="kpi">{fmt(mv, d["atual"])}</b><p class="sub">{_delta(d["variacao"])} '
+                f'<span class="quieta">{_e(rotulo_mtd(d["ate"]))} · {base}</span></p>')
     if v["tipo"] == "kpi":
-        return f'<b class="kpi">{_num(d)}</b>'
+        return f'<b class="kpi">{fmt(mv, d)}</b>'
+    if isinstance(d, list) and (v["tipo"] == "tabela" or not d):
+        return _tabela_mes(d, mv) if d else '<p class="quieta">Sem dados no filtro escolhido.</p>'
     if v["tipo"] == "linha":
-        if not d:
-            return '<p class="quieta">Sem dados no filtro escolhido.</p>'
         vals = [float(x[1] or 0) for x in d]
         maior = max(vals) or 1
         n = max(len(vals) - 1, 1)
         poli = " ".join(f"{100 * i / n:.2f},{100 - 92 * y / maior:.2f}" for i, y in enumerate(vals))
-        tabela = "".join(f"<tr><td>{_e(x[0])}</td><td class='n'>{_num(x[1])}</td></tr>" for x in d)
-        return (f'<div class="eixo-y"><span>{_num(maior)}</span><span>{_num(maior / 2)}</span><span>0</span></div>'
+        ultimo = d[-1]
+        rodape = ""
+        if len(ultimo) == 4:  # variação mês a mês: o último ponto e a marca de parcial ficam à vista
+            rodape = (f'<p class="sub ult">{_e(ultimo[0])}{" (parcial)" if ultimo[3] else ""}: {fmt(mv, ultimo[1])} '
+                      f'{_delta(ultimo[2])} <span class="quieta">vs mês anterior</span></p>')
+        return (f'<div class="eixo-y"><span>{fmt(mv, maior)}</span><span>{fmt(mv, maior / 2)}</span><span>0</span></div>'
                 f'<svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="{_e(v["titulo"])}">'
                 f'<line x1="0" y1="54" x2="100" y2="54" class="grade-l"/><polyline points="{poli}" fill="none" stroke="var(--ouro)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>'
-                f'<div class="datas"><span>{_e(d[0][0])}</span><span>{_e(d[-1][0])}</span></div>'
-                f'<details><summary>ver os números</summary><div class="rolar"><table><tbody>{tabela}</tbody></table></div></details>')
+                f'<div class="datas"><span>{_e(d[0][0])}</span><span>{_e(d[-1][0])}</span></div>{rodape}'
+                f'<details><summary>ver os números</summary>{_tabela_mes(d, mv)}</details>')
     linhas = d["linhas"]
     if not linhas:
         return '<p class="quieta">Sem dados no filtro escolhido.</p>'
@@ -228,11 +332,11 @@ def _corpo(v: dict, d: Any, mv: dict) -> str:
         maior = max((abs(x[1] or 0) for x in linhas), default=0) or 1
         return '<div class="barras">' + "".join(
             f'<div class="linha-b"><span title="{_e(x[0])}">{_e(x[0])}</span><i style="width:{100 * abs(x[1] or 0) / maior:.1f}%"></i>'
-            f'<b>{_num(x[1])}{f" <small>{_p1(x[2])}</small>" if x[2] is not None else ""}</b></div>' for x in linhas) + "</div>"
+            f'<b>{fmt(mv, x[1])}{f" <small>{_p1(x[2])}</small>" if x[2] is not None else ""}</b></div>' for x in linhas) + "</div>"
     pct = d["total"] is not None
-    corpo = "".join(f"<tr><td>{_e(x[0])}</td><td class='n'>{_num(x[1])}</td>{f'<td class=n>{_p1(x[2])}</td>' if pct else ''}</tr>"
+    corpo = "".join(f"<tr><td>{_e(x[0])}</td><td class='n'>{fmt(mv, x[1])}</td>{f'<td class=n>{_p1(x[2])}</td>' if pct else ''}</tr>"
                     for x in linhas)
-    rodape = f"<tfoot><tr><td>Total</td><td class='n'>{_num(d['total'])}</td><td class='n'>100%</td></tr></tfoot>" if pct else ""
+    rodape = f"<tfoot><tr><td>Total</td><td class='n'>{fmt(mv, d['total'])}</td><td class='n'>100%</td></tr></tfoot>" if pct else ""
     return (f'<div class="rolar"><table><thead><tr><th>{_e(v["eixo"].replace("_", " "))}</th><th class="n">{_e(mv["nome"])}</th>'
             f'{"<th class=n>% do total</th>" if pct else ""}</tr></thead><tbody>{corpo}</tbody>{rodape}</table></div>')
 
@@ -240,7 +344,7 @@ def _corpo(v: dict, d: Any, mv: dict) -> str:
 def _cartoes(spec: dict, k: dict) -> str:
     med = {m["id"]: m for m in spec["medidas"]}
     m = med[k["medida"]]
-    cards = [(f"{m['nome']} (total)", _num(k["total"]), ""), ("Registros", _num(k["registros"]), "")]
+    cards = [(f"{m['nome']} (total)", fmt(m, k["total"]), ""), ("Registros", _num(k["registros"]), "")]
     if k["media"] is not None:
         cards.append(("Média por registro", _num(k["media"]), ""))
     comp = k["comparacao"]
@@ -248,8 +352,8 @@ def _cartoes(spec: dict, k: dict) -> str:
         var = comp["variacao"]
         seta = "" if var is None else ("▲ " if var >= 0 else "▼ ")
         classe = "" if var is None else ("sobe" if var >= 0 else "desce")
-        base = f"{comp['ano'] - 1}: {_num(comp['anterior'])}" if comp["anterior"] is not None else f"sem dados de {comp['ano'] - 1}"
-        cards.append((f"{comp['ano']} até {MESES[comp['mes'] - 1]} vs mesmo período", _num(comp["atual"]),
+        base = f"{comp['ano'] - 1}: {fmt(m, comp['anterior'])}" if comp["anterior"] is not None else f"sem dados de {comp['ano'] - 1}"
+        cards.append((f"{comp['ano']} até {MESES[comp['mes'] - 1]} vs mesmo período", fmt(m, comp["atual"]),
                       f'<span class="delta {classe}">{seta}{_pct(var)}</span> <span class="quieta">{base}</span>'))
     return "".join(f'<div class="cartao"><span class="rot">{_e(r)}</span><b data-k="{i}">{val}</b><span class="sub" data-s="{i}">{sub}</span></div>'
                    for i, (r, val, sub) in enumerate(cards))
@@ -262,9 +366,9 @@ def html(spec: dict, gold: Path, origem: str, c: dict | None = None) -> str:
     tem_linha = any(v["tipo"] == "linha" for v in spec["visuais"])
     tem_barras = any(v["tipo"] == "barras" for v in spec["visuais"])
     blocos = []
-    for i, v in enumerate(spec["visuais"]):
-        if v["tipo"] == "kpi" and i == next(j for j, x in enumerate(spec["visuais"]) if x["tipo"] == "kpi"):
-            continue  # o primeiro KPI vira os cartões
+    for v in spec["visuais"]:
+        if v is principal(spec):
+            continue  # o primeiro KPI (sem período) vira os cartões
         largura = {"kpi": "c3", "linha": "c8" if tem_barras else "c12", "barras": "c4" if tem_linha else "c12", "tabela": "c12"}[v["tipo"]]
         blocos.append(f'<section class="bloco {v["tipo"]} {largura}" id="{_e(v["id"])}"><h2>{_e(v["titulo"])}</h2>'
                       f'<div class="corpo">{_corpo(v, k[v["id"]], med[v["medida"]])}</div></section>')
@@ -295,7 +399,7 @@ h1 {{ font:700 26px/1.2 var(--f-disp); margin:0 0 4px; text-wrap:balance }} h2 {
 .cartao {{ background:var(--sup); border:1px solid var(--linha); border-radius:10px; padding:14px 16px; display:grid; gap:4px; min-width:0 }}
 .cartao .rot {{ font:500 11px var(--f-dado); text-transform:uppercase; letter-spacing:.08em; color:var(--quieta) }}
 .cartao b {{ font:700 28px/1.15 var(--f-disp); font-variant-numeric:tabular-nums; overflow-wrap:anywhere }}
-.sub {{ font-size:13px }} .delta {{ font:600 13px var(--f-dado) }} .delta.sobe {{ color:var(--ok) }} .delta.desce {{ color:var(--erro) }}
+.sub {{ font-size:13px; margin:4px 0 0 }} .parcial {{ font:500 11px var(--f-dado); color:var(--quieta); text-transform:uppercase }} .ult {{ grid-column:1/-1 }} .delta {{ font:600 13px var(--f-dado) }} .delta.sobe {{ color:var(--ok) }} .delta.desce {{ color:var(--erro) }}
 .grade {{ display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); gap:12px }}
 .bloco.linha {{ order:-1 }} .c3 {{ grid-column:span 3 }} .c4 {{ grid-column:span 4 }} .c8 {{ grid-column:span 8 }} .c12 {{ grid-column:1/-1 }}
 .bloco {{ background:var(--sup); border:1px solid var(--linha); border-radius:10px; padding:16px; min-width:0 }}
@@ -334,26 +438,53 @@ _SCRIPT = r"""
   const D = JSON.parse(document.getElementById("dados").textContent), S = D.spec, C = D.cubo;
   const ix = Object.fromEntries(C.colunas.map((n, i) => [n, i]));
   const MESES = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
-  const REAG = new Set(["soma","contagem","media","minimo","maximo"]), SOMA = new Set(["soma","contagem"]);
+  const REAG = new Set(["soma","contagem","media","minimo","maximo","positivos","razao"]), SOMA = new Set(["soma","contagem","positivos"]);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   const num = (v) => v == null ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: Number.isInteger(+v) ? 0 : 2, maximumFractionDigits: Number.isInteger(+v) ? 0 : 2 });
   const p1 = (f) => f == null ? "—" : (f * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%";
   const pct = (v) => v == null ? "—" : (v >= 0 ? "+" : "") + (v * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%";
   const med = Object.fromEntries(S.medidas.map((m) => [m.id, m]));
+  const fmt = (m, v) => m.agregacao === "razao" ? p1(v) : num(v);
+  const delta = (v) => v == null ? '<span class="delta">—</span>' : `<span class="delta ${v >= 0 ? "sobe" : "desce"}">${v >= 0 ? "▲ " : "▼ "}${pct(v)}</span>`;
   function valor(m, L) {
     const s = (k) => L.reduce((a, r) => a + (r[ix[m.id + k]] || 0), 0), a = m.agregacao;
-    if (a === "soma") return s("__s"); if (a === "contagem") return s("__c");
+    if (a === "razao") { const n = valor(med[m.numerador], L), d = valor(med[m.denominador], L); return n != null && d ? n / d : null; }
+    if (a === "soma") return s("__s"); if (a === "contagem" || a === "positivos") return s("__c");
     if (a === "media") { const c = s("__c"); return c ? s("__s") / c : null; }
     const vs = L.map((r) => r[ix[m.id + (a === "minimo" ? "__min" : "__max")]]).filter((v) => v != null);
     return vs.length ? (a === "minimo" ? Math.min(...vs) : Math.max(...vs)) : null;
   }
   function grupos(m, L, eixo) { const g = new Map(); L.forEach((r) => { const k = r[ix[eixo]]; if (!g.has(k)) g.set(k, []); g.get(k).push(r); }); return [...g].map(([k, v]) => [k, valor(m, v)]); }
+  const mesAnt = (k) => { const a = +k.slice(0, 4), m = +k.slice(5, 7); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`; };
+  const fimMes = (a, m) => new Date(a, m, 0).getDate();
+  function comVariacao(d) {  // LST-58: o mesmo com_variacao do Python
+    const vals = new Map(d.map((x) => [String(x[0]), x[1]]));
+    let parcial = null;
+    if (C.ultimo) { const a = +C.ultimo.slice(0, 4), m = +C.ultimo.slice(5, 7), dia = +C.ultimo.slice(8, 10); if (dia < fimMes(a, m)) parcial = C.ultimo.slice(0, 7); }
+    return d.map(([k, v]) => { const ant = vals.get(mesAnt(String(k))); return [k, v, v != null && ant ? v / ant - 1 : null, String(k) === parcial]; });
+  }
+  function mtd(m, L) {
+    if (!C.ultimo) return null;
+    const a = +C.ultimo.slice(0, 4), ms = +C.ultimo.slice(5, 7), pa = ms === 1 ? a - 1 : a, pm = ms === 1 ? 12 : ms - 1;
+    const atualL = L.filter((r) => r[ix.ano] === a && r[ix.mes] === ms), atual = atualL.length ? valor(m, atualL) : null;
+    const antL = L.filter((r) => r[ix.ano] === pa && r[ix.mes] === pm && r[ix.ate_dia]), ant = antL.length ? valor(m, antL) : null;
+    return { atual, ant, v: atual != null && ant ? atual / ant - 1 : null };
+  }
+  function rotuloMtd() {
+    const a = +C.ultimo.slice(0, 4), m = +C.ultimo.slice(5, 7), d = +C.ultimo.slice(8, 10), pa = m === 1 ? a - 1 : a, pm = m === 1 ? 12 : m - 1;
+    const dp = Math.min(d, fimMes(pa, pm)), z = (n) => String(n).padStart(2, "0");
+    return `01 a ${z(d)}/${MESES[m - 1]} vs 01 a ${z(dp)}/${MESES[pm - 1]}`;
+  }
+  function tabelaMes(d, mv) {
+    const cv = d.length && d[0].length === 4;
+    return `<div class="rolar"><table><thead><tr><th>mês</th><th class="n">${esc(mv.nome)}</th>${cv ? '<th class="n">vs mês anterior</th>' : ""}</tr></thead><tbody>${d.map((x) => `<tr><td>${esc(x[0])}${cv && x[3] ? ' <small class="parcial">parcial</small>' : ""}</td><td class="n">${fmt(mv, x[1])}</td>${cv ? `<td class="n">${delta(x[2])}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+  }
   function desenhar() {
     const esc_ = Object.fromEntries([...document.querySelectorAll("[data-f]")].map((s) => [s.dataset.f, s.value]));
     const L = C.linhas.filter((r) => Object.entries(esc_).every(([f, v]) => v === "" || String(r[ix[f]]) === v));
-    const kpi = S.visuais.find((v) => v.tipo === "kpi"), m = kpi ? med[kpi.medida] : S.medidas[0];
+    const kpi = S.visuais.find((v) => v.tipo === "kpi" && !v.periodo), m = kpi ? med[kpi.medida] : S.medidas[0];
     const regs = L.reduce((a, r) => a + r[ix.registros], 0), total = REAG.has(m.agregacao) ? valor(m, L) : null;
-    const vals = [num(total), num(regs)];
+    const vals = [fmt(m, total), num(regs)];
     if (m.agregacao === "soma") vals.push(regs ? num(total / regs) : "—");
     let sub = null;
     if (C.tempo && REAG.has(m.agregacao)) {
@@ -363,24 +494,32 @@ _SCRIPT = r"""
         const atual = valor(m, T.filter((r) => r[ix.ano] === ano && r[ix.mes] <= mes));
         const ant = T.filter((r) => r[ix.ano] === ano - 1 && r[ix.mes] <= mes), base = ant.length ? valor(m, ant) : null;
         const v = atual != null && base ? atual / base - 1 : null;
-        vals.push(num(atual));
-        sub = { rot: `${ano} até ${MESES[mes - 1]} vs mesmo período`, html: `<span class="delta ${v == null ? "" : v >= 0 ? "sobe" : "desce"}">${v == null ? "" : v >= 0 ? "▲ " : "▼ "}${pct(v)}</span> <span class="quieta">${base != null ? (ano - 1) + ": " + num(base) : "sem dados de " + (ano - 1)}</span>` };
+        vals.push(fmt(m, atual));
+        sub = { rot: `${ano} até ${MESES[mes - 1]} vs mesmo período`, html: `<span class="delta ${v == null ? "" : v >= 0 ? "sobe" : "desce"}">${v == null ? "" : v >= 0 ? "▲ " : "▼ "}${pct(v)}</span> <span class="quieta">${base != null ? (ano - 1) + ": " + fmt(m, base) : "sem dados de " + (ano - 1)}</span>` };
       } else vals.push("—");
     }
     vals.forEach((t, i) => { const b = document.querySelector(`[data-k="${i}"]`); if (b) b.textContent = t; });
     const ult = document.querySelector(`[data-k="${vals.length - 1}"]`);
     if (sub && ult) { ult.previousElementSibling.textContent = sub.rot; document.querySelector(`[data-s="${vals.length - 1}"]`).innerHTML = sub.html; }
-    const primeiro = S.visuais.indexOf(kpi);
-    S.visuais.forEach((v, i) => {
-      const el = document.querySelector(`#${CSS.escape(v.id)} .corpo`); if (!el || i === primeiro) return;
+    S.visuais.forEach((v) => {
+      const el = document.querySelector(`#${CSS.escape(v.id)} .corpo`); if (!el || v === kpi) return;
       const mv = med[v.medida]; if (!REAG.has(mv.agregacao)) return;
-      if (v.tipo === "kpi") { el.innerHTML = `<b class="kpi">${esc(num(valor(mv, L)))}</b>`; return; }
+      if (v.tipo === "kpi" && v.periodo === "mes_ate_hoje") {
+        const r = mtd(mv, L); if (!r) return;
+        el.innerHTML = `<b class="kpi">${esc(fmt(mv, r.atual))}</b><p class="sub">${delta(r.v)} <span class="quieta">${esc(rotuloMtd())} · ${r.ant == null ? "sem dados no mês anterior" : "mês anterior: " + esc(fmt(mv, r.ant))}</span></p>`;
+        return;
+      }
+      if (v.tipo === "kpi") { el.innerHTML = `<b class="kpi">${esc(fmt(mv, valor(mv, L)))}</b>`; return; }
       if (v.eixo === "ano_mes" || v.eixo === "ano") {
-        const d = grupos(mv, L.filter((r) => r[ix.ano] != null), v.eixo).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+        let d = grupos(mv, L.filter((r) => r[ix.ano] != null), v.eixo).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
         if (!d.length) { el.innerHTML = '<p class="quieta">Sem dados no filtro escolhido.</p>'; return; }
+        if (v.comparar === "mes_anterior") d = comVariacao(d);
+        if (v.tipo === "tabela") { el.innerHTML = tabelaMes(d, mv); return; }
         const vs = d.map((x) => +(x[1] || 0)), maior = Math.max(...vs) || 1, n = Math.max(vs.length - 1, 1);
         const poli = vs.map((y, i) => `${(100 * i / n).toFixed(2)},${(100 - 92 * y / maior).toFixed(2)}`).join(" ");
-        el.innerHTML = `<div class="eixo-y"><span>${num(maior)}</span><span>${num(maior / 2)}</span><span>0</span></div><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${esc(v.titulo)}"><line x1="0" y1="54" x2="100" y2="54" class="grade-l"/><polyline points="${poli}" fill="none" stroke="var(--ouro)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="datas"><span>${esc(d[0][0])}</span><span>${esc(d[d.length - 1][0])}</span></div><details><summary>ver os números</summary><div class="rolar"><table><tbody>${d.map((x) => `<tr><td>${esc(x[0])}</td><td class="n">${num(x[1])}</td></tr>`).join("")}</tbody></table></div></details>`;
+        const u = d[d.length - 1];
+        const rod = u.length === 4 ? `<p class="sub ult">${esc(u[0])}${u[3] ? " (parcial)" : ""}: ${fmt(mv, u[1])} ${delta(u[2])} <span class="quieta">vs mês anterior</span></p>` : "";
+        el.innerHTML = `<div class="eixo-y"><span>${fmt(mv, maior)}</span><span>${fmt(mv, maior / 2)}</span><span>0</span></div><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${esc(v.titulo)}"><line x1="0" y1="54" x2="100" y2="54" class="grade-l"/><polyline points="${poli}" fill="none" stroke="var(--ouro)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="datas"><span>${esc(d[0][0])}</span><span>${esc(u[0])}</span></div>${rod}<details><summary>ver os números</summary>${tabelaMes(d, mv)}</details>`;
         return;
       }
       let g = grupos(mv, L, v.eixo).sort((a, b) => (b[1] || 0) - (a[1] || 0));
@@ -390,10 +529,10 @@ _SCRIPT = r"""
         const resto = g.slice(10); g = g.slice(0, 10);
         if (resto.length && SOMA.has(mv.agregacao)) g.push([`outros (${resto.length})`, resto.reduce((a, x) => a + (x[1] || 0), 0)]);
         const maior = Math.max(...g.map((x) => Math.abs(x[1] || 0))) || 1;
-        el.innerHTML = `<div class="barras">${g.map((x) => `<div class="linha-b"><span title="${esc(x[0])}">${esc(x[0])}</span><i style="width:${(100 * Math.abs(x[1] || 0) / maior).toFixed(1)}%"></i><b>${num(x[1])}${tot ? ` <small>${p1((x[1] || 0) / tot)}</small>` : ""}</b></div>`).join("")}</div>`;
+        el.innerHTML = `<div class="barras">${g.map((x) => `<div class="linha-b"><span title="${esc(x[0])}">${esc(x[0])}</span><i style="width:${(100 * Math.abs(x[1] || 0) / maior).toFixed(1)}%"></i><b>${fmt(mv, x[1])}${tot ? ` <small>${p1((x[1] || 0) / tot)}</small>` : ""}</b></div>`).join("")}</div>`;
         return;
       }
-      el.innerHTML = `<div class="rolar"><table><thead><tr><th>${esc(v.eixo.replace(/_/g, " "))}</th><th class="n">${esc(mv.nome)}</th>${tot != null ? '<th class="n">% do total</th>' : ""}</tr></thead><tbody>${g.map((x) => `<tr><td>${esc(x[0])}</td><td class="n">${num(x[1])}</td>${tot != null ? `<td class="n">${tot ? p1((x[1] || 0) / tot) : "—"}</td>` : ""}</tr>`).join("")}</tbody>${tot != null ? `<tfoot><tr><td>Total</td><td class="n">${num(tot)}</td><td class="n">100%</td></tr></tfoot>` : ""}</table></div>`;
+      el.innerHTML = `<div class="rolar"><table><thead><tr><th>${esc(v.eixo.replace(/_/g, " "))}</th><th class="n">${esc(mv.nome)}</th>${tot != null ? '<th class="n">% do total</th>' : ""}</tr></thead><tbody>${g.map((x) => `<tr><td>${esc(x[0])}</td><td class="n">${fmt(mv, x[1])}</td>${tot != null ? `<td class="n">${tot ? p1((x[1] || 0) / tot) : "—"}</td>` : ""}</tr>`).join("")}</tbody>${tot != null ? `<tfoot><tr><td>Total</td><td class="n">${fmt(mv, tot)}</td><td class="n">100%</td></tr></tfoot>` : ""}</table></div>`;
     });
   }
   // Dentro do portal (iframe isolado), avisa a altura para a moldura crescer junto: sem rolagem dupla (LST-57)

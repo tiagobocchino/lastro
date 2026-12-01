@@ -47,8 +47,23 @@ def _br(v: Any) -> str:
     return f"{float(v):,.2f}".replace(",", "§").replace(".", ",").replace("§", ".")
 
 
-def formula(m: dict) -> str:
+def formula(m: dict, med: dict[str, dict] | None = None) -> str:
+    if m["agregacao"] == "razao":  # LST-58
+        med = med or {}
+        num, den = med.get(m["numerador"]), med.get(m["denominador"])
+        return f"{formula(num, med) if num else m['numerador']} ÷ {formula(den, med) if den else m['denominador']}"
     return f"{AGREGACOES[m['agregacao']][2].lower()}({m['coluna']})"
+
+
+def _pandas(m: dict, med: dict[str, dict], df: str = "df") -> str:
+    """A mesma conta do painel em pandas (razão: divisão por zero vira None)."""
+    a = m["agregacao"]
+    if a == "razao":
+        num, den = _pandas(med[m["numerador"]], med, df), _pandas(med[m["denominador"]], med, df)
+        return f"_divide({num}, {den})"
+    if a == "positivos":
+        return f"int(({df}[{m['coluna']!r}] > 0).sum())"
+    return f"{df}[{m['coluna']!r}].{PANDAS[a]}()"
 
 
 def mermaid(demanda: dict, spec: dict, tabela_painel: str | None = None) -> str:
@@ -76,7 +91,7 @@ def mermaid(demanda: dict, spec: dict, tabela_painel: str | None = None) -> str:
     for v in spec["visuais"]:
         m = med[v["medida"]]
         por = f" por {v['eixo']}" if v.get("eixo") else ""
-        rotulo = f'{v["id"]} · {TIPO_VISUAL.get(v["tipo"], v["tipo"])}: {formula(m)}{por}'
+        rotulo = f'{v["id"]} · {TIPO_VISUAL.get(v["tipo"], v["tipo"])}: {formula(m, med)}{por}'
         linhas.append(f'  {alvo} --> {_no(v["id"])}(["{_rot(rotulo)}"])')
         if not tabela_painel and v.get("eixo"):
             origem = "dim_data" if v["eixo"] in TEMPO else f"dim_{_no(v['eixo'])}"
@@ -97,8 +112,11 @@ def markdown(demanda: dict, spec: dict, valores: dict[str, Any], tabela_painel: 
     partes += ["", "## Visuais", "", "| visual | tipo | fórmula | eixo | valor no painel |", "| --- | --- | --- | --- | --- |"]
     for v in spec["visuais"]:
         val = valores.get(v["id"])
-        resumo = _br(val) if v["tipo"] == "kpi" else f"{len(val or [])} grupos"
-        partes.append(f"| {v['id']} · {v['titulo']} | {TIPO_VISUAL.get(v['tipo'], v['tipo'])} | `{formula(med[v['medida']])}` "
+        if isinstance(val, dict):  # mês até hoje (LST-58)
+            resumo = f"{_br(val.get('atual'))} até {val.get('ate')}"
+        else:
+            resumo = _br(val) if v["tipo"] == "kpi" else f"{len(val or [])} grupos"
+        partes.append(f"| {v['id']} · {v['titulo']} | {TIPO_VISUAL.get(v['tipo'], v['tipo'])} | `{formula(med[v['medida']], med)}` "
                       f"| {v.get('eixo') or '—'} | {resumo} |")
     partes += ["", "Confira cada número com o notebook de conferência desta demanda."]
     return "\n".join(partes) + "\n"
@@ -112,8 +130,10 @@ def _celula(tipo: str, texto: str) -> dict:
 
 
 def _esperado(v: Any) -> Any:
-    if isinstance(v, list):
-        return [(None if k is None else str(k), None if x is None else float(x)) for k, x in v]
+    if isinstance(v, dict):  # mês até hoje: atual e mês anterior até o mesmo dia
+        return {"atual": _esperado(v.get("atual")), "anterior": _esperado(v.get("anterior"))}
+    if isinstance(v, list):  # com variação mês a mês, as linhas trazem também a variação e o parcial
+        return [(None if x[0] is None else str(x[0]), None if x[1] is None else float(x[1])) for x in v]
     return None if v is None else float(v)
 
 
@@ -135,6 +155,8 @@ def notebook(demanda: dict, spec: dict, valores: dict[str, Any]) -> dict:
                         "except ImportError:\n"
                         "    pass  # local: deixe os parquet na mesma pasta do notebook\n\n"
                         "fato = pd.read_parquet('fato.parquet')\n\n\n"
+                        "def _divide(a, b):\n"
+                        "    return a / b if a is not None and b else None\n\n\n"
                         "def confere(esperado, obtido, tolerancia=0.01):\n"
                         "    \"\"\"Compara o número do painel com o recalculado; grupos comparados pelo rótulo.\"\"\"\n"
                         "    if isinstance(esperado, list):\n"
@@ -149,12 +171,21 @@ def notebook(demanda: dict, spec: dict, valores: dict[str, Any]) -> dict:
     ]
     for v in spec["visuais"]:
         m = med[v["medida"]]
-        col, f = m["coluna"], PANDAS[m["agregacao"]]
         esperado = repr(_esperado(valores.get(v["id"])))
-        cel.append(_celula("markdown", f"## {v['id']} · {v['titulo']}\n\n`{formula(m)}`"
+        cel.append(_celula("markdown", f"## {v['id']} · {v['titulo']}\n\n`{formula(m, med)}`"
                                        + (f" por `{v['eixo']}`" if v.get("eixo") else "")))
+        if v["tipo"] == "kpi" and v.get("periodo") == "mes_ate_hoje":  # LST-58: até o último dia com dado
+            codigo = ("datas = pd.to_datetime(fato['data'])\n"
+                      "ultimo = datas.max()\n"
+                      "inicio = ultimo.replace(day=1)\n"
+                      "anterior_ini, anterior_fim = inicio - pd.DateOffset(months=1), ultimo - pd.DateOffset(months=1)  # 31/03 → 28/02\n"
+                      f"df = fato[(datas >= inicio) & (datas <= ultimo)]\natual = {_pandas(m, med)}\n"
+                      f"df = fato[(datas >= anterior_ini) & (datas <= anterior_fim)]\nanterior = {_pandas(m, med)}\n"
+                      f"painel = {esperado}\nconfere(painel['atual'], atual)\nconfere(painel['anterior'], anterior)\n")
+            cel.append(_celula("code", codigo))
+            continue
         if v["tipo"] == "kpi":
-            codigo = f"obtido = fato[{col!r}].{f}()\n"
+            codigo = f"df = fato\nobtido = {_pandas(m, med)}\n"
         else:
             e = v["eixo"]
             if e in TEMPO:
@@ -162,7 +193,7 @@ def notebook(demanda: dict, spec: dict, valores: dict[str, Any]) -> dict:
             else:
                 junta = f"fato.merge(pd.read_parquet('dim_{e}.parquet'), on='{e}_id', how='left')"
             codigo = (f"base = {junta}\n"
-                      f"obtido = list(base.groupby({e!r}, dropna=False)[{col!r}].{f}().items())\n")
+                      f"obtido = [(k, {_pandas(m, med)}) for k, df in base.groupby({e!r}, dropna=False)]\n")
         cel.append(_celula("code", codigo + f"painel = {esperado}\nconfere(painel, obtido)\n"))
     return {"cells": cel, "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3"},
                                        "language_info": {"name": "python"}}, "nbformat": 4, "nbformat_minor": 5}

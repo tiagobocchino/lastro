@@ -113,8 +113,10 @@ class Interprete(Agente):
         self.con.close()
 
     def _medida(self) -> dict:
+        m = None
         if self.spec and self.spec.get("medidas"):
-            m = self.spec["medidas"][0]
+            m = next((x for x in self.spec["medidas"] if x.get("coluna")), None)  # razão (LST-58) não tem coluna
+        if self.spec and m:
             return {"coluna": m["coluna"], "agregacao": m["agregacao"], "nome": m["nome"], "origem": f"medida '{m['nome']}' do painel v{self.spec['versao']}"}
         col = self.modelo.get("medida")
         return {"coluna": col, "agregacao": "soma", "nome": paineis._nome(col), "origem": "medida do relatório aprovado"}

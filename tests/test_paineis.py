@@ -372,9 +372,5 @@ def test_pedidos_reais_dos_testadores_ao_designer(demanda):
     assert "removeu" in aplica("remova um dos gráficos de média de valor orçado por vendedor")  # pelo nome
     assert len(spec["visuais"]) == len(antes) - 1
     assert "linha" in aplica("adicione um gráfico de valor orçado por mês")
-    for pedido in ("nova medida valor vendido dividido por valor orçado",
-                   "adicione um gráfico de conversão mês a mês com valor vendido x valor orçado",
-                   "adicione um gráfico de evoução mes a mes com o % de evolução",
-                   "Adicione os valores de evolulção mensal comparando os valores desse mês x valores do mês passado até o mesmo dia"):
-        with pytest.raises(paineis.PedidoInvalido, match="medida calculada"):  # resposta específica, não 'não entendi'
-            paineis.interpretar(pedido, spec, cat)
+    # as quatro frases de medida calculada viraram medidas no LST-58: tests/test_medidas_calculadas.py
+    assert paineis.interpretar("nova medida valor vendido dividido por valor orçado", spec, cat)["agregacao"] == "razao"

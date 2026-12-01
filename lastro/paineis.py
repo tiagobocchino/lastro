@@ -27,6 +27,10 @@ from . import painel_html
 from .agents.construtores import (
     ident,  # o mesmo nome que o Engenheiro dá às colunas do gold
 )
+from .painel_html import (  # noqa: F401  (LST-58: as mesmas contas no Python e no script)
+    com_variacao,
+    mes_anterior,
+)
 
 AGREGACOES = {  # nome no painel → (SQL do DuckDB, DAX, rótulo)
     "soma": ("sum", "SUM", "Soma"),
@@ -35,7 +39,12 @@ AGREGACOES = {  # nome no painel → (SQL do DuckDB, DAX, rótulo)
     "distintos": ("count(DISTINCT", "DISTINCTCOUNT", "Distintos"),
     "minimo": ("min", "MIN", "Mínimo"),
     "maximo": ("max", "MAX", "Máximo"),
+    "positivos": ("count_if", "COUNTROWS", "Registros com valor > 0"),  # LST-58: conversão em quantidade
+    "razao": ("", "DIVIDE", "Razão"),  # LST-58: numerador ÷ denominador, duas medidas do painel
 }
+# LST-58 (grill de 01/12): comparação mês a mês nos gráficos de mês e mês até o último dia com dado nos cartões
+COMPARAR = {"mes_anterior"}
+PERIODOS = {"mes_ate_hoje"}
 TIPOS = {"kpi", "barras", "linha", "tabela"}
 TEMPO = {"ano_mes": "mês", "ano": "ano"}
 
@@ -141,12 +150,21 @@ def validar(spec: dict, cat: dict) -> None:
     ids_m = [m["id"] for m in spec["medidas"]]
     if len(ids_m) != len(set(ids_m)):
         raise PedidoInvalido("há medidas com o mesmo id")
+    por_id = {m["id"]: m for m in spec["medidas"]}
     for m in spec["medidas"]:
         if m["agregacao"] not in AGREGACOES:
             raise PedidoInvalido(f"agregação '{m['agregacao']}' não existe; use {sorted(AGREGACOES)}")
+        if m["agregacao"] == "razao":
+            for parte in ("numerador", "denominador"):
+                alvo = por_id.get(m.get(parte, ""))
+                if not alvo:
+                    raise PedidoInvalido(f"a razão '{m['nome']}' precisa de um {parte} que seja medida do painel")
+                if alvo["agregacao"] in {"razao", "distintos"}:
+                    raise PedidoInvalido(f"o {parte} de uma razão tem de ser soma, média, contagem, mínimo ou máximo")
+            continue
         if m["coluna"] not in cat["tipos"]:
             raise PedidoInvalido(f"a coluna '{m['coluna']}' não existe na fato desta demanda")
-        if m["agregacao"] in {"soma", "media"} and m["coluna"] not in cat["medidas"]:
+        if m["agregacao"] in {"soma", "media", "positivos"} and m["coluna"] not in cat["medidas"]:
             raise PedidoInvalido(f"'{m['coluna']}' não é numérica: use contagem ou distintos")
     ids_v = [v["id"] for v in spec["visuais"]]
     if len(ids_v) != len(set(ids_v)):
@@ -157,6 +175,10 @@ def validar(spec: dict, cat: dict) -> None:
         if v["medida"] not in ids_m:
             raise PedidoInvalido(f"o visual {v['id']} usa uma medida que não existe: {v['medida']}")
         eixo = v.get("eixo")
+        if v.get("comparar") and (v["comparar"] not in COMPARAR or v["tipo"] not in {"linha", "tabela"} or eixo != "ano_mes"):
+            raise PedidoInvalido("a comparação com o mês anterior vale para gráfico de linha ou tabela por mês")
+        if v.get("periodo") and (v["periodo"] not in PERIODOS or v["tipo"] != "kpi" or not cat["tempo"]):
+            raise PedidoInvalido("o mês até hoje vale para cartão (KPI) de uma demanda com data")
         if v["tipo"] == "kpi":
             if eixo:
                 raise PedidoInvalido("um KPI não tem eixo")
@@ -168,7 +190,18 @@ def mudar(spec: dict, op: dict, cat: dict) -> tuple[dict, str]:
     """Aplica uma operação e devolve a nova versão e a frase que vai para o rastro. Nada muda se for recusada."""
     novo = copy.deepcopy(spec)
     tipo = op.get("op")
-    if tipo == "adicionar_medida":
+    if tipo == "adicionar_medida" and op.get("agregacao") == "razao":
+        criadas = [x for x in op.get("medidas_novas", []) if not any(m["id"] == x["id"] for m in novo["medidas"])]
+        novo["medidas"] += criadas
+        num, den = op.get("numerador", ""), op.get("denominador", "")
+        mid = _slug(op.get("id") or f"{num}_por_{den}")
+        if any(m["id"] == mid for m in novo["medidas"]):
+            raise PedidoInvalido(f"a medida '{mid}' já existe")
+        nomes = {m["id"]: m["nome"] for m in novo["medidas"]}
+        nome = op.get("nome") or f"{nomes.get(num, num)} ÷ {nomes.get(den, den).lower()}"
+        novo["medidas"].append({"id": mid, "nome": nome, "agregacao": "razao", "numerador": num, "denominador": den})
+        frase = f"adicionou a medida '{nome}' (razão {num} ÷ {den}, divisão por zero fica vazia)"
+    elif tipo == "adicionar_medida":
         coluna, agg = op.get("coluna", ""), op.get("agregacao", "soma")
         mid = _slug(op.get("id") or f"{coluna}_{agg}")
         if any(m["id"] == mid for m in novo["medidas"]):
@@ -178,18 +211,31 @@ def mudar(spec: dict, op: dict, cat: dict) -> tuple[dict, str]:
         frase = f"adicionou a medida '{nome}' ({agg} de {coluna})"
     elif tipo == "adicionar_visual":
         extra = ""
-        if (nova := op.get("medida_nova")) and not any(m["id"] == nova["id"] for m in novo["medidas"]):
-            novo["medidas"].append(nova)  # "gráfico de média de valor orçado": cria a medida e o visual numa versão só
-            extra = f" e a medida '{nova['nome']}'"
+        novas = op.get("medidas_novas") or ([op["medida_nova"]] if op.get("medida_nova") else [])
+        for nova in novas:  # "gráfico de média de valor orçado": cria a medida e o visual numa versão só
+            if not any(m["id"] == nova["id"] for m in novo["medidas"]):
+                novo["medidas"].append(nova)
+                extra += f" e a medida '{nova['nome']}'"
         vid = f"v{1 + max([int(v['id'][1:]) for v in novo['visuais'] if v['id'][1:].isdigit()] or [0])}"
         v = {"id": vid, "tipo": op.get("tipo", ""), "medida": op.get("medida", "")}
         if op.get("eixo"):
             v["eixo"] = _slug(op["eixo"])
-        igual = next((x for x in novo["visuais"] if (x["tipo"], x["medida"], x.get("eixo")) == (v["tipo"], v["medida"], v.get("eixo"))), None)
+        for chave in ("comparar", "periodo"):
+            if op.get(chave):
+                v[chave] = op[chave]
+        chave_v = ("tipo", "medida", "eixo", "comparar", "periodo")
+        igual = next((x for x in novo["visuais"] if all(x.get(k) == v.get(k) for k in chave_v)), None)
         if igual:  # 26/11: um clique duplo criou v6 e v7 iguais
             raise PedidoInvalido(f"esse visual já existe no painel: {igual['id']} ({igual['titulo']})")
         med = next((m for m in novo["medidas"] if m["id"] == v["medida"]), None)
-        v["titulo"] = op.get("titulo") or (f"{med['nome'] if med else v['medida']}" + (f" por {v['eixo']}" if v.get("eixo") else ""))
+        base = f"{med['nome'] if med else v['medida']}"
+        if v.get("periodo") == "mes_ate_hoje":
+            titulo = f"{base}: mês até hoje vs mês anterior"
+        elif v.get("comparar") == "mes_anterior":
+            titulo = f"{base} por mês, com variação"
+        else:
+            titulo = base + ((" por mês" if v["eixo"] == "ano_mes" else f" por {v['eixo']}") if v.get("eixo") else "")
+        v["titulo"] = op.get("titulo") or titulo
         novo["visuais"].append(v)
         frase = f"adicionou o visual {vid} ({v['tipo']}: {v['titulo']}){extra}"
     elif tipo == "remover_visual":
@@ -202,6 +248,8 @@ def mudar(spec: dict, op: dict, cat: dict) -> tuple[dict, str]:
         mid = op.get("id")
         if any(v["medida"] == mid for v in novo["visuais"]):
             raise PedidoInvalido(f"a medida '{mid}' está em uso; remova antes os visuais que a usam")
+        if any(mid in (m.get("numerador"), m.get("denominador")) for m in novo["medidas"]):
+            raise PedidoInvalido(f"a medida '{mid}' faz parte de uma razão; remova antes a razão")
         antes = len(novo["medidas"])
         novo["medidas"] = [m for m in novo["medidas"] if m["id"] != mid]
         if len(novo["medidas"]) == antes:
@@ -240,8 +288,14 @@ PADRAO_REMOVER = re.compile(r"(?:remov\w*|tir\w*|apag\w*|exclu\w*)\s+(?:o )?(?:v
 PADRAO_REMOVER_NOME = re.compile(
     r"(?:remov\w*|tir\w*|apag\w*|exclu\w*)\s+(?:um dos |uma das |o |a |os |as )?(?:gr[aá]ficos?|visua(?:l|is)|tabelas?|cart(?:ão|ões|ao|oes))\s+(?:de |do |da )?([\w ]+)$",
     re.IGNORECASE)
-# Medidas calculadas que o designer ainda não monta (26/11: conversão vendido ÷ orçado, variação mês a mês, mês até hoje)
+# Medidas calculadas (LST-58): pedidos reais dos testadores em 26/11 e o grill do Tiago em 01/12
 PADRAO_CALCULADA = re.compile(r"convers|taxa|dividid|raz[aã]o|percentual|%|m[eê]s passado|m[eê]s anterior|mesmo dia| x ", re.IGNORECASE)
+PADRAO_MTD = re.compile(r"at[eé] o mesmo dia|m[eê]s at[eé] (?:hoje|agora|a data)|\bmtd\b", re.IGNORECASE)
+PADRAO_VARIACAO = re.compile(r"(?:evo\w*|varia\w*|cresc\w*|compar\w*).*(?:m[eê]s a m[eê]s|mensal|m[eê]s anterior|m[eê]s passado)"
+                             r"|(?:m[eê]s a m[eê]s|mensal).*(?:evo\w*|varia\w*|%)|%\s*de\s*(?:evo|varia|cresc)", re.IGNORECASE)
+SEPARADOR_RAZAO = re.compile(r"dividid[oa]s? (?:por|pel[oa])|÷|/|\bx\b|\bsobre\b|\bpor cento de\b", re.IGNORECASE)
+PADRAO_QUANTIDADE = re.compile(r"quantidade|n[uú]mero de|contratos|qtd", re.IGNORECASE)
+PADRAO_MES = re.compile(r"m[eê]s a m[eê]s|por m[eê]s|mensal|ao longo dos meses", re.IGNORECASE)
 
 
 def _medida_do_texto(texto: str, spec: dict, cat: dict) -> tuple[str, dict | None]:
@@ -259,6 +313,64 @@ def _medida_do_texto(texto: str, spec: dict, cat: dict) -> tuple[str, dict | Non
     return (existente, None) if existente else (nova["id"], nova)
 
 
+def _sem_acento(t: str) -> str:
+    return unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower()
+
+
+def _colunas_citadas(texto: str, cat: dict) -> list[str]:
+    """Colunas numéricas citadas no texto, na ordem em que aparecem ("valor vendido x valor orçado")."""
+    t = _sem_acento(texto)
+    achadas = []
+    for c in cat["medidas"]:
+        pos = t.find(c.replace("_", " "))
+        if pos >= 0:
+            achadas.append((pos, c))
+    return [c for _, c in sorted(achadas)]
+
+
+def _principal(spec: dict) -> str:
+    """A medida do número principal do painel (o primeiro cartão), que é a que o testador quer acompanhar."""
+    kpi = next((v for v in spec["visuais"] if v["tipo"] == "kpi" and not v.get("periodo")), None)
+    if kpi:
+        return kpi["medida"]
+    return next(m["id"] for m in spec["medidas"] if m.get("coluna"))
+
+
+def _soma(coluna: str, agg: str = "soma") -> dict:
+    return {"id": f"{coluna}_{agg}", "nome": f"{AGREGACOES[agg][2]} de {_nome(coluna).lower()}" if agg != "soma" else _nome(coluna),
+            "coluna": coluna, "agregacao": agg}
+
+
+def _razao(t: str, spec: dict, cat: dict) -> dict | None:
+    """'A dividido por B', 'conversão de A x B' ou só 'conversão' (vendido ÷ orçado pelos nomes das colunas)."""
+    citadas = _colunas_citadas(t, cat)
+    if len(citadas) >= 2 and SEPARADOR_RAZAO.search(t):
+        num_col, den_col = citadas[0], citadas[1]
+    elif re.search(r"convers", t, re.IGNORECASE):
+        num_col = next((c for c in cat["medidas"] if "vend" in c), None)
+        den_col = next((c for c in cat["medidas"] if "orc" in c), None)
+        if not (num_col and den_col):
+            raise PedidoInvalido("não achei as colunas da conversão; diga quais, por exemplo: "
+                                 "'nova medida valor vendido dividido por valor orçado'")
+    else:
+        return None
+    qtd = bool(PADRAO_QUANTIDADE.search(t))
+    if qtd:  # grill de 01/12: contratos fechados ÷ orçamentos; "fechado" = valor do numerador > 0, dito no nome
+        num, den = _soma(num_col, "positivos"), _soma(den_col, "contagem")
+        nome = f"Conversão em quantidade ({_nome(num_col).lower()} > 0 ÷ registros com {_nome(den_col).lower()})"
+        mid = f"conversao_qtd_{num_col}_{den_col}"
+    else:
+        num, den = _soma(num_col), _soma(den_col)
+        nome = f"Conversão ({_nome(num_col).lower()} ÷ {_nome(den_col).lower()})"
+        mid = f"conversao_{num_col}_{den_col}"
+    existentes = {m["id"]: m for m in spec["medidas"]}
+    num_id = next((m["id"] for m in spec["medidas"] if m.get("coluna") == num["coluna"] and m["agregacao"] == num["agregacao"]), num["id"])
+    den_id = next((m["id"] for m in spec["medidas"] if m.get("coluna") == den["coluna"] and m["agregacao"] == den["agregacao"]), den["id"])
+    novas = [x for x, i in ((num, num_id), (den, den_id)) if i not in existentes]
+    razao = {"id": mid, "nome": nome, "agregacao": "razao", "numerador": num_id, "denominador": den_id}
+    return {"razao": razao, "novas": novas, "existe": mid in existentes}
+
+
 def interpretar(pedido: str, spec: dict, cat: dict) -> dict:
     """Pedido em português → operação. Determinístico (sem LLM): o que não reconhece, recusa com exemplos."""
     t = re.sub(r"\s+", " ", pedido.strip().rstrip("."))
@@ -270,12 +382,39 @@ def interpretar(pedido: str, spec: dict, cat: dict) -> dict:
         if not achados:
             raise PedidoInvalido(f"não achei esse visual; os do painel são: {', '.join(v['id'] + ' ' + v['titulo'] for v in spec['visuais'])}")
         return {"op": "remover_visual", "id": achados[-1]["id"]}  # se há repetidos, sai o mais novo
+    if PADRAO_MTD.search(t):  # "desse mês x mês passado até o mesmo dia"
+        if not cat["tempo"]:
+            raise PedidoInvalido("esta demanda não tem data: não dá para comparar o mês até hoje")
+        return {"op": "adicionar_visual", "tipo": "kpi", "medida": _principal(spec), "periodo": "mes_ate_hoje"}
+    r = _razao(t, spec, cat) if (SEPARADOR_RAZAO.search(t) or re.search(r"convers", t, re.IGNORECASE)) else None
+    if r:
+        quer_visual = re.search(r"gr[aá]fico|linha|barras|tabela|cart[aã]o|kpi|mostr", t, re.IGNORECASE)
+        if not quer_visual:
+            if r["existe"]:
+                raise PedidoInvalido(f"a medida '{r['razao']['nome']}' já existe")
+            return {"op": "adicionar_medida", "agregacao": "razao", "id": r["razao"]["id"], "nome": r["razao"]["nome"],
+                    "numerador": r["razao"]["numerador"], "denominador": r["razao"]["denominador"], "medidas_novas": r["novas"]}
+        novas = r["novas"] + ([] if r["existe"] else [r["razao"]])
+        por = re.search(r"\bpor\s+([\w ]+)$", t)
+        eixo = None
+        if PADRAO_MES.search(t) and "ano_mes" in cat["tempo"]:
+            eixo = "ano_mes"
+        elif por and _slug(por.group(1)) in cat["dimensoes"]:
+            eixo = _slug(por.group(1))
+        tipo = "tabela" if re.search(r"tabela", t, re.IGNORECASE) else ("linha" if eixo == "ano_mes" else ("barras" if eixo else "kpi"))
+        op = {"op": "adicionar_visual", "tipo": tipo, "medida": r["razao"]["id"], "medidas_novas": novas}
+        return op | ({"eixo": eixo} if eixo else {})
+    if PADRAO_VARIACAO.search(t):  # "evolução mês a mês com o % de evolução"
+        if "ano_mes" not in cat["tempo"]:
+            raise PedidoInvalido("esta demanda não tem data: não dá para mostrar a variação mês a mês")
+        tipo = "tabela" if re.search(r"tabela", t, re.IGNORECASE) else "linha"
+        return {"op": "adicionar_visual", "tipo": tipo, "medida": _principal(spec), "eixo": "ano_mes", "comparar": "mes_anterior"}
     if PADRAO_CALCULADA.search(t):
         raise PedidoInvalido(
-            "esse pedido precisa de uma medida calculada (razão entre duas colunas, como vendido ÷ orçado, ou variação entre "
-            "períodos, como mês contra mês anterior). O designer ainda não monta esse tipo: o pedido ficou anotado para a equipe "
-            "do Lastro. Por enquanto dá para pôr as duas medidas lado a lado, por exemplo: 'adicione um gráfico de linha de valor "
-            "orçado por mês'")
+            "esse pedido parece uma medida calculada, mas não entendi quais medidas usar. Exemplos: "
+            "'nova medida valor vendido dividido por valor orçado', 'adicione um gráfico de conversão mês a mês', "
+            "'adicione um gráfico de evolução mês a mês com o % de evolução' ou "
+            "'compare este mês com o mês passado até o mesmo dia'")
     if m := PADRAO_MEDIDA.search(t):
         nome, agg, coluna = m.group(1), _slug(m.group(2)), _achar(m.group(3), cat["tipos"])
         return {"op": "adicionar_medida", "coluna": coluna, "agregacao": agg} | ({"nome": nome} if nome else {})
@@ -340,10 +479,38 @@ def versoes(pasta_demanda: Path) -> list[int]:
 
 # ---- números do painel (DuckDB sobre o gold) -------------------------------------------
 
-def _agg_sql(m: dict) -> str:
+def _agg_sql(m: dict, med: dict[str, dict] | None = None) -> str:
+    if m["agregacao"] == "razao":  # divisão por zero vira vazio (NULLIF), nunca erro nem infinito
+        num, den = _agg_sql(med[m["numerador"]], med), _agg_sql(med[m["denominador"]], med)
+        return f"(CAST({num} AS DOUBLE) / NULLIF(CAST({den} AS DOUBLE), 0))"
     f = AGREGACOES[m["agregacao"]][0]
     col = f"fato.\"{m['coluna']}\""
+    if m["agregacao"] == "positivos":
+        return f"count_if({col} > 0)"
     return f"{f} {col})" if f.endswith("DISTINCT") else f"{f}({col})"
+
+
+def mes_ate_hoje(con: Any, agg: str, ultimo: str | None, onde: str = "") -> dict | None:
+    """Mês até o último dia com dado contra o mês anterior até o mesmo dia, limitado ao fim do mês (31/03 → 28/02).
+    É a regra do DATESMTD/PARALLELPERIOD do Power BI: o DAX do projeto faz a mesma conta com EDATE."""
+    if not ultimo:
+        return None
+    filtro = f" AND {onde}" if onde else ""
+    atual = con.execute(f"SELECT {agg} FROM fato WHERE data >= date_trunc('month', DATE '{ultimo}') "
+                        f"AND data <= DATE '{ultimo}'{filtro}").fetchone()[0]
+    anterior = con.execute(f"SELECT {agg} FROM fato WHERE data >= date_trunc('month', DATE '{ultimo}') - INTERVAL 1 MONTH "
+                           f"AND data <= DATE '{ultimo}' - INTERVAL 1 MONTH{filtro}").fetchone()[0]
+    var = (float(atual) / float(anterior) - 1) if atual is not None and anterior else None
+    return {"ate": ultimo, "atual": atual, "anterior": anterior, "variacao": var}
+
+
+def ultimo_dia(con: Any) -> str | None:
+    """O último dia com dado na fato ("hoje" do mês até hoje, grill de 01/12)."""
+    try:
+        d = con.execute("SELECT max(CAST(data AS DATE)) FROM fato").fetchone()[0]
+    except duckdb.Error:
+        return None
+    return d.isoformat() if d else None
 
 
 def dados(spec: dict, gold: Path) -> dict[str, Any]:
@@ -353,8 +520,12 @@ def dados(spec: dict, gold: Path) -> dict[str, Any]:
             con.execute(f"CREATE VIEW \"{arq.stem}\" AS SELECT * FROM read_parquet('{_q(arq)}')")
         med = {m["id"]: m for m in spec["medidas"]}
         out: dict[str, Any] = {}
+        ultimo = ultimo_dia(con) if any(v.get("periodo") or v.get("comparar") for v in spec["visuais"]) else None
         for v in spec["visuais"]:
-            agg = _agg_sql(med[v["medida"]])
+            agg = _agg_sql(med[v["medida"]], med)
+            if v["tipo"] == "kpi" and v.get("periodo") == "mes_ate_hoje":
+                out[v["id"]] = mes_ate_hoje(con, agg, ultimo)
+                continue
             if v["tipo"] == "kpi":
                 out[v["id"]] = con.execute(f"SELECT {agg} FROM fato").fetchone()[0]
                 continue
@@ -367,6 +538,8 @@ def dados(spec: dict, gold: Path) -> dict[str, Any]:
                 sql = (f"SELECT dim_{eixo}.{eixo} AS eixo, {agg} AS valor FROM fato JOIN dim_{eixo} USING ({eixo}_id) "
                        f"GROUP BY 1 ORDER BY {ordem} LIMIT 50")
             out[v["id"]] = con.execute(sql).fetchall()
+            if v.get("comparar") == "mes_anterior":
+                out[v["id"]] = com_variacao(out[v["id"]], ultimo)
         return out
     finally:
         con.close()
@@ -404,11 +577,17 @@ def html_painel(spec: dict, gold: Path, gerado_em: str) -> str:
 
 def _html_fixo(spec: dict, gold: Path, gerado_em: str) -> str:
     valores = dados(spec, gold)
+    med = {m["id"]: m for m in spec["medidas"]}
     blocos = []
     for v in spec["visuais"]:
         d = valores[v["id"]]
-        if v["tipo"] == "kpi":
-            corpo = f'<b class="kpi">{_num(d)}</b>'
+        mv = med[v["medida"]]
+        if v["tipo"] == "kpi" and v.get("periodo"):
+            corpo = (painel_html._corpo(v, d, mv) if d else '<p class="quieta">Sem data para o mês até hoje.</p>')
+        elif v["tipo"] == "kpi":
+            corpo = f'<b class="kpi">{painel_html.fmt(mv, d)}</b>'
+        elif v.get("comparar") or (v["tipo"] == "tabela" and v["eixo"] in TEMPO):
+            corpo = painel_html._tabela_mes(d, mv)
         elif v["tipo"] == "barras":
             maior = max((abs(x[1] or 0) for x in d), default=0) or 1
             corpo = '<div class="barras">' + "".join(
@@ -492,6 +671,51 @@ def _colunas_gold(gold: Path, tabela: str) -> list[tuple[str, str]]:
             for r in duckdb.sql(f"DESCRIBE SELECT * FROM read_parquet('{_q(gold / (tabela + '.parquet'))}')").fetchall()]
 
 
+def _formato_dax(m: dict) -> str:
+    if m["agregacao"] == "razao":
+        return "0.0%"
+    return "#,##0.00" if m["agregacao"] in {"soma", "media", "minimo", "maximo"} else "0"
+
+
+def dax(m: dict, med: dict[str, dict], pbi: dict[str, str]) -> str:
+    """A expressão DAX de uma medida do painel; razão com DIVIDE (divisão por zero fica vazia, como no HTML)."""
+    fato = _tmdl_nome(pbi["fato"])
+    if m["agregacao"] == "razao":
+        return f"DIVIDE([{med[m['numerador']]['nome']}], [{med[m['denominador']]['nome']}])"
+    if m["agregacao"] == "positivos":
+        return f"CALCULATE(COUNTROWS({fato}), {fato}[{m['coluna']}] > 0)"
+    return f"{AGREGACOES[m['agregacao']][1]}({fato}[{m['coluna']}])"
+
+
+def medidas_calculadas_dax(spec: dict, pbi: dict[str, str]) -> list[tuple[str, str, dict]]:
+    """Variação mês a mês e mês até hoje (grill de 01/12) como medidas do modelo: (nome, DAX, medida base).
+    "Hoje" é o último dia com dado na fato; o mês anterior vai até o mesmo dia, limitado ao fim do mês (EDATE)."""
+    med = {m["id"]: m for m in spec["medidas"]}
+    fato, cal = _tmdl_nome(pbi["fato"]), _tmdl_nome(pbi.get("dim_data", "dim_data"))
+    out: list[tuple[str, str, dict]] = []
+    vistos: set[str] = set()
+    for v in spec["visuais"]:
+        m = med[v["medida"]]
+        base = f"[{m['nome']}]"
+        if v.get("comparar") == "mes_anterior" and f"var:{m['id']}" not in vistos:
+            vistos.add(f"var:{m['id']}")
+            expr = (f"VAR Ref = MAX({cal}[data]) VAR Inicio = EDATE(DATE(YEAR(Ref), MONTH(Ref), 1), -1) "
+                    f"VAR Anterior = CALCULATE({base}, REMOVEFILTERS({cal}), {fato}[data] >= Inicio, {fato}[data] <= EOMONTH(Inicio, 0)) "
+                    f"RETURN DIVIDE({base} - Anterior, Anterior)")
+            out.append((f"{m['nome']} var. mês anterior", expr, m))
+        if v.get("periodo") == "mes_ate_hoje" and f"mtd:{m['id']}" not in vistos:
+            vistos.add(f"mtd:{m['id']}")
+            ult = f"CALCULATE(MAX({fato}[data]), REMOVEFILTERS())"
+            atual = (f"VAR Ultimo = {ult} VAR Inicio = DATE(YEAR(Ultimo), MONTH(Ultimo), 1) "
+                     f"RETURN CALCULATE({base}, {fato}[data] >= Inicio, {fato}[data] <= Ultimo)")
+            anterior = (f"VAR Ultimo = {ult} VAR Inicio = EDATE(DATE(YEAR(Ultimo), MONTH(Ultimo), 1), -1) "
+                        f"RETURN CALCULATE({base}, {fato}[data] >= Inicio, {fato}[data] <= EDATE(Ultimo, -1))")
+            out += [(f"{m['nome']} mês até hoje", atual, m), (f"{m['nome']} mês anterior até o mesmo dia", anterior, m),
+                    (f"{m['nome']} mês até hoje var.", (f"DIVIDE([{m['nome']} mês até hoje] - [{m['nome']} mês anterior até o mesmo dia], "
+                                                          f"[{m['nome']} mês anterior até o mesmo dia])"), m)]
+    return out
+
+
 def projeto_powerbi(spec: dict, gold: Path, conexao: dict) -> dict[str, str]:
     """Arquivos do PBIP (caminho → conteúdo). O modelo lê as tabelas do BI da empresa (LST-33) no Postgres;
     servidor, banco e schema ficam em parâmetros do Power Query, trocáveis sem editar consultas."""
@@ -502,6 +726,8 @@ def projeto_powerbi(spec: dict, gold: Path, conexao: dict) -> dict[str, str]:
     usa_tempo = any(v.get("eixo") in TEMPO for v in spec["visuais"])
     tabelas = ["fato"] + [f"dim_{d}" for d in dims] + (["dim_data"] if usa_tempo else [])
     pbi = {t: f"d{did}_{t}" for t in tabelas}  # nomes publicados no BI (LST-33)
+    med_por_id = {m["id"]: m for m in spec["medidas"]}
+    calculadas = medidas_calculadas_dax(spec, pbi)
     arqs: dict[str, str] = {}
     arqs[f"{nome}.pbip"] = _json({"$schema": SCHEMAS["pbip"], "version": "1.0", "artifacts": [{"report": {"path": rp}}],
                                   "settings": {"enableAutoRecovery": True}})
@@ -521,10 +747,11 @@ def projeto_powerbi(spec: dict, gold: Path, conexao: dict) -> dict[str, str]:
         linhas = [f"/// Lastro · demanda {did} · {t} (gold aprovado)", f"table {_tmdl_nome(pbi[t])}", f"\tlineageTag: {_uuid(did, t)}", ""]
         if t == "fato":
             for m in spec["medidas"]:
-                f = AGREGACOES[m["agregacao"]][1]
-                linhas += [f"\tmeasure {_tmdl_nome(m['nome'])} = {f}({_tmdl_nome(pbi[t])}[{m['coluna']}])",
-                           "\t\tformatString: #,##0.00" if m["agregacao"] in {"soma", "media", "minimo", "maximo"} else "\t\tformatString: 0",
+                linhas += [f"\tmeasure {_tmdl_nome(m['nome'])} = {dax(m, med_por_id, pbi)}", f"\t\tformatString: {_formato_dax(m)}",
                            f"\t\tlineageTag: {_uuid(did, 'medida', m['id'])}", ""]
+            for nome, expr, m in calculadas:  # LST-58: a mesma regra do painel HTML, em DAX
+                linhas += [f"\tmeasure {_tmdl_nome(nome)} = {expr}", f"\t\tformatString: {'0.0%' if 'var.' in nome else _formato_dax(m)}",
+                           f"\t\tlineageTag: {_uuid(did, 'calculada', nome)}", ""]
         for c, tp in _colunas_gold(gold, t):
             linhas += [f"\tcolumn {_tmdl_nome(c)}", f"\t\tdataType: {tp}", f"\t\tsourceColumn: {c}", "\t\tsummarizeBy: none",
                        f"\t\tlineageTag: {_uuid(did, t, c)}"]
