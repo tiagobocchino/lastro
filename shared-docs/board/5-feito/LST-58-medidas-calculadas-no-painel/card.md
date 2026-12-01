@@ -2,7 +2,7 @@
 chave: LST-58
 jira: https://adelecrm.atlassian.net/browse/LST-58
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-de-dados
 ---
 
@@ -46,7 +46,7 @@ Por enquanto, o designer responde com uma mensagem específica e sugere pôr as 
 - [x] O que o painel HTML calcula bate com o projeto do Power BI (mesma regra em DAX).
 - [x] As frases do testador viram testes (`tests/test_medidas_calculadas.py`).
 
-## Entrega (01/12) · em QA
+## Entrega (01/12)
 
 - **Razão** (`agregacao: razao`, numerador ÷ denominador, duas medidas do painel):
   - divisão por zero fica vazia (`NULLIF` no SQL, `DIVIDE` no DAX);
@@ -76,3 +76,7 @@ Por enquanto, o designer responde com uma mensagem específica e sugere pôr as 
   - sem erro de console;
   - sem rolagem horizontal em 375 e 1440 px;
   - capturas em `docs/ux/capturas/medidas-calculadas/`.
+
+## QA
+
+- 01/12: testado pelo Tiago em produção (demanda 26) e aprovado; card movido para Feito, no Jira e no board.
