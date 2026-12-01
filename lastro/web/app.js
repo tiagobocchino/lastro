@@ -59,33 +59,162 @@ async function telaLogin(msg = "") {
   };
 }
 
+// ---- Casca do portal (LST-62): menu por módulo a partir de /api/me, Configurações separadas do uso diário ----
+let me = null;  // /api/me: empresa, papel e o menu dos módulos ligados (LST-61)
+let rota = "inicio";
+const ICONES = {
+  casa: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',
+  lupa: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  tomada: '<path d="M8 3v5M16 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>',
+  grafico: '<path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+  alvo: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>',
+  funil: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
+  check: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+  cifrao: '<path d="M12 3v18"/><path d="M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3S9.5 10.5 12 11s4.5 1.3 4.5 3.3-2 3.2-4.5 3.2-4.5-1.3-4.5-3"/>',
+  engrenagem: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  pessoa: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+  sair: '<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
+  mais: '<path d="M12 5v14M5 12h14"/>',
+};
+const icone = (n, cls = "ic") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n] || ""}</svg>`;
+const CURTOS = { configuracoes: "Ajustes" };  // rótulo da barra inferior do celular
+const itemMenu = (m, atual = "") => `<a href="#${esc(m.id)}" data-rota="${esc(m.id)}"${m.id === atual ? ' aria-current="page"' : ""}>${icone(m.icone)}<span class="longo">${esc(m.nome)}</span><span class="curto">${esc(CURTOS[m.id] || m.nome)}</span></a>`;
+const pode = (modulo, acao) => Boolean(me?.modulos?.[modulo]?.includes(acao));
+const ROTAS = {
+  inicio: { lado: false, f: () => telaInicio() },
+  analises: { lado: true, f: (id) => telaAnalises(id) },
+  conectores: { lado: true, f: (saas) => telaConectores(saas) },
+  bi: { lado: false, f: () => telaBIRota() },
+  configuracoes: { lado: true, f: (sub) => telaConfig(sub) },
+  conta: { lado: false, f: () => telaMinhaConta() },
+};
+
 async function telaPrincipal() {
-  $("#app").innerHTML = `<header>${logo()}<div class="linha-btn" style="align-items:center">
-      <span class="quem"><b>${esc(sessao.nome)}</b><span class="papel"> · ${esc(sessao.papel)} · ${esc(sessao.empresa || sessao.tenant)}</span></span>
-      <button class="btn sec" id="sair">sair</button></div></header>
-    <div class="grade"><aside><div class="abas"><button class="aba ativa" id="aba-dem">demandas</button><button class="aba" id="aba-con">conectores</button><button class="aba" id="aba-conta">conta</button></div><div id="lado"><button class="btn" id="nova">nova demanda</button>
-      <p class="rot" style="margin:12px 0 0">demandas</p><div id="lista"></div></div></aside>
-    <main id="painel"></main></div>`;
+  $("#app").innerHTML = `<div class="carregando" role="status">${logo()}<p class="quem">abrindo o portal…</p></div>`;
+  try { me = await (await api("/api/me")).json(); }
+  catch (err) {
+    $("#app").innerHTML = `<div class="login"><div class="bloco">${logo()}<p class="erro-msg" role="alert">Não consegui abrir o portal: ${esc(err.message)}</p><div class="linha-btn"><button class="btn" id="b-de-novo">tentar de novo</button><button class="btn sec" id="b-sair">sair</button></div></div></div>`;
+    $("#b-de-novo").onclick = telaPrincipal; $("#b-sair").onclick = sair;
+    return;
+  }
+  const itens = me.menu.map((m) => itemMenu(m)).join("");
+  $("#app").innerHTML = `<header class="topo">${logo()}<span class="empresa" title="${esc(me.empresa)}">${esc(me.empresa)}</span>
+      <div class="usuario"><button class="btn sec" id="b-usuario" aria-haspopup="menu" aria-expanded="false" aria-label="conta de ${esc(sessao.nome)}">${icone("pessoa")}<span class="nome-usuario">${esc(sessao.nome)}</span></button>
+        <div class="menu-usuario" id="menu-usuario" role="menu" hidden><p class="quem"><b>${esc(sessao.nome)}</b><br>${esc(me.papel_texto)}</p>
+          <button role="menuitem" id="b-conta">${icone("pessoa")}minha conta</button><button role="menuitem" id="sair">${icone("sair")}sair</button></div></div></header>
+    <div class="casca"><nav class="menu" aria-label="Módulos">${itens}</nav>
+      <div class="grade" id="area"><aside id="lado"></aside><main id="painel"></main></div></div>`;
+  const mu = $("#menu-usuario"), bu = $("#b-usuario");
+  bu.onclick = () => { mu.hidden = !mu.hidden; bu.setAttribute("aria-expanded", String(!mu.hidden)); };
+  document.addEventListener("click", (e) => { if (!mu.hidden && !e.target.closest(".usuario")) { mu.hidden = true; bu.setAttribute("aria-expanded", "false"); } });
   $("#sair").onclick = sair;
-  $("#aba-dem").onclick = () => telaPrincipal();
-  $("#aba-con").onclick = () => telaConectores();
-  $("#aba-conta").onclick = () => telaConta();
-  $("#nova").onclick = () => { atual = null; telaNova(); marcarLista(); };
-  await carregarLista();
+  $("#b-conta").onclick = () => { mu.hidden = true; ir("conta"); };
+  document.querySelectorAll("[data-rota]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); ir(a.dataset.rota); }));
   const autorizado = new URLSearchParams(location.search).get("autorizado");
+  if (autorizado) history.replaceState(null, "", "/");
   if (autorizado === "planilha_bi") {  // volta do Google: a planilha do BI (LST-48) já recebeu o primeiro envio
-    history.replaceState(null, "", "/");
-    await telaConta();
+    await ir("bi");
     if ($("#bi-msg")) { $("#bi-msg").className = "ok"; $("#bi-msg").textContent = "Google autorizado. A planilha recebe as tabelas prontas a cada publicação."; }
     return;
   }
   if (autorizado) {  // volta da autorização OAuth2 no sistema do cliente
-    history.replaceState(null, "", "/");
-    await telaConectores(autorizado);
+    await ir("conectores", autorizado);
     if ($("#laudo")) $("#laudo").innerHTML = `<div class="bloco"><p class="ok"><b>Acesso autorizado.</b> O Lastro guardou a autorização no cofre e renova sozinho. Teste agora na "API real do cliente".</p></div>`;
     return;
   }
-  if (atual) abrirDemanda(atual); else telaNova();
+  const pedida = location.hash.slice(1);
+  await ir(pedida && (me.modulos[pedida] || pedida === "conta") ? pedida : "inicio");
+}
+
+async function ir(r, arg) {
+  if (!ROTAS[r] || (r !== "conta" && !me.modulos[r])) r = "inicio";
+  rota = r;
+  if (location.hash.slice(1) !== r) history.replaceState(null, "", `#${r}`);
+  document.querySelectorAll("[data-rota]").forEach((a) => (a.dataset.rota === r ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  $("#area").classList.toggle("sem-lado", !ROTAS[r].lado);
+  $("#lado").innerHTML = ""; $("#painel").innerHTML = "";
+  window.scrollTo({ top: 0 });
+  await ROTAS[r].f(arg);
+}
+
+function saudacao() {
+  const h = new Date().getHours();
+  return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+}
+
+async function telaInicio() {
+  // O cockpit com números e alertas é o LST-63; aqui ficam os atalhos dos módulos ligados e o que vem por aí.
+  const atalhos = me.menu.filter((m) => m.id !== "inicio");
+  $("#painel").innerHTML = `<p class="rot">${esc(me.empresa)}</p><h1>${saudacao()}, ${esc(sessao.nome.split(" ")[0])}.</h1>
+    <p class="quem">Tudo o que a sua empresa usa no Lastro, num lugar só.</p>
+    <div class="cartoes-mod">${atalhos.map((m) => `<a class="cartao-mod" href="#${esc(m.id)}" data-ir="${esc(m.id)}">${icone(m.icone, "ic-g")}<b>${esc(m.nome)}</b><span>${esc(m.descricao)}</span></a>`).join("")}</div>
+    ${me.em_breve.length ? `<h2>Em breve</h2><div class="cartoes-mod breve">${me.em_breve.map((m) => `<div class="cartao-mod">${icone(m.icone, "ic-g")}<b>${esc(m.nome)}</b><span>${esc(m.descricao)}</span><small class="selo">em breve</small></div>`).join("")}</div>` : ""}`;
+  document.querySelectorAll("[data-ir]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); ir(a.dataset.ir); }));
+}
+
+async function telaAnalises(id) {
+  $("#lado").innerHTML = `${pode("analises", "criar") ? `<button class="btn" id="nova">${icone("mais")}nova análise</button>` : ""}
+    <p class="rot" style="margin:12px 0 0">análises</p><div id="lista"></div>`;
+  if ($("#nova")) $("#nova").onclick = () => { atual = null; telaNova(); marcarLista(); };
+  await carregarLista();
+  if (id) atual = id;
+  if (atual) abrirDemanda(atual); else if (pode("analises", "criar")) telaNova();
+  else $("#painel").innerHTML = `<h1>Análises</h1><p class="quem">Escolha uma análise na lista para ver o resultado.</p>`;
+}
+
+async function telaBIRota() {
+  $("#painel").innerHTML = `<div id="bi"></div>`;
+  await telaBI();
+}
+
+const SUBCONFIG = { modulos: "Módulos e cota", equipe: "Equipe e papéis", ia: "Chave de IA" };
+
+async function telaConfig(sub = "modulos") {
+  if (!SUBCONFIG[sub]) sub = "modulos";
+  $("#lado").innerHTML = `<p class="rot" style="margin:0">configurações</p>` + Object.entries(SUBCONFIG).map(([k, v]) =>
+    `<button class="item${k === sub ? " ativo" : ""}" data-sub="${k}"><span>${esc(v)}</span></button>`).join("");
+  document.querySelectorAll("[data-sub]").forEach((b) => (b.onclick = () => ir("configuracoes", b.dataset.sub)));
+  if (sub === "modulos") return telaModulos();
+  $("#painel").innerHTML = `<div id="${sub}"></div>`;
+  if (sub === "equipe") return telaEquipe();
+  return telaIA();
+}
+
+async function telaModulos(aviso = "") {
+  const r = await (await api("/api/modulos")).json();
+  const ativos = r.modulos.filter((m) => !m.essencial);
+  $("#painel").innerHTML = `<h1>Módulos e cota</h1>
+    <p class="quem">Ligue só o que a sua empresa usa. Cada módulo tem uma cota grátis; o Lastro nunca usa ferramenta que gere cobrança sem a conta da sua empresa.</p>
+    <p class="${aviso.startsWith("erro:") ? "erro-msg" : "ok"}" id="m-msg" role="status">${esc(aviso.replace(/^erro:/, ""))}</p>
+    <div class="lista-mod">${ativos.map((m) => `<div class="bloco mod${m.ligado ? " ligado" : ""}">
+      <div class="mod-topo">${icone(m.icone, "ic-g")}<div><b>${esc(m.nome)}</b><p class="quem">${esc(m.descricao)}</p></div>
+        ${m.estado !== "disponivel" ? `<small class="selo">em breve</small>`
+          : `<button class="chave" role="switch" aria-checked="${m.ligado}" aria-label="${m.ligado ? "desligar" : "ligar"} ${esc(m.nome)}" data-mod="${esc(m.id)}"><span></span></button>`}</div>
+      ${m.cotas.map((c) => { const pct = Math.min(100, Math.round((100 * c.usado) / c.limite)); return `<div class="cota"><span>${esc(c.texto)}: <b>${num(c.usado)}</b> de ${num(c.limite)}${c.periodo === "mes" ? " neste mês" : ""}</span><div class="cota-barra${pct >= 80 ? " alta" : ""}" role="img" aria-label="${pct}% da cota"><i style="width:${pct}%"></i></div></div>`; }).join("")}
+    </div>`).join("")}</div>`;
+  document.querySelectorAll("[data-mod]").forEach((b) => (b.onclick = async () => {
+    const ligar = b.getAttribute("aria-checked") !== "true";
+    b.disabled = true;
+    try {
+      await api(`/api/modulos/${b.dataset.mod}`, { method: "PUT", json: { ligado: ligar } });
+      me = await (await api("/api/me")).json();
+      await telaPrincipalMenu();
+      await telaModulos(`${ligar ? "Ligado" : "Desligado"}: o menu já foi atualizado.`);
+    } catch (err) { await telaModulos(`erro:${err.message}`); }
+  }));
+}
+
+async function telaPrincipalMenu() {  // refaz só o menu depois de ligar ou desligar um módulo
+  $(".menu").innerHTML = me.menu.map((m) => itemMenu(m, rota)).join("");
+  document.querySelectorAll("[data-rota]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); ir(a.dataset.rota); }));
+}
+
+async function telaMinhaConta() {
+  const exporta = pode("analises", "criar");
+  $("#painel").innerHTML = `<h1>Minha conta</h1><p class="quem">${esc(sessao.nome)} · ${esc(me.papel_texto)} · ${esc(me.empresa)}</p>`
+    + formSenha("Trocar minha senha", "Senha atual") + (exporta ? `<div id="exportar"></div>` : "");
+  ligarFormSenha(() => { $("#s-msg").className = "ok"; $("#s-msg").textContent = "Senha trocada."; $("#f-senha").reset(); });
+  if (exporta) await telaExportar($("#exportar"));
 }
 
 async function carregarLista() {
@@ -97,13 +226,13 @@ async function carregarLista() {
     return;
   }
   $("#lista").innerHTML = ds.length ? ds.map((d) => `<button class="item" data-id="${d.id}"><span>${esc(d.pergunta)}</span><span class="status ${d.status}">${NOMES[d.status] || d.status}</span></button>`).join("")
-    : `<p class="quem">Nenhuma demanda ainda. Comece pela primeira pergunta.</p>`;
+    : `<p class="quem">Nenhuma análise ainda. Comece pela primeira pergunta.</p>`;
   document.querySelectorAll(".item").forEach((b) => (b.onclick = () => abrirDemanda(Number(b.dataset.id))));
   marcarLista();
   let problemas = [];
   try { problemas = (await (await api("/api/cargas")).json()).filter((k) => k.ultimo_status === "falhou" || k.ultimo_status === "cota"); } catch { /* o aviso de cargas é extra */ }
   if (problemas.length) $("#lista").insertAdjacentHTML("afterbegin", `<button class="aviso-portal" id="b-aviso-cargas"><b>${plural(problemas.length, "carga não atualizou", "cargas não atualizaram")}</b><span>${esc(problemas[0].fonte)}: ${esc(problemas[0].ultimo_aviso)}</span></button>`);
-  if ($("#b-aviso-cargas")) $("#b-aviso-cargas").onclick = () => telaConectores(problemas[0].saas);
+  if ($("#b-aviso-cargas")) $("#b-aviso-cargas").onclick = () => ir("conectores", problemas[0].saas);
 }
 
 function marcarLista() { document.querySelectorAll(".item").forEach((b) => b.classList.toggle("ativo", Number(b.dataset.id) === atual)); }
@@ -111,15 +240,15 @@ function marcarLista() { document.querySelectorAll(".item").forEach((b) => b.cla
 async function telaNova() {
   const fontes = await (await api("/api/fontes")).json();
   const admin = sessao.papel === "admin";
-  $("#painel").innerHTML = `<p class="rot">nova demanda</p><h1>O que você quer saber?</h1>
+  $("#painel").innerHTML = `<p class="rot">nova análise</p><h1>O que você quer saber?</h1>
     <p class="quem">Escreva como perguntaria a um analista. Antes de rodar, o Lastro faz algumas perguntas para não adivinhar regra de negócio.</p>
     <form class="bloco" id="f-nova">
       <label for="pergunta">Pergunta<textarea id="pergunta" required>Quanto cada vendedor vendeu, em valor vendido, nos contratos fechados?</textarea></label>
       <div><p class="rot" style="margin:0 0 8px">fontes (somente leitura)</p><div class="fontes">${fontes.map((f, i) => `<label for="fonte-${f.id}"><input type="checkbox" id="fonte-${f.id}" value="${f.id}" ${i === 0 ? "checked" : ""}>${esc(f.nome)}</label>`).join("") || '<span class="quem">Nenhuma fonte conectada.</span>'}</div></div>
-      <div class="linha-btn"><button class="btn" type="submit" id="b-abrir">abrir demanda</button></div>
+      <div class="linha-btn"><button class="btn" type="submit" id="b-abrir">abrir análise</button></div>
       <p class="erro-msg" id="msg"></p>
     </form>
-    ${admin ? `<h2>Conectar fonte</h2><form class="bloco" id="f-fonte"><label for="arquivo">Arquivo <small>CSV, Parquet, JSON ou Excel. O Lastro só lê; nunca altera a origem.</small><input id="arquivo" type="file" accept=".csv,.parquet,.json,.xlsx" required></label><div class="linha-btn"><button class="btn sec" type="submit">enviar fonte</button></div><p class="erro-msg" id="msg-f"></p></form>` : ""}`;
+    ${admin ? `<h2>Conectar uma planilha</h2><form class="bloco" id="f-fonte"><p class="quem" style="margin:0">Planilha ou arquivo: CSV, Parquet, JSON ou Excel. O Lastro só lê; nunca altera a origem.</p><label class="arquivo" for="arquivo"><input id="arquivo" class="so-leitor" type="file" accept=".csv,.parquet,.json,.xlsx" required><span class="btn sec" aria-hidden="true">escolher arquivo</span><span id="arquivo-nome" class="quem">nenhum arquivo escolhido</span></label><div class="linha-btn"><button class="btn" type="submit">enviar fonte</button></div><p class="erro-msg" id="msg-f"></p></form>` : ""}`;
   $("#f-nova").onsubmit = async (e) => {
     e.preventDefault();
     const ids = [...document.querySelectorAll(".fontes input:checked")].map((i) => Number(i.value));
@@ -128,8 +257,9 @@ async function telaNova() {
     try {
       const d = await (await api("/api/demandas", { method: "POST", json: { pergunta: $("#pergunta").value, fontes: ids } })).json();
       atual = d.id; await carregarLista(); abrirDemanda(d.id);
-    } catch (err) { $("#msg").textContent = err.message; $("#b-abrir").disabled = false; $("#b-abrir").textContent = "abrir demanda"; }
+    } catch (err) { $("#msg").textContent = err.message; $("#b-abrir").disabled = false; $("#b-abrir").textContent = "abrir análise"; }
   };
+  if (admin) $("#arquivo").onchange = () => { $("#arquivo-nome").textContent = $("#arquivo").files[0]?.name || "nenhum arquivo escolhido"; };
   if (admin) $("#f-fonte").onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(); fd.append("arquivo", $("#arquivo").files[0]);
@@ -143,21 +273,21 @@ async function abrirDemanda(id) {
   atual = id; marcarLista();
   const p = $("#painel");
   p.setAttribute("aria-busy", "true");
-  p.innerHTML = `<p class="rot">demanda ${id}</p><div class="bloco esqueleto" style="height:120px"></div><div class="bloco esqueleto" style="height:220px"></div>`;
+  p.innerHTML = `<p class="rot">análise ${id}</p><div class="bloco esqueleto" style="height:120px"></div><div class="bloco esqueleto" style="height:220px"></div>`;
   let d;
   try { d = await (await api(`/api/demandas/${id}`)).json(); }
   catch (err) {
-    p.innerHTML = `<p class="rot">demanda ${id}</p><div class="bloco"><p class="erro-msg" role="alert">Não consegui abrir esta demanda: ${esc(err.message)}</p><div class="linha-btn"><button class="btn sec" id="b-de-novo">tentar de novo</button></div></div>`;
+    p.innerHTML = `<p class="rot">análise ${id}</p><div class="bloco"><p class="erro-msg" role="alert">Não consegui abrir esta análise: ${esc(err.message)}</p><div class="linha-btn"><button class="btn sec" id="b-de-novo">tentar de novo</button></div></div>`;
     $("#b-de-novo").onclick = () => abrirDemanda(id);
     return;
   } finally { p.removeAttribute("aria-busy"); }
-  let html = `<p class="rot">demanda ${d.id} · <span class="status ${d.status}">${NOMES[d.status] || d.status}</span></p><h1>${esc(d.pergunta)}</h1>`;
+  let html = `<p class="rot">análise ${d.id} · <span class="status ${d.status}">${NOMES[d.status] || d.status}</span></p><h1>${esc(d.pergunta)}</h1>`;
   if (d.status === "grill") html += grillHtml(d);
   if (d.status === "pronta") html += `<div class="bloco"><p>Grill respondido. Os agentes vão modelar, construir o pipeline no sandbox, responder e auditar.</p><div class="linha-btn"><button class="btn ouro" id="b-exec">rodar agentes</button></div><p class="erro-msg" id="msg"></p></div>`;
   const rastro = d.eventos?.length ? rastroHtml(d.eventos) : "";
   if (d.resposta && d.status === "aprovada") {
     const r = partesResultado(d);
-    html += `<nav class="ancoras" aria-label="Nesta demanda"><a href="#sec-painel">dashboard</a><a href="#sec-pergunte">pergunte</a><a href="#sec-resposta">resposta</a><a href="#aud">auditoria</a><a href="#como">como chegamos aqui</a><a href="#rastro">rastro</a></nav>
+    html += `<nav class="ancoras" aria-label="Nesta análise"><a href="#sec-painel">dashboard</a><a href="#sec-pergunte">pergunte</a><a href="#sec-resposta">resposta</a><a href="#aud">auditoria</a><a href="#como">como chegamos aqui</a><a href="#rastro">rastro</a></nav>
       ${r.total}<div id="sec-painel"><div id="painel-dem"></div></div>${perguntaHtml()}${r.resposta}<div id="conversa-dem"></div>
       ${dobra("aud", r.auditoriaTitulo, r.auditoria)}${r.camada2}${dobra("como", "Como chegamos aqui", r.como)}${rastro ? dobra("rastro", "Rastro dos agentes", rastro) : ""}`;
   } else {
@@ -187,7 +317,7 @@ function grillHtml(d) {
   <form class="bloco" id="f-grill">${d.grill.map((q, i) => `<div class="grill-q"><label for="q-${i}">${esc(q.pergunta)}
     <input type="text" id="q-${i}" data-qid="${esc(q.id)}" value="${esc(q.sugestao)}" list="op-${i}"></label>
     <datalist id="op-${i}">${(q.opcoes || []).map((o) => `<option value="${esc(o)}">`).join("")}</datalist>
-    <small class="quem">${q.persistir ? "fica gravada para as próximas demandas" : "vale só para esta demanda"}</small></div>`).join("")}
+    <small class="quem">${q.persistir ? "fica gravada para as próximas análises" : "vale só para esta análise"}</small></div>`).join("")}
     <div class="linha-btn"><button class="btn" type="submit" id="b-grill">confirmar respostas</button></div><p class="erro-msg" id="msg"></p></form>`;
 }
 
@@ -212,7 +342,7 @@ function partesResultado(d) {
   const r = d.resposta, a = d.auditoria, m = d.modelo;
   const iv = r.colunas.findIndex((c) => c.startsWith("total_"));
   const maior = iv >= 0 ? Math.max(...r.linhas.map((l) => Math.abs(l[iv] || 0)), 0) : 0;
-  const tabela = `<div class="tabela"><table><thead><tr>${r.colunas.map((c) => `<th>${esc(c)}</th>`).join("")}${iv >= 0 ? "<th></th>" : ""}</tr></thead><tbody>${r.linhas.map((l) => `<tr>${l.map((v) => `<td class="${typeof v === "number" ? "n" : ""}">${num(v)}</td>`).join("")}${iv >= 0 && maior ? `<td style="width:28%"><div class="barra" style="width:${(100 * Math.abs(l[iv] || 0) / maior).toFixed(1)}%"></div></td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+  const tabela = `<div class="tabela" tabindex="0"><table><thead><tr>${r.colunas.map((c) => `<th>${esc(c)}</th>`).join("")}${iv >= 0 ? "<th></th>" : ""}</tr></thead><tbody>${r.linhas.map((l) => `<tr>${l.map((v) => `<td class="${typeof v === "number" ? "n" : ""}">${num(v)}</td>`).join("")}${iv >= 0 && maior ? `<td style="width:28%"><div class="barra" style="width:${(100 * Math.abs(l[iv] || 0) / maior).toFixed(1)}%"></div></td>` : ""}</tr>`).join("")}</tbody></table></div>`;
   const checks = a.checagens.map((c) => `<tr><td class="${c.ok ? "ok" : c.nivel}">${c.ok ? "ok" : c.nivel}</td><td>${esc(c.checagem)}</td><td>${esc(c.detalhe)}</td></tr>`).join("");
   const avisos = a.checagens.filter((c) => !c.ok).length;
   const selo = `${plural(a.checagens.length, "checagem", "checagens")} · ${plural(avisos, "aviso", "avisos")} · ${a.aprovado_camada1 ? "camada 1 aprovada" : "camada 1 com erro"}${d.revisao?.aprovado ? ` · aprovada por ${esc(d.revisao.revisor.split("@")[0])}` : ""}`;
@@ -224,9 +354,10 @@ function partesResultado(d) {
     auditoria: `<div class="bloco tabela"><table class="chk"><tbody>${checks}</tbody></table></div>`,
     camada2: `<h2>Camada 2 · revisor de negócio</h2>
     <div class="bloco"><p>Abra o notebook no Google Colab, refaça as contas e compare com a tabela da resposta.</p>
-      <div class="linha-btn"><button class="btn sec" data-baixar="notebook">baixar notebook do Colab</button><button class="btn sec" data-baixar="relatorio">baixar relatório</button><button class="btn sec" data-baixar="pipeline">baixar pipeline.py</button></div>
-      <p class="quem" style="margin:12px 0 6px">Levar para a nuvem da empresa (o mesmo pipeline, no SQL de cada uma):</p>
-      <div class="linha-btn"><button class="btn sec" data-baixar="bigquery">Google BigQuery</button><button class="btn sec" data-baixar="azure">Azure SQL / Fabric</button><button class="btn sec" data-baixar="athena">AWS Athena</button></div>
+      <div class="linha-btn"><button class="btn sec" data-baixar="notebook">baixar notebook do Colab</button><button class="btn sec" data-baixar="relatorio">baixar relatório</button></div>
+      <details class="tecnico"><summary>arquivos técnicos (para a equipe de dados)</summary>
+        <p class="quem" style="margin:12px 0 6px">O pipeline em Python e o mesmo pipeline no SQL de cada nuvem:</p>
+        <div class="linha-btn"><button class="btn sec" data-baixar="pipeline">pipeline.py</button><button class="btn sec" data-baixar="bigquery">Google BigQuery</button><button class="btn sec" data-baixar="azure">Azure SQL / Fabric</button><button class="btn sec" data-baixar="athena">AWS Athena</button></div></details>
       ${d.revisao ? `<p><b>${esc(d.revisao.revisor)}</b> ${d.revisao.aprovado ? "aprovou" : "reprovou"}: ${esc(d.revisao.parecer || "(sem parecer)")}</p>` : ""}
       ${podeRevisar ? `<form id="f-rev" style="display:grid;gap:10px"><label for="parecer">Parecer<textarea id="parecer" placeholder="Ex.: números conferem com o notebook; regra de status correta."></textarea></label>
         <div class="linha-btn"><button class="btn ouro" type="submit" value="1">aprovar entrega</button><button class="btn sec" type="submit" value="0">reprovar</button></div><p class="erro-msg" id="msg-r"></p></form>`
@@ -269,10 +400,9 @@ async function baixar(id, tipo) {
 
 // ---- Conectores: catálogo, teste no sandbox, Postman, importação -------------------------
 let catalogo = [];
-const PASSOS = ["escolher o sistema", "informar credenciais só de leitura", "testar no sandbox", "conferir no Postman", "conectar à API real", "importar como fonte", "abrir uma demanda"];
+const PASSOS = ["escolher o sistema", "informar credenciais só de leitura", "testar no sandbox", "conferir no Postman", "conectar à API real", "importar como fonte", "abrir uma análise"];
 
 async function telaConectores(escolhido) {
-  document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("ativa", a.id === "aba-con"));
   catalogo = catalogo.length ? catalogo : await (await api("/api/saas")).json();
   $("#lado").innerHTML = `<p class="rot" style="margin:0">sistemas mapeados</p>` + catalogo.map((c) => `<button class="item" data-saas="${c.id}"><span>${esc(c.nome)}</span><span class="quem">${esc(c.auth)} · ${esc(c.paginacao)} · ${esc(c.limite)}</span></button>`).join("");
   document.querySelectorAll("[data-saas]").forEach((b) => (b.onclick = () => telaConectores(b.dataset.saas)));
@@ -370,12 +500,12 @@ function laudoHtml(l) {
   return `<div class="bloco"><p><span class="status aprovada">conexão ok · ${esc(l.modo)}</span></p>
     <div class="numeros"><div><span class="rot">registros</span><b>${num(l.registros)}</b></div><div><span class="rot">total da API</span><b>${l.total_informado ?? "—"}</b></div><div><span class="rot">requisições</span><b>${l.chamadas}</b></div><div><span class="rot">429 absorvidos</span><b>${l.tentativas_429}</b></div><div><span class="rot">tempo real estimado</span><b>${l.tempo_real_estimado_s != null ? l.tempo_real_estimado_s + "s" : "—"}</b></div></div>
     <p class="quem">truncamento ${esc(l.truncamento)} · ${plural((l.renovacoes_token || 0) + l.relogins, "renovação", "renovações")} de token · ${l.tentativas_escrita_bloqueadas ?? 0} tentativas de escrita bloqueadas${l.avisos.length ? " · " + esc(l.avisos.join("; ")) : ""}</p>
-    ${l.fonte_id ? `<p class="ok"><b>Importado como fonte.</b> Já aparece em "nova demanda".</p>` : ""}
-    <div class="tabela"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${l.amostra.map((r) => `<tr>${cols.map((c) => `<td>${esc(typeof r[c] === "object" ? JSON.stringify(r[c]) : r[c])}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
+    ${l.fonte_id ? `<p class="ok"><b>Importado como fonte.</b> Já aparece em "nova análise".</p>` : ""}
+    <div class="tabela" tabindex="0"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${l.amostra.map((r) => `<tr>${cols.map((c) => `<td>${esc(typeof r[c] === "object" ? JSON.stringify(r[c]) : r[c])}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
 }
 
 // ---- Conta: trocar a própria senha; admin cadastra a equipe (LST-32) -------------------
-const PAPEIS = { demandante: "demandante", revisor: "revisor de negócio", leitor: "leitor", admin: "admin" };
+const PAPEIS = { admin: "admin", gestor: "gestor", analista: "analista", revisor: "revisor de negócio", demandante: "demandante", operador: "operador", leitor: "leitor" };
 
 function formSenha(titulo, atualRotulo) {
   return `<form class="bloco" id="f-senha"><h2>${titulo}</h2>
@@ -407,15 +537,6 @@ function telaTrocaObrigatoria() {
   ligarFormSenha(() => telaPrincipal());
 }
 
-async function telaConta() {
-  document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("ativa", a.id === "aba-conta"));
-  const admin = sessao.papel === "admin";
-  $("#lado").innerHTML = `<p class="quem"><b>${esc(sessao.nome)}</b><br>${esc(sessao.papel)} · ${esc(sessao.empresa || sessao.tenant)}</p>`;
-  const exporta = admin || sessao.papel === "demandante";
-  $("#painel").innerHTML = formSenha("Trocar minha senha", "Senha atual") + (admin ? `<div id="bi"></div><div id="ia"></div><div id="equipe"></div>` : "") + (exporta && !admin ? `<div id="exportar"></div>` : "");
-  ligarFormSenha(() => { $("#s-msg").className = "ok"; $("#s-msg").textContent = "Senha trocada."; $("#f-senha").reset(); });
-  if (admin) { await telaBI(); await telaIA(); await telaEquipe(); } else if (exporta) await telaExportar($("#exportar"));
-}
 
 // ---- Modelo de IA do "Pergunte" (LST-57): chave do Lastro por padrão ou a da empresa ---------------------------------------
 async function telaIA(aviso = "") {
@@ -441,7 +562,7 @@ async function telaEquipe(nova = null) {
   const us = await (await api("/api/usuarios")).json();
   $("#equipe").innerHTML = `<div class="bloco"><h2>Equipe</h2>
     <p class="quem">Cadastre quem vai usar o Lastro na sua empresa. A pessoa recebe uma senha provisória e escolhe a dela no primeiro acesso. Esqueceu a senha? Cadastre o mesmo e-mail de novo para gerar outra.</p>
-    <div class="tabela"><table><thead><tr><th>nome</th><th>e-mail</th><th>papel</th><th>senha</th></tr></thead><tbody>
+    <div class="tabela" tabindex="0"><table><thead><tr><th>nome</th><th>e-mail</th><th>papel</th><th>senha</th></tr></thead><tbody>
     ${us.map((u) => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${esc(PAPEIS[u.papel] || u.papel)}</td><td class="${u.trocar_senha ? "aviso" : "quem"}">${u.trocar_senha ? "provisória" : "definida"}</td></tr>`).join("")}
     </tbody></table></div>
     ${nova ? `<div class="bloco" style="background:var(--sup-2)"><p><b>Senha provisória de ${esc(nova.email)}</b> (aparece só agora; passe por um canal privado):</p>
@@ -486,7 +607,7 @@ async function telaExportar(alvo) {
   const fs = (await (await api("/api/fontes")).json()).filter((f) => f.tipo === "arquivo");
   alvo.innerHTML = `<div class="bloco"><h2>Exportar fontes</h2>
     <p class="quem">Uma cópia de cada fonte em CSV (Excel, Looker Studio por upload, Google Sheets) ou Parquet (Power BI, Python). A fonte original não é alterada.</p>
-    ${fs.length ? `<div class="tabela"><table><tbody>${fs.map((f) => `<tr><td>${esc(f.nome)}</td><td style="text-align:right"><div class="linha-btn" style="justify-content:flex-end">
+    ${fs.length ? `<div class="tabela" tabindex="0"><table><tbody>${fs.map((f) => `<tr><td>${esc(f.nome)}</td><td style="text-align:right"><div class="linha-btn" style="justify-content:flex-end">
       <button class="btn sec" data-exp="${f.id}" data-fmt="csv">csv</button><button class="btn sec" data-exp="${f.id}" data-fmt="parquet">parquet</button></div></td></tr>`).join("")}</tbody></table></div>`
       : `<p class="quem">Nenhuma fonte de arquivo ainda.</p>`}</div>`;
   alvo.querySelectorAll("[data-exp]").forEach((b) => (b.onclick = () => baixarArquivo(`/api/fontes/${b.dataset.exp}/exportar?formato=${b.dataset.fmt}`, b)));
@@ -501,14 +622,14 @@ async function telaBI(nova = null, teste = null, chave = null) {
   if (!e.disponivel) {
     html += `<p class="quem">${esc(e.motivo)}. Enquanto isso, exporte as fontes em CSV ou Parquet abaixo.</p>`;
   } else if (!e.ligado) {
-    html += `<p class="quem">Liga um acesso só de leitura ao banco do Lastro, com as suas fontes e o resultado das demandas aprovadas, para usar no Power BI, no Looker Studio, no Metabase ou em qualquer BI que conecte em PostgreSQL. Só a sua empresa aparece nesse acesso, e ele não altera nada.</p>
+    html += `<p class="quem">Liga um acesso só de leitura ao banco do Lastro, com as suas fontes e o resultado das análises aprovadas, para usar no Power BI, no Looker Studio, no Metabase ou em qualquer BI que conecte em PostgreSQL. Só a sua empresa aparece nesse acesso, e ele não altera nada.</p>
       <div class="linha-btn"><button class="btn" id="bi-ligar">ligar o BI</button></div>`;
   } else {
     const c = e.conexao;
     const linhas = [["Servidor", c.host], ["Porta", c.porta], ["Banco", c.banco], ["Usuário", c.usuario], ["SSL", c.ssl]];
     const ferramenta = chave ? ferramentaBI("powerbi") : ferramentaBI();  // chave recém-gerada: mostra onde ela é usada
     const aba = (id, rotulo) => `<button class="btn sec" type="button" role="tab" data-ferramenta="${id}" aria-selected="${ferramenta === id}" aria-controls="bi-f-${id}">${rotulo}</button>`;
-    html += `<p class="quem">Escolha onde vai montar os relatórios: cada ferramenta tem os seus passos e arquivos. Atualizado ${esc(quandoBI(e.publicado_em))}; o Lastro atualiza sozinho depois de cada carga e de cada demanda aprovada.</p>
+    html += `<p class="quem">Escolha onde vai montar os relatórios: cada ferramenta tem os seus passos e arquivos. Atualizado ${esc(quandoBI(e.publicado_em))}; o Lastro atualiza sozinho depois de cada carga e de cada análise aprovada.</p>
       ${teste ? `<p class="${teste.ok ? "ok" : "erro"}"><b>${teste.ok ? "Testado:" : "Atenção:"}</b> ${esc(teste.detalhe)}</p>` : ""}
       ${nova ? `<div class="bloco" style="background:var(--sup-2)"><p><b>Senha do BI</b> (aparece só agora; guarde no gerenciador de senhas ou cole direto no BI):</p>
         <div class="linha-btn" style="align-items:center"><code id="bi-senha" style="overflow-wrap:anywhere">${esc(nova.senha)}</code><button class="btn sec" id="bi-copiar-senha" type="button">copiar</button></div></div>` : ""}
@@ -518,7 +639,7 @@ async function telaBI(nova = null, teste = null, chave = null) {
         <h2 style="margin:6px 0 0">Power BI sem certificado e sem gateway</h2>
         <ol class="quem passos-bi">
           <li>Gere a <b>chave de leitura</b> abaixo e guarde como senha. Chave ${e.chave_ativa ? `ativa desde ${esc(quandoBI(e.chave_criada_em))}, último uso ${esc(quandoBI(e.chave_usada_em))}` : "ainda não gerada"}.</li>
-          <li>No painel de cada demanda, baixe o <b>projeto do Power BI</b> ou o <b>relatório de entrega</b> (várias páginas, pronto para o cliente).</li>
+          <li>No painel de cada análise, baixe o <b>projeto do Power BI</b> ou o <b>relatório de entrega</b> (várias páginas, pronto para o cliente).</li>
           <li>Abra o <code>.pbip</code> no Power BI Desktop e cole a chave no parâmetro <code>ChaveLastro</code>. Se ele pedir credencial, escolha <b>Anônimo</b>: quem autentica é a chave.</li>
           <li>Publique. No Power BI Service a atualização agendada funciona sem gateway (fonte Web, conexão de nuvem).</li></ol>
         ${chave ? `<div class="bloco" style="background:var(--sup-2)"><p><b>Chave de leitura</b> (aparece só agora; cole no parâmetro <code>ChaveLastro</code> do projeto e guarde como senha):</p>
@@ -536,15 +657,15 @@ async function telaBI(nova = null, teste = null, chave = null) {
              <div class="linha-btn"><button class="btn sec" id="bi-planilha-autorizar">conectar minha conta Google</button></div>`}
         <ol class="quem passos-bi">
           <li>No Data Studio: <b>Criar → Fonte de dados → Planilhas Google</b>.</li>
-          <li>Escolha a planilha do Lastro e a aba <code>painel_…</code> da demanda; deixe "usar a primeira linha como cabeçalho".</li>
+          <li>Escolha a planilha do Lastro e a aba <code>painel_…</code> da análise; deixe "usar a primeira linha como cabeçalho".</li>
           <li><b>Conectar</b>. Some a coluna <code>registros</code> para contar.</li></ol>
-        <p class="quem">Atalho: no painel da demanda, <b>relatório no Looker Studio</b> copia um relatório pronto já ligado à aba certa.</p>
+        <p class="quem">Atalho: no painel da análise, <b>relatório no Looker Studio</b> copia um relatório pronto já ligado à aba certa.</p>
       </section>
 
       <section id="bi-f-postgres" role="tabpanel" ${ferramenta === "postgres" ? "" : "hidden"}>
         <h2 style="margin:6px 0 0">Postgres (avançado)</h2>
         <p class="quem">Para Metabase, DBeaver, Power BI em DirectQuery ou qualquer BI com conector <b>PostgreSQL</b>. Só leitura e só a sua empresa. Exige SSL com o certificado do Supabase.</p>
-        <div class="tabela"><table class="contrato"><tbody>${linhas.map(([k, v], i) => `<tr><th>${k}</th><td><code id="bi-v${i}" style="overflow-wrap:anywhere">${esc(v)}</code></td><td style="text-align:right"><button class="btn sec" data-copia="${i}">copiar</button></td></tr>`).join("")}</tbody></table></div>
+        <div class="tabela" tabindex="0"><table class="contrato"><tbody>${linhas.map(([k, v], i) => `<tr><th>${k}</th><td><code id="bi-v${i}" style="overflow-wrap:anywhere">${esc(v)}</code></td><td style="text-align:right"><button class="btn sec" data-copia="${i}">copiar</button></td></tr>`).join("")}</tbody></table></div>
         <div class="linha-btn"><button class="btn sec" id="bi-trocar">trocar a senha</button></div>
         <details><summary>Como conectar (Power BI, Looker Studio, Metabase)</summary><ul class="quem">
           <li><b>Power BI Desktop</b>: Obter dados → Banco de dados PostgreSQL → servidor <code>${esc(c.host)}:${esc(c.porta)}</code>, banco <code>${esc(c.banco)}</code> → usuário e senha acima. As tabelas <code>d…_fato</code> e <code>d…_dim_…</code> já formam um esquema estrela.</li>
@@ -554,8 +675,8 @@ async function telaBI(nova = null, teste = null, chave = null) {
 
       <h2 style="margin:6px 0 0">Tabelas no BI e conferência</h2>
       <p class="quem">Compare o total de controle com o cartão do seu relatório: se bater, a conexão está certa.</p>
-      ${e.tabelas.length ? `<div class="tabela"><table class="conferencia-bi"><thead><tr><th>tabela · de onde vem</th><th>linhas</th><th>total de controle</th></tr></thead><tbody>${e.tabelas.map((t) => `<tr><td><code>${esc(t.tabela)}</code><br><span class="quem">${esc(t.origem)}</span></td><td class="n">${t.mantida ? "mantida (arquivo fora do servidor)" : num(t.linhas)}</td><td data-total="${esc(t.tabela)}" class="quem">…</td></tr>`).join("")}</tbody></table></div>`
-        : `<p class="quem">Nada publicado ainda. Envie uma fonte ou aprove uma demanda e clique em publicar.</p>`}
+      ${e.tabelas.length ? `<div class="tabela" tabindex="0"><table class="conferencia-bi"><thead><tr><th>tabela · de onde vem</th><th>linhas</th><th>total de controle</th></tr></thead><tbody>${e.tabelas.map((t) => `<tr><td><code>${esc(t.tabela)}</code><br><span class="quem">${esc(t.origem)}</span></td><td class="n">${t.mantida ? "mantida (arquivo fora do servidor)" : num(t.linhas)}</td><td data-total="${esc(t.tabela)}" class="quem">…</td></tr>`).join("")}</tbody></table></div>`
+        : `<p class="quem">Nada publicado ainda. Envie uma fonte ou aprove uma análise e clique em publicar.</p>`}
       <p class="erro-msg" id="bi-msg" role="status"></p>
       <div class="linha-btn"><button class="btn" id="bi-publicar">publicar agora</button><button class="btn sec" id="bi-desligar">desligar</button></div>
 
@@ -608,7 +729,7 @@ const AGREG = { soma: "soma", media: "média", contagem: "contagem", distintos: 
 // ---- "Pergunte" na demanda (LST-57): pedido em português → gráfico sobre os dados desta demanda ----------------------------
 function perguntaHtml() {
   return `<h2 id="sec-pergunte">Pergunte</h2><div class="bloco"><form id="f-perg" class="linha-btn" style="align-items:end">
-      <label for="perg-txt" style="flex:1 1 280px">O que você quer ver nesta demanda?<input id="perg-txt" type="text" required maxlength="300" placeholder="ex.: valor vendido por estado por mês"></label>
+      <label for="perg-txt" style="flex:1 1 280px">O que você quer ver nesta análise?<input id="perg-txt" type="text" required maxlength="300" placeholder="ex.: valor vendido por estado por mês"></label>
       <button class="btn ouro" type="submit" id="perg-ir">ver gráfico</button></form><div id="perg-res" aria-live="polite"></div></div>`;
 }
 
@@ -640,7 +761,7 @@ function ligarPergunte(did) {
       const r = await (await api(`/api/demandas/${did}/pergunte`, { method: "POST", json: { pergunta: $("#perg-txt").value } })).json();
       alvo.innerHTML = `<h3 style="margin:14px 0 8px;font:600 16px var(--f-disp)">${esc(r.titulo)}</h3>${r.avisos.map((a) => `<p class="aviso">${esc(a)}</p>`).join("")}
         ${graficoPergunta(r)}
-        <details style="margin-top:10px"><summary class="quem">ver a tabela e como calculei</summary><div class="tabela"><table><thead><tr>${r.colunas.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${r.linhas.map((l) => `<tr>${l.map((v) => `<td class="${typeof v === "number" ? "n" : ""}">${num(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div><pre>${esc(r.sql)}</pre></details>
+        <details style="margin-top:10px"><summary class="quem">ver a tabela e como calculei</summary><div class="tabela" tabindex="0"><table><thead><tr>${r.colunas.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${r.linhas.map((l) => `<tr>${l.map((v) => `<td class="${typeof v === "number" ? "n" : ""}">${num(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div><pre>${esc(r.sql)}</pre></details>
         <p class="quem" style="margin-top:8px">${esc(r.aviso_modelo)}</p>`;
     } catch (err) { alvo.innerHTML = `<p class="erro-msg" role="alert">${esc(err.message)}</p>`; }
     finally { b.disabled = false; b.textContent = "ver gráfico"; }
@@ -649,7 +770,7 @@ function ligarPergunte(did) {
 
 // ---- Dashboard da demanda (LST-57): HTML do Lastro numa moldura isolada (sem acesso à sessão do portal) ----------------
 function molduraDashboard(id) {
-  return `<iframe id="${id}" class="dash" title="Dashboard da demanda" sandbox="allow-scripts" style="width:100%;height:640px;border:0;border-radius:8px;background:var(--chao);display:block"></iframe>`;
+  return `<iframe id="${id}" class="dash" title="Dashboard da análise" sandbox="allow-scripts" style="width:100%;height:640px;border:0;border-radius:8px;background:var(--chao);display:block"></iframe>`;
 }
 
 async function carregarDashboard(did, id) {
@@ -667,12 +788,12 @@ window.addEventListener("message", (ev) => {  // o dashboard avisa a altura: a m
 
 async function telaPainel(did, aviso = "") {
   const alvo = $("#painel-dem");
-  const pode = ["admin", "demandante"].includes(sessao.papel);
+  const podeEditar = pode("analises", "painel");  // LST-61: gestor e analista também editam o painel
   const e = await (await api(`/api/demandas/${did}/painel`)).json();
   if (!e.spec) {  // LST-57: o dashboard já aparece; personalizar cria a versão editável (HTML e Power BI)
     alvo.innerHTML = `<h2>Dashboard</h2><div class="bloco">${molduraDashboard("p-previa")}
       <p class="quem">Proposta do designer do Lastro a partir do resultado aprovado. Para trocar visuais, medidas ou eixos, e baixar o HTML e o projeto do Power BI, personalize o painel.</p>
-      ${pode ? `<div class="linha-btn"><button class="btn sec" id="p-criar">personalizar o painel</button></div>` : ""}<p class="erro-msg" id="p-msg"></p></div>`;
+      ${podeEditar ? `<div class="linha-btn"><button class="btn sec" id="p-criar">personalizar o painel</button></div>` : ""}<p class="erro-msg" id="p-msg"></p></div>`;
     await carregarDashboard(did, "p-previa");
     if ($("#p-criar")) $("#p-criar").onclick = async (ev) => { ev.target.disabled = true; try { await api(`/api/demandas/${did}/painel`, { method: "POST" }); await abrirDemanda(did); } catch (err) { $("#p-msg").textContent = err.message; ev.target.disabled = false; } };
     return;
@@ -684,10 +805,10 @@ async function telaPainel(did, aviso = "") {
       ${molduraDashboard("p-previa")}
       <div class="linha-btn"><button class="btn sec" id="p-html">baixar HTML</button><button class="btn sec" id="p-pbi">baixar projeto do Power BI</button><button class="btn sec" id="p-rel">relatório de entrega (Power BI)</button><button class="btn sec" id="p-looker">relatório no Looker Studio</button><button class="btn sec" id="p-linhagem">linhagem (Mermaid)</button><button class="btn sec" id="p-notebook">notebook de conferência</button></div>
       <div id="p-looker-op" class="bloco-looker" aria-live="polite"></div>
-      <div class="tabela"><table><thead><tr><th>visual</th><th>tipo</th><th>medida</th><th>eixo</th>${pode ? "<th></th>" : ""}</tr></thead><tbody>
-        ${s.visuais.map((v) => `<tr><td><code>${esc(v.id)}</code> ${esc(v.titulo)}</td><td>${esc(TIPOS_VISUAL[v.tipo] || v.tipo)}</td><td>${esc(med[v.medida]?.nome || v.medida)}</td><td>${esc(v.eixo || "—")}</td>${pode ? `<td style="text-align:right"><button class="btn sec" data-rem="${esc(v.id)}">remover</button></td>` : ""}</tr>`).join("")}
+      <div class="tabela" tabindex="0"><table><thead><tr><th>visual</th><th>tipo</th><th>medida</th><th>eixo</th>${podeEditar ? "<th></th>" : ""}</tr></thead><tbody>
+        ${s.visuais.map((v) => `<tr><td><code>${esc(v.id)}</code> ${esc(v.titulo)}</td><td>${esc(TIPOS_VISUAL[v.tipo] || v.tipo)}</td><td>${esc(med[v.medida]?.nome || v.medida)}</td><td>${esc(v.eixo || "—")}</td>${podeEditar ? `<td style="text-align:right"><button class="btn sec" data-rem="${esc(v.id)}">remover</button></td>` : ""}</tr>`).join("")}
       </tbody></table></div>
-      ${pode ? `<form id="p-pedir" style="display:grid;gap:8px"><label for="p-texto">Peça uma mudança ao designer <small>ex.: "adicione um gráfico de barras de valor vendido por estado", "nova medida média de valor orçado", "remova o v3"</small>
+      ${podeEditar ? `<form id="p-pedir" style="display:grid;gap:8px"><label for="p-texto">Peça uma mudança ao designer <small>ex.: "adicione um gráfico de barras de valor vendido por estado", "nova medida média de valor orçado", "remova o v3"</small>
         <input id="p-texto" type="text" required></label><div class="linha-btn"><button class="btn" type="submit">pedir</button></div></form>
       <details><summary>ou monte pelo formulário</summary>
         <form id="p-visual" class="duas-col" style="align-items:end;margin-top:10px">
@@ -708,7 +829,7 @@ async function telaPainel(did, aviso = "") {
   $("#p-looker").onclick = () => telaLooker(did);
   $("#p-linhagem").onclick = (ev) => baixarArquivo(`/api/demandas/${did}/painel/linhagem`, ev.target);
   $("#p-notebook").onclick = (ev) => baixarArquivo(`/api/demandas/${did}/painel/notebook`, ev.target);
-  if (!pode) return;
+  if (!podeEditar) return;
   const mudar = async (corpo) => {
     const botoes = [...document.querySelectorAll("#painel-dem button")];
     if (botoes.some((b) => b.dataset.ocupado)) return;  // 26/11: cliques repetidos criavam o mesmo visual duas vezes
@@ -733,7 +854,7 @@ function insightHtml(i) {
     <p style="margin:0">${esc(i.texto)}</p>
     <details><summary class="quem">ver a consulta e o resultado (conferido pelo auditor)</summary>
       <pre>${esc(i.sql)}</pre>
-      <div class="tabela"><table><tbody>${(i.linhas || []).map((l) => `<tr>${l.map((v) => `<td class="${typeof v === "number" ? "n" : ""}">${num(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+      <div class="tabela" tabindex="0"><table><tbody>${(i.linhas || []).map((l) => `<tr>${l.map((v) => `<td class="${typeof v === "number" ? "n" : ""}">${num(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     </details></div>`;
 }
 

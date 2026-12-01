@@ -128,6 +128,13 @@ def permissoes(escolhas: dict[str, bool], papel: str) -> dict[str, list[str]]:
     return out
 
 
+def menu(escolhas: dict[str, bool], papel: str) -> list[dict]:
+    """Itens do menu do portal, na ordem do catálogo: só módulos ligados em que o papel pode fazer algo."""
+    perm = permissoes(escolhas, papel)
+    return [{"id": m.id, "nome": m.nome, "icone": m.icone, "descricao": m.descricao, "acoes": perm[m.id]}
+            for m in MODULOS.values() if m.id in perm]
+
+
 def conferir_cota(modulo: str, recurso: str, usado: int, a_mais: int = 1) -> None:
     cota = next((c for c in MODULOS[modulo].cotas if c.recurso == recurso), None)
     if cota and usado + a_mais > cota.limite:

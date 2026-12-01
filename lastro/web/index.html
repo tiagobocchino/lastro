@@ -35,8 +35,9 @@ label { display: grid; gap: 6px; font-weight: 500 } label small { color: var(--q
 input[type=text], input[type=email], input[type=password], input[type=number], input[type=url], textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--campo); border-radius: 8px; background: var(--sup-2) }
 textarea { min-height: 84px; resize: vertical }
 :focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px }
-.btn { border: 0; border-radius: 8px; min-height: 44px; padding: 10px 16px; font-weight: 600; cursor: pointer; background: var(--tinta); color: var(--chao) }
-.btn.sec { background: transparent; color: var(--tinta); border: 1px solid var(--campo) } .btn.ouro { background: var(--ouro); color: var(--sobre-ouro) }
+.btn { border: 0; border-radius: 8px; min-height: 44px; padding: 10px 16px; font-weight: 600; cursor: pointer; background: var(--ouro); color: var(--sobre-ouro); display: inline-flex; align-items: center; justify-content: center; gap: 8px }
+.btn:hover:not(:disabled) { filter: brightness(1.06) } .btn.escuro { background: var(--tinta); color: var(--chao) }
+.btn.sec { background: transparent; color: var(--tinta); border: 1px solid var(--campo) } .btn.sec:hover:not(:disabled) { background: var(--sup-2); filter: none } .btn.ouro { background: var(--ouro); color: var(--sobre-ouro) }
 .btn:disabled { opacity: .5; cursor: progress }
 .linha-btn { display: flex; gap: 8px; flex-wrap: wrap }
 .abas-bi [aria-selected="true"] { background: var(--ouro); color: var(--sobre-ouro); border-color: var(--ouro) } .passos-bi { padding-left: 20px; display: grid; gap: 4px } .erros-bi { list-style: none; padding: 0; display: grid; gap: 10px } .erros-bi li { border-left: 3px solid var(--linha); padding-left: 10px; overflow-wrap: anywhere } .erros-bi p { margin: 2px 0 }
@@ -81,6 +82,45 @@ details.dobra[open] > summary::before { content: "−" } details.dobra > summary
 .esqueleto { background: linear-gradient(90deg, var(--sup) 0, var(--sup-2) 50%, var(--sup) 100%); background-size: 200% 100% }
 @media (prefers-reduced-motion: no-preference) { .esqueleto { animation: brilho 1.2s linear infinite } @keyframes brilho { to { background-position: -200% 0 } } }
 @media (prefers-reduced-motion: no-preference) { .bloco { animation: sobe .25s ease-out } @keyframes sobe { from { transform: translateY(4px) } to { transform: none } } }
+
+/* ---- Casca do portal (LST-62): topo, menu por módulo, área de trabalho ---- */
+.ic { width: 20px; height: 20px; flex: none } .ic-g { width: 28px; height: 28px; flex: none; color: var(--ouro-tx) }
+header.topo { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px }
+header.topo .empresa { font: 500 12px var(--f-dado); text-transform: uppercase; letter-spacing: .06em; color: var(--quieta); border-left: 1px solid var(--linha); padding-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 }
+.usuario { position: relative } .usuario .btn { min-height: 40px; padding: 6px 12px }
+.menu-usuario { position: absolute; right: 0; top: calc(100% + 6px); background: var(--sup); border: 1px solid var(--linha); border-radius: 10px; padding: 8px; min-width: 220px; display: grid; gap: 2px; box-shadow: 0 8px 24px rgb(0 0 0 / .08) }
+.menu-usuario[hidden] { display: none } .menu-usuario p { margin: 4px 8px 8px } .menu-usuario button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border: 0; background: none; border-radius: 8px; cursor: pointer; text-align: left }
+.menu-usuario button:hover { background: var(--sup-2) }
+.casca { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 61px) }
+.menu { position: sticky; top: 61px; align-self: start; height: calc(100vh - 61px); display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; border-right: 1px solid var(--linha); background: var(--sup) }
+.menu a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: var(--quieta); text-decoration: none; font-weight: 600 }
+.menu a:hover { background: var(--sup-2); color: var(--tinta) } .menu a[aria-current="page"] { background: var(--ouro-f); color: var(--tinta) } .menu a[aria-current="page"] .ic { color: var(--ouro-tx) }
+.menu a[data-rota="configuracoes"] { margin-top: auto } .menu .curto { display: none }
+.grade.sem-lado { grid-template-columns: 1fr } .grade.sem-lado > aside, .grade.sem-lado > #lado { display: none } .grade.sem-lado > main { max-width: 1120px }
+.carregando { min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 8px }
+.cartoes-mod { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 12px; margin-top: 20px }
+.cartao-mod { display: grid; gap: 6px; align-content: start; background: var(--sup); border: 1px solid var(--linha); border-radius: 12px; padding: 18px; color: var(--tinta); text-decoration: none; min-height: 140px }
+a.cartao-mod:hover { border-color: var(--ouro); box-shadow: 0 2px 0 var(--ouro-f) } .cartao-mod b { font: 600 17px var(--f-disp) } .cartao-mod span { color: var(--quieta); font-size: 14px }
+.cartoes-mod.breve .cartao-mod { background: var(--sup-2) } .cartoes-mod.breve .ic-g { color: var(--quieta) }
+.selo { justify-self: start; font: 500 11px var(--f-dado); text-transform: uppercase; letter-spacing: .06em; background: var(--ouro-f); color: var(--ouro-tx); padding: 3px 8px; border-radius: 99px }
+.lista-mod { display: grid; gap: 12px; margin-top: 16px } .mod-topo { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start } .mod-topo p { margin: 2px 0 0 }
+.mod.ligado { border-color: color-mix(in srgb, var(--ouro) 45%, var(--linha)) }
+.chave { width: 52px; height: 30px; border-radius: 99px; border: 1px solid var(--campo); background: var(--sup-2); position: relative; cursor: pointer; padding: 0; flex: none; margin: 7px 0 }
+.chave span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--quieta); transition: transform .15s }
+.chave[aria-checked="true"] { background: var(--ouro); border-color: var(--ouro) } .chave[aria-checked="true"] span { transform: translateX(22px); background: var(--sobre-ouro) }
+.cota { display: grid; gap: 6px; font-size: 13px; color: var(--quieta) } .cota b { color: var(--tinta) }
+.cota-barra { height: 6px; border-radius: 99px; background: var(--linha); overflow: hidden } .cota-barra i { display: block; height: 100%; background: var(--ouro) } .cota-barra.alta i { background: var(--aviso) }
+.arquivo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-weight: 400; cursor: pointer }
+.so-leitor { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden } .arquivo:focus-within .btn { outline: 2px solid var(--ouro); outline-offset: 2px }
+@media (max-width: 760px) {
+  .casca { grid-template-columns: 1fr } body { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)) }
+  .menu { position: fixed; top: auto; bottom: 0; left: 0; right: 0; height: auto; z-index: 6; flex-direction: row; justify-content: space-around; gap: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); border-right: 0; border-top: 1px solid var(--linha) }
+  .menu a { flex: 1; flex-direction: column; gap: 2px; justify-content: center; min-height: 52px; padding: 0 2px; font-size: 11px; text-align: center; min-width: 0 }
+  .menu a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .menu a[data-rota="configuracoes"] { margin-top: 0 }
+  .menu .longo { display: none } .menu .curto { display: inline }
+  .nome-usuario { display: none } header.topo .empresa { font-size: 11px }
+}
+.tecnico { border-top: 1px solid var(--linha); padding-top: 8px } .tecnico summary { cursor: pointer; color: var(--quieta); min-height: 44px; display: flex; align-items: center; font-size: 14px }
 </style>
 </head>
 <body>

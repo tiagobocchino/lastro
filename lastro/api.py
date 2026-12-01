@@ -242,7 +242,9 @@ def _cota(p: Plataforma, modulo: str, recurso: str) -> None:
 def me(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     """O que o portal precisa para montar o menu: empresa, papel e, por módulo ligado, o que este papel pode fazer."""
     return {"email": s.email, "papel": s.papel, "papel_texto": modulos.PAPEIS.get(s.papel, s.papel), "tenant": s.tenant,
-            "empresa": _nome_empresa(s.tenant), "modulos": modulos.permissoes(p.repo.modulos(), s.papel)}
+            "empresa": _nome_empresa(s.tenant), "modulos": modulos.permissoes(escolhas := p.repo.modulos(), s.papel),
+            "menu": modulos.menu(escolhas, s.papel), "em_breve": [{"id": m.id, "nome": m.nome, "icone": m.icone, "descricao": m.descricao}
+                                                                for m in modulos.MODULOS.values() if m.estado != "disponivel"]}
 
 
 @app.get("/api/modulos")
@@ -919,7 +921,7 @@ def exportar_fonte(fid: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated
 
     from .bi import _rel_arquivo, ident
 
-    _papel(s, {"admin", "demandante"})
+    _papel(s, PAPEIS_QUE_DEMANDAM)
     if formato not in {"csv", "parquet"}:
         raise HTTPException(400, "formato deve ser csv ou parquet")
     fonte = p.repo.fontes([fid])

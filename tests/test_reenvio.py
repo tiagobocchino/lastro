@@ -96,4 +96,4 @@ def test_login_devolve_o_nome_da_empresa_para_a_tela(api_aprovada):  # noqa: F81
         modulo.banco.con.execute("UPDATE tenants SET nome = 'Acme Exemplo' WHERE id = 'acme'")
     assert c.post("/api/login", json={"email": "ana@acme", "senha": "senha-longa-de-teste"}).json()["empresa"] == "Acme Exemplo"
     js = (RAIZ / "lastro" / "web" / "app.js").read_text(encoding="utf-8")
-    assert "${esc(sessao.tenant)}" not in js and js.count("sessao.empresa || sessao.tenant") == 2
+    assert "${esc(sessao.tenant)}" not in js and "${esc(me.empresa)}" in js  # LST-62: o cabeçalho usa /api/me

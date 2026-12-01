@@ -109,3 +109,14 @@ def test_papeis_novos_operador_nao_abre_analise_e_cota_de_fontes(portal, monkeyp
     assert _csv(c, adm, "segunda").status_code == 200
     r = _csv(c, adm, "terceira")
     assert r.status_code == 429 and "cota grátis" in r.json()["detail"]
+
+
+def test_portal_monta_o_menu_pelo_me_e_fala_a_lingua_do_dono():
+    """LST-62: a casca vem de /api/me (menu por módulo), Configurações ficam fora do uso diário, sem jargão na frente."""
+    js = (RAIZ / "lastro" / "web" / "app.js").read_text(encoding="utf-8")
+    assert 'api("/api/me")' in js and "me.menu.map" in js and "telaModulos" in js
+    for velho in ("nova demanda", "abrir demanda", "aba-conta", "Nenhuma demanda"):
+        assert velho not in js, velho
+    assert 'type="file" accept' not in js.replace('class="so-leitor" type="file" accept', "")  # sem o botão nativo em inglês
+    html = (RAIZ / "lastro" / "web" / "index.html").read_text(encoding="utf-8")
+    assert ".menu-usuario[hidden] { display: none }" in html and "background: var(--ouro); color: var(--sobre-ouro)" in html
