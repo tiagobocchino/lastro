@@ -1038,3 +1038,45 @@ def test_rls_indicador_livre_so_admin(dois_tokens):
     gestor.execute("SET ROLE authenticated")
     with pytest.raises(psycopg.errors.CheckViolation):  # livre sem fonte não existe
         adm.execute("INSERT INTO indicadores (tenant_id, nome, origem, medida, periodo, criado_por) VALUES (%s,'v','livre','{}','total','x')", (a,))
+
+
+# --- E-mail (LST-66) ----------------------------------------------------------------------
+
+def test_emails_mesma_interface_e_contador_global(banco):
+    from lastro import emails
+
+    b, a, o = banco
+    for t in (a, o):
+        b.criar_usuario(t, f"adm@{t}", "Adm", "admin", "senha-longa-de-teste")
+        b.criar_usuario(t, f"lei@{t}", "Lei", "leitor", "senha-longa-de-teste")
+    b.repo(a, f"lei@{a}", "leitor").definir_preferencia_email(f"lei@{a}", "diario", True)
+    assert b.repo(a, f"lei@{a}", "leitor").preferencia_email(f"LEI@{a}") == {"resumo": "diario", "alertas": True}
+    dest = {(d["tenant_id"], d["email"]): d for d in b.destinatarios_email() if d["tenant_id"] in (a, o)}
+    assert len(dest) == 4 and dest[(a, f"lei@{a}")]["resumo"] == "diario" and dest[(o, f"lei@{o}")]["resumo"] is None
+    b.registrar_envio(a, f"adm@{a}", "alerta", ["k1", "k2"], "enviado", "2026-12-04", uuid.uuid4().hex)
+    b.registrar_envio(o, f"adm@{o}", "resumo", ["k3"], "cota", "2026-12-04", uuid.uuid4().hex)
+    assert b.ja_enviados(a, f"adm@{a}", ["k1", "k3", "k9"]) == {"k1"} and b.ja_enviados(o, f"adm@{o}", []) == set()
+    assert b.envios_no_dia("2026-12-04") >= 1 and b.retidos_por_cota(o, "2026-12-04") == 1 and b.retidos_por_cota(a, "2026-12-04") == 0
+    assert b.descadastrar_email(o, f"adm@{o}") and not b.descadastrar_email(o, f"adm@{a}")
+    assert emails.preferencia(b.repo(o, f"adm@{o}").preferencia_email(f"adm@{o}"), "admin") == {"resumo": "nenhum", "alertas": False}
+    assert b.trancar_usuario(a, f"lei@{a}") and b.repo(a, f"lei@{a}", "leitor").preferencia_email(f"lei@{a}")["resumo"] == "nenhum"
+
+
+def test_rls_preferencia_de_email_so_a_propria(dois_tokens):
+    import psycopg
+
+    a, o, como = dois_tokens
+    ana = como(a, "leitor", f"ana@{a}")
+    ana.execute("INSERT INTO preferencias_email (tenant_id, email, resumo, alertas) VALUES (%s,%s,'diario',true)", (a, f"ana@{a}"))
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # não liga e-mail para o colega
+        ana.execute("INSERT INTO preferencias_email (tenant_id, email, resumo, alertas) VALUES (%s,%s,'diario',true)", (a, f"adm@{a}"))
+    ana.rollback()
+    adm = como(a, "admin")
+    adm.execute("INSERT INTO preferencias_email (tenant_id, email, resumo, alertas) VALUES (%s,%s,'semanal',true)", (a, f"adm@{a}"))
+    adm.commit()
+    assert adm.execute("SELECT count(*) AS n FROM preferencias_email WHERE email=%s", (f"ana@{a}",)).fetchone()["n"] == 0
+    assert adm.execute("UPDATE preferencias_email SET resumo='nenhum' WHERE email<>%s", (f"adm@{a}",)).rowcount == 0
+    outro = como(o, "admin")
+    assert outro.execute("SELECT count(*) AS n FROM preferencias_email").fetchone()["n"] == 0
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # o registro de envios é interno
+        outro.execute("SELECT * FROM interno.envios_email")

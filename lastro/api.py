@@ -263,6 +263,12 @@ def tela_inicio(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, 
         for ind in p.repo.indicadores():
             ult = p.repo.valores_indicador(ind["id"], 1)
             alertas_ind += [a | {"indicador": ind["id"]} for a in (ult[-1]["alertas"] if ult else [])]
+    if s.papel == "admin":  # LST-66: e-mails que a cota do dia segurou
+        from . import emails
+
+        aviso = emails.aviso_cota(banco, s.tenant)
+        if aviso:
+            alertas_ind.append(aviso | {"indicador": None, "rota": "conta"})
     r = inicio.montar(demandas, cargas, p.repo.uso_cota(), escolhas, s.papel, len(p.repo.fontes()),
                       len(equipe) if s.papel == "admin" else 0, alertas_ind)
     for n in r["numeros"]:  # o revisor é gravado pelo e-mail; a tela mostra o nome
@@ -841,7 +847,7 @@ def listar_cargas(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma
 
 
 @app.post("/tarefas/cargas", include_in_schema=False)
-def tarefa_cargas(x_lastro_tarefa: Annotated[str | None, Header()] = None) -> dict:
+def tarefa_cargas(request: Request, x_lastro_tarefa: Annotated[str | None, Header()] = None) -> dict:
     """Chamado pelo Cloud Scheduler de hora em hora. Protegido por segredo próprio, não por login."""
     esperado = os.environ.get("LASTRO_TAREFA_SEGREDO", "")
     if len(esperado) < 32:
@@ -851,7 +857,19 @@ def tarefa_cargas(x_lastro_tarefa: Annotated[str | None, Header()] = None) -> di
     feitas = cargas.executar_devidas(banco, cofre, cfg, cliente=_cliente_oauth, espelho=espelho)
     for tenant in sorted({f["tenant"] for f in feitas if f["status"] == "ok"}):  # fonte nova chega ao BI (LST-33)
         _republicar(tenant, banco.repo(tenant, "agendador@lastro", "admin"), cfg.pasta_tenant(tenant))
-    return {"executadas": len(feitas), "por_status": {st: sum(f["status"] == st for f in feitas) for st in ("ok", "cota", "falhou")}}
+    return {"executadas": len(feitas), "por_status": {st: sum(f["status"] == st for f in feitas) for st in ("ok", "cota", "falhou")},
+            "emails": _enviar_emails(_url_publica(request))}
+
+
+def _enviar_emails(url: str) -> dict:
+    """Depois das cargas (LST-66): alertas novos e resumos devidos. Falha vira log, nunca derruba a tarefa."""
+    from . import emails
+
+    try:
+        return emails.rodar(banco, url, cfg.segredo)
+    except Exception as e:  # noqa: BLE001
+        log.error("emails: passada falhou: %s", type(e).__name__)
+        return {"erro": 1}
 
 
 @app.api_route("/sandbox/{saas}/{caminho:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
@@ -1304,6 +1322,73 @@ def apagar_llm(s: Annotated[Sessao, Depends(sessao)]) -> dict:
     _papel(s, {"admin"})
     cofre.guardar(_nome_llm(s.tenant), "")
     return {"propria": False}
+
+
+# ---- Resumo e alertas por e-mail (LST-66) -------------------------------------------------
+
+class PreferenciaEmail(BaseModel):
+    resumo: str
+    alertas: bool
+
+
+def _preferencia_publica(s: Sessao, p: Plataforma) -> dict:
+    from . import emails
+
+    pref = emails.preferencia(p.repo.preferencia_email(s.email), s.papel)
+    escolhas = p.repo.modulos()
+    ve_ind = "indicadores" in modulos.permissoes(escolhas, s.papel)
+    return pref | {"frequencias": emails.FREQUENCIAS, "padrao": emails.padrao(s.papel), "ligado": bool(os.environ.get("BREVO_API_KEY")),
+                   "ve_indicadores": ve_ind, "previa": emails.resumo_da_empresa(p.repo) if ve_ind else []}
+
+
+@app.get("/api/conta/emails")
+def ver_emails(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """A preferência de e-mail de quem está logado e a prévia do resumo (sem a chave da Brevo, ele fica só aqui)."""
+    return _preferencia_publica(s, p)
+
+
+@app.put("/api/conta/emails")
+def guardar_emails(dados: PreferenciaEmail, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    from . import emails
+
+    if dados.resumo not in emails.FREQUENCIAS:
+        raise HTTPException(400, "frequência desconhecida")
+    p.repo.definir_preferencia_email(s.email, dados.resumo, dados.alertas)
+    p.repo.registrar(s.email, "mudou_emails", {"resumo": dados.resumo, "alertas": dados.alertas})
+    return _preferencia_publica(s, p)
+
+
+def _pagina_descadastro(titulo: str, texto: str, botao: str = "") -> HTMLResponse:
+    corpo = (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+             f'<title>{html.escape(titulo)} · Lastro</title><link rel="stylesheet" href="/web/marca.css"></head>'
+             f'<body style="background:var(--chao);color:var(--tinta);font-family:var(--f-texto);margin:0">'
+             f'<main style="max-width:480px;margin:10vh auto;padding:24px 16px"><p style="font-family:var(--f-disp);font-weight:800;font-size:22px">lastro<span style="color:var(--ouro)">.</span></p>'
+             f'<h1 style="font-family:var(--f-disp);font-size:24px">{html.escape(titulo)}</h1><p>{html.escape(texto)}</p>{botao}</main></body></html>')
+    return HTMLResponse(corpo, headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
+
+
+@app.get("/descadastrar", include_in_schema=False)
+def descadastrar_pagina(t: str = "") -> HTMLResponse:
+    """Confirmação antes de desligar: leitor de e-mail que abre o link sozinho não descadastra ninguém."""
+    from . import emails
+
+    if not emails.ler_descadastro(cfg.segredo, t):
+        return _pagina_descadastro("Link inválido", "Este link de descadastro não é válido. Entre no portal e mude em Minha conta.")
+    botao = (f'<form method="post" action="/descadastrar?t={html.escape(t)}"><button style="font:inherit;font-weight:600;padding:12px 18px;'
+             f'border-radius:8px;border:0;background:var(--ouro);color:var(--sobre-ouro);cursor:pointer">parar de receber</button></form>')
+    return _pagina_descadastro("Parar de receber os e-mails do Lastro?", "Você deixa de receber o resumo e os alertas. Os números continuam no portal.", botao)
+
+
+@app.post("/descadastrar", include_in_schema=False)
+def descadastrar(t: str = "") -> HTMLResponse:
+    """Também atende o descadastro em um clique dos leitores de e-mail (List-Unsubscribe-Post)."""
+    from . import emails
+
+    dono = emails.ler_descadastro(cfg.segredo, t)
+    if not dono or not banco.descadastrar_email(*dono):
+        return _pagina_descadastro("Link inválido", "Este link de descadastro não é válido. Entre no portal e mude em Minha conta.")
+    banco.repo(dono[0], dono[1]).registrar(dono[1], "descadastrou_emails", {})
+    return _pagina_descadastro("Pronto, você não recebe mais", "Se mudar de ideia, ligue de novo em Minha conta, no portal.")
 
 
 @app.get("/api/demandas/{did}/dashboard", response_class=HTMLResponse)

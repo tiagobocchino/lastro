@@ -119,6 +119,8 @@ class BancoPostgres:
         with self._dono() as con:
             r = con.execute("UPDATE usuarios SET senha_hash=%s WHERE email=%s AND tenant_id=%s RETURNING email",
                             (hash_senha(secrets.token_urlsafe(32)), email.lower(), tenant_id)).fetchone()
+            if r is not None:  # quem sai da equipe para de receber os números por e-mail (LST-66)
+                con.execute(_SQL_PREF, (tenant_id, email.lower(), "nenhum", False))
         return r is not None
 
     def autenticar(self, email: str, senha: str) -> dict | None:
@@ -166,9 +168,52 @@ class BancoPostgres:
         with self._dono() as con:
             return [dict(r) for r in con.execute(f"SELECT {_COLS_CARGA} FROM cargas WHERE ativa ORDER BY id").fetchall()]
 
+    # ---- e-mail (LST-66): o agendador lê todas as empresas; o contador da cota é global --------
+    def destinatarios_email(self) -> list[dict]:
+        with self._dono() as con:
+            return [dict(r) for r in con.execute(
+                "SELECT u.tenant_id, u.email, u.nome, u.papel, p.resumo, p.alertas FROM usuarios u "
+                "LEFT JOIN preferencias_email p ON p.tenant_id=u.tenant_id AND p.email=u.email ORDER BY u.tenant_id, u.email")]
+
+    def descadastrar_email(self, tenant: str, email: str) -> bool:
+        """Pelo link do e-mail, sem login: o token assinado já provou quem é."""
+        with self._dono() as con:
+            if not con.execute("SELECT 1 FROM usuarios WHERE tenant_id=%s AND email=%s", (tenant, email.lower())).fetchone():
+                return False
+            con.execute(_SQL_PREF, (tenant, email.lower(), "nenhum", False))
+        return True
+
+    def ja_enviados(self, tenant: str, email: str, chaves: list[str]) -> set[str]:
+        if not chaves:
+            return set()
+        with self._dono() as con:
+            return {r["chave"] for r in con.execute(
+                "SELECT DISTINCT chave FROM interno.envios_email WHERE tenant_id=%s AND email=%s AND chave = ANY(%s)",
+                (tenant, email.lower(), chaves))}
+
+    def registrar_envio(self, tenant: str, email: str, tipo: str, chaves: list[str], status: str, dia: str, envio: str) -> None:
+        with self._dono() as con:
+            with con.cursor() as cur:
+                cur.executemany("INSERT INTO interno.envios_email (envio, dia, tenant_id, email, tipo, chave, status) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                                [(envio, dia, tenant, email.lower(), tipo, c, status) for c in chaves])
+            con.execute("DELETE FROM interno.envios_email WHERE em < now() - interval '90 days'")
+
+    def envios_no_dia(self, dia: str) -> int:
+        with self._dono() as con:
+            return int(con.execute("SELECT count(DISTINCT envio) AS n FROM interno.envios_email WHERE dia=%s AND status='enviado'",
+                                   (dia,)).fetchone()["n"])
+
+    def retidos_por_cota(self, tenant: str, dia: str) -> int:
+        with self._dono() as con:
+            return int(con.execute("SELECT count(DISTINCT envio) AS n FROM interno.envios_email WHERE tenant_id=%s AND dia=%s AND status='cota'",
+                                   (tenant, dia)).fetchone()["n"])
+
     def fechar(self) -> None:
         self.pool.close()
 
+
+_SQL_PREF = ("INSERT INTO preferencias_email (tenant_id, email, resumo, alertas) VALUES (%s,%s,%s,%s) ON CONFLICT (tenant_id, email) "
+             "DO UPDATE SET resumo=excluded.resumo, alertas=excluded.alertas, atualizado_em=now()")
 
 _COLS_CARGA = (
     "id, tenant_id, fonte_id, saas, entidade, variaveis, chave, modo, hora, cota_diaria, marca_dagua, ultima_execucao, "
@@ -297,6 +342,17 @@ class RepoPostgres:
                 "SELECT id, indicador_id, extract(epoch FROM em) AS em, valor, anterior, variacao, ate::text AS ate, rotulo, alertas "
                 "FROM indicador_valores WHERE tenant_id=%s AND indicador_id=%s ORDER BY em DESC, id DESC LIMIT %s", (self.tenant, ind_id, limite))]
         return [r | {"em": float(r["em"])} for r in reversed(rows)]
+
+    # ---- e-mail (LST-66): a RLS só deixa cada um ver e mudar a própria preferência ------------
+    def preferencia_email(self, email: str) -> dict | None:
+        with self._con() as con:
+            r = con.execute("SELECT resumo, alertas FROM preferencias_email WHERE tenant_id=%s AND email=%s",
+                            (self.tenant, email.lower())).fetchone()
+        return {"resumo": r["resumo"], "alertas": bool(r["alertas"])} if r else None
+
+    def definir_preferencia_email(self, email: str, resumo: str, alertas: bool) -> None:
+        with self._con() as con:
+            con.execute(_SQL_PREF, (self.tenant, email.lower(), resumo, alertas))
 
     # ---- módulos (LST-61, ADR 0012) --------------------------------------------------------
     def modulos(self) -> dict[str, bool]:

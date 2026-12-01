@@ -39,6 +39,13 @@ Esses valores são senhas. Cole só no Render: nada de mandar na conversa, nem n
 
 Depois disso, ele roda sozinho no minuto 17 de cada hora.
 
+## Passo 4b · E-mail pela Brevo (LST-66, quando quiser ligar)
+
+1. Crie a conta gratuita em brevo.com (300 e-mails por dia, sem cartão) e valide o remetente `lixumlabs@gmail.com` em **Senders, domains & dedicated IPs → Senders**.
+2. Em **SMTP & API → API keys**, gere uma chave.
+3. No Render: serviço `lastro-api` → **Environment** → `BREVO_API_KEY` = a chave. Salve; o serviço reinicia.
+4. Pronto: na próxima hora cheia (minuto 17), saem os alertas novos; os resumos saem às 18h (diário) e na sexta às 18h (semanal). O Lastro para sozinho em 250 resumos e 290 e-mails no dia, antes do limite de 300 da conta grátis.
+
 ## Passo 5 · Me avisar
 
 Mande na conversa só o endereço do serviço (ex.: `https://lastro-api-73zx.onrender.com`). Eu confiro a saúde, crio a primeira empresa e o seu usuário admin direto no banco, e confiro que os arquivos chegam ao bucket.

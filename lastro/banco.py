@@ -56,6 +56,15 @@ CREATE TABLE IF NOT EXISTS indicadores (
 CREATE TABLE IF NOT EXISTS indicador_valores (
   id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), indicador_id INTEGER NOT NULL REFERENCES indicadores(id),
   em REAL NOT NULL, valor REAL, anterior REAL, variacao REAL, ate TEXT, rotulo TEXT NOT NULL DEFAULT '', alertas TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE IF NOT EXISTS preferencias_email (
+  tenant_id TEXT NOT NULL REFERENCES tenants(id), email TEXT NOT NULL,
+  resumo TEXT NOT NULL CHECK (resumo IN ('nenhum','diario','semanal')), alertas INTEGER NOT NULL,
+  atualizado_em REAL NOT NULL, PRIMARY KEY (tenant_id, email));
+CREATE TABLE IF NOT EXISTS envios_email (
+  id INTEGER PRIMARY KEY, envio TEXT NOT NULL, dia TEXT NOT NULL, em REAL NOT NULL, tenant_id TEXT NOT NULL, email TEXT NOT NULL,
+  tipo TEXT NOT NULL CHECK (tipo IN ('resumo','alerta')), chave TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('enviado','cota','falhou')));
+CREATE INDEX IF NOT EXISTS envios_email_dia ON envios_email (dia, status);
+CREATE INDEX IF NOT EXISTS envios_email_chave ON envios_email (tenant_id, email, chave);
 CREATE TABLE IF NOT EXISTS erros_api (
   id INTEGER PRIMARY KEY, em REAL NOT NULL, metodo TEXT NOT NULL, rota TEXT NOT NULL, status INTEGER NOT NULL, mensagem TEXT);
 CREATE TABLE IF NOT EXISTS metricas_api (
@@ -326,6 +335,17 @@ class Repo:
                                 (self.tenant, ind_id, limite)).fetchall()
         return [dict(r) | {"alertas": json.loads(r["alertas"])} for r in reversed(rows)]
 
+    # ---- e-mail (LST-66): a preferência é de cada usuário, só ele muda a sua -----------------
+    def preferencia_email(self, email: str) -> dict | None:
+        r = self.con.execute("SELECT resumo, alertas FROM preferencias_email WHERE tenant_id=? AND email=?", (self.tenant, email.lower())).fetchone()
+        return {"resumo": r["resumo"], "alertas": bool(r["alertas"])} if r else None
+
+    def definir_preferencia_email(self, email: str, resumo: str, alertas: bool) -> None:
+        self.con.execute("INSERT INTO preferencias_email VALUES (?,?,?,?,?) ON CONFLICT (tenant_id, email) DO UPDATE SET "
+                         "resumo=excluded.resumo, alertas=excluded.alertas, atualizado_em=excluded.atualizado_em",
+                         (self.tenant, email.lower(), resumo, int(alertas), time.time()))
+        self.con.commit()
+
     def cargas(self) -> list[dict]:
         rows = self.con.execute("SELECT * FROM cargas WHERE tenant_id=? ORDER BY id", (self.tenant,)).fetchall()
         return [_carga_sqlite(r) for r in rows]
@@ -412,6 +432,8 @@ class BancoSqlite:
         c = self.con.execute("UPDATE usuarios SET senha_hash=? WHERE email=? AND tenant_id=?",
                              (hash_senha(secrets.token_urlsafe(32)), email.lower(), tenant_id))
         self.con.commit()
+        if c.rowcount:  # quem sai da equipe para de receber os números por e-mail (LST-66)
+            Repo(self.con, tenant_id).definir_preferencia_email(email, "nenhum", False)
         return c.rowcount > 0
 
     def autenticar(self, email: str, senha: str) -> dict | None:
@@ -453,6 +475,39 @@ class BancoSqlite:
     def cargas_ativas(self) -> list[dict]:
         """Todas as empresas: só o executor agendado usa (conexão de dono)."""
         return [_carga_sqlite(r) for r in self.con.execute("SELECT * FROM cargas WHERE ativa=1 ORDER BY id").fetchall()]
+
+    # ---- e-mail (LST-66): o agendador lê todas as empresas; o contador da cota é global --------
+    def destinatarios_email(self) -> list[dict]:
+        return [dict(r) for r in self.con.execute(
+            "SELECT u.tenant_id, u.email, u.nome, u.papel, p.resumo, p.alertas FROM usuarios u "
+            "LEFT JOIN preferencias_email p ON p.tenant_id=u.tenant_id AND p.email=u.email ORDER BY u.tenant_id, u.email")]
+
+    def descadastrar_email(self, tenant: str, email: str) -> bool:
+        if not self.con.execute("SELECT 1 FROM usuarios WHERE tenant_id=? AND email=?", (tenant, email.lower())).fetchone():
+            return False
+        Repo(self.con, tenant).definir_preferencia_email(email, "nenhum", False)
+        return True
+
+    def ja_enviados(self, tenant: str, email: str, chaves: list[str]) -> set[str]:
+        if not chaves:
+            return set()
+        marcas = ",".join("?" * len(chaves))
+        return {r["chave"] for r in self.con.execute(
+            f"SELECT DISTINCT chave FROM envios_email WHERE tenant_id=? AND email=? AND chave IN ({marcas})", (tenant, email.lower(), *chaves))}
+
+    def registrar_envio(self, tenant: str, email: str, tipo: str, chaves: list[str], status: str, dia: str, envio: str) -> None:
+        agora = time.time()
+        self.con.executemany("INSERT INTO envios_email (envio, dia, em, tenant_id, email, tipo, chave, status) VALUES (?,?,?,?,?,?,?,?)",
+                             [(envio, dia, agora, tenant, email.lower(), tipo, c, status) for c in chaves])
+        self.con.execute("DELETE FROM envios_email WHERE em < ?", (agora - 90 * 86400,))
+        self.con.commit()
+
+    def envios_no_dia(self, dia: str) -> int:
+        return self.con.execute("SELECT count(DISTINCT envio) FROM envios_email WHERE dia=? AND status='enviado'", (dia,)).fetchone()[0]
+
+    def retidos_por_cota(self, tenant: str, dia: str) -> int:
+        return self.con.execute("SELECT count(DISTINCT envio) FROM envios_email WHERE tenant_id=? AND dia=? AND status='cota'",
+                                (tenant, dia)).fetchone()[0]
 
     def fechar(self) -> None:
         self.con.close()

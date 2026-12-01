@@ -32,6 +32,10 @@ h1 { font: 700 28px/1.15 var(--f-disp); margin: 0 0 6px; text-wrap: balance } h2
 .status.aprovada { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok) } .status.reprovada { background: color-mix(in srgb, var(--erro) 18%, transparent); color: var(--erro) }
 .bloco { background: var(--sup); border: 1px solid var(--linha); border-radius: 10px; padding: 18px; display: grid; gap: 14px; min-width: 0 }
 label { display: grid; gap: 6px; font-weight: 500 } label small { color: var(--quieta); font-weight: 400 }
+#emails { margin-bottom: 16px } .linha-check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400 } .linha-check input { width: 20px; height: 20px; margin: 2px 0 0; flex: none }
+.aviso-email { margin: 0; padding: 10px 12px; border-left: 3px solid var(--ouro); background: var(--sup-2); border-radius: 6px }
+.previa-email summary { cursor: pointer; color: var(--ouro-tx); font-weight: 500; min-height: 24px } .previa-lista { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px }
+.previa-lista li { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--linha); min-width: 0 } .previa-lista b { font-family: var(--f-dado); font-size: 18px } .previa-lista .estado-alerta span::after { content: " · atenção"; color: var(--aviso) } .previa-lista .estado-erro span::after { content: " · não calculou"; color: var(--erro) }
 input[type=text], input[type=email], input[type=password], input[type=number], input[type=url], textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--campo); border-radius: 8px; background: var(--sup-2) }
 textarea { min-height: 84px; resize: vertical }
 :focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px }

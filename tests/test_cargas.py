@@ -183,7 +183,7 @@ def test_api_agenda_guarda_credencial_no_cofre_e_executa_pela_tarefa(api_cargas)
     # a carga acabou de ser importada: hoje não roda de novo; amanhã sim
     api.banco.con.execute("UPDATE cargas SET marca_dagua = marca_dagua - 86400")
     r = c.post("/tarefas/cargas", headers={"X-Lastro-Tarefa": "t" * 40})
-    assert r.json() == {"executadas": 1, "por_status": {"ok": 1, "cota": 0, "falhou": 0}}
+    assert r.json() == {"executadas": 1, "por_status": {"ok": 1, "cota": 0, "falhou": 0}, "emails": {"sem_chave": 1}}
     lista = c.get("/api/cargas", headers=cab).json()
     assert lista[0]["ultimo_status"] == "ok" and lista[0]["fonte"].startswith("sienge_contratos_venda")
 

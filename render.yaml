@@ -28,5 +28,7 @@ services:
         value: "1"
       - key: LASTRO_URL_PUBLICA      # https://lastro-api-73zx.onrender.com ou o domínio próprio
         sync: false
+      - key: BREVO_API_KEY           # resumo e alertas por e-mail (LST-66); vazio = o resumo fica só no portal
+        sync: false
       - key: GOOGLE_API_KEY          # Gemini gratuito do Lastro para o "Pergunte" do portal (LST-57); sem ela, palavras-chave
         sync: false

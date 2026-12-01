@@ -234,9 +234,35 @@ async function telaPrincipalMenu() {  // refaz só o menu depois de ligar ou des
 async function telaMinhaConta() {
   const exporta = pode("analises", "criar");
   $("#painel").innerHTML = `<h1>Minha conta</h1><p class="quem">${esc(sessao.nome)} · ${esc(me.papel_texto)} · ${esc(me.empresa)}</p>`
-    + formSenha("Trocar minha senha", "Senha atual") + (exporta ? `<div id="exportar"></div>` : "");
+    + `<div id="emails"></div>` + formSenha("Trocar minha senha", "Senha atual") + (exporta ? `<div id="exportar"></div>` : "");
   ligarFormSenha(() => { $("#s-msg").className = "ok"; $("#s-msg").textContent = "Senha trocada."; $("#f-senha").reset(); });
+  await telaEmails();
   if (exporta) await telaExportar($("#exportar"));
+}
+
+async function telaEmails(aviso = "") {
+  // LST-66: cada pessoa escolhe se recebe o resumo e os alertas. Sem a chave da Brevo, o resumo fica só aqui.
+  let e;
+  try { e = await (await api("/api/conta/emails")).json(); }
+  catch (err) { $("#emails").innerHTML = `<p class="erro-msg" role="alert">${esc(err.message)}</p>`; return; }
+  const previa = e.previa.length ? `<details class="previa-email"><summary>ver o resumo de agora</summary><ul class="previa-lista">${e.previa.map((x) =>
+      `<li class="estado-${esc(x.estado)}"><span>${esc(x.nome)}</span><b>${esc(x.valor)}</b>${x.detalhe ? `<small class="quem">${esc(x.detalhe)}</small>` : ""}</li>`).join("")}</ul></details>`
+    : `<p class="quem">${e.ve_indicadores ? "Ainda não há indicadores: o resumo só sai quando houver números para mandar." : "O resumo leva os indicadores da empresa; o seu papel não vê esse módulo."}</p>`;
+  $("#emails").innerHTML = `<form class="bloco" id="f-emails"><h2>E-mails com os seus números</h2>
+    ${e.ligado ? "" : `<p class="aviso-email">O envio por e-mail ainda não foi ligado. Enquanto isso, o resumo fica aqui no portal.</p>`}
+    <label for="e-resumo">Resumo dos indicadores<select id="e-resumo">${Object.entries(e.frequencias).map(([k, v]) => `<option value="${esc(k)}"${k === e.resumo ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+    <label class="linha-check"><input type="checkbox" id="e-alertas"${e.alertas ? " checked" : ""}> Alerta na hora em que um indicador sai da meta ou piora</label>
+    <p class="quem">Só vão os números agregados da sua empresa. Todo e-mail tem um link para parar de receber.</p>
+    ${previa}
+    <button class="btn" type="submit">guardar</button><p class="${aviso.startsWith("erro:") ? "erro-msg" : "ok"}" id="e-msg" role="status">${esc(aviso.replace(/^erro:/, ""))}</p></form>`;
+  $("#f-emails").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const b = ev.submitter; if (b) b.disabled = true;
+    try {
+      await api("/api/conta/emails", { method: "PUT", json: { resumo: $("#e-resumo").value, alertas: $("#e-alertas").checked } });
+      await telaEmails($("#e-resumo").value === "nenhum" && !$("#e-alertas").checked ? "Pronto: você não recebe mais e-mails do Lastro." : "Preferência guardada.");
+    } catch (err) { await telaEmails(`erro:${err.message}`); }
+  };
 }
 
 async function carregarLista() {
