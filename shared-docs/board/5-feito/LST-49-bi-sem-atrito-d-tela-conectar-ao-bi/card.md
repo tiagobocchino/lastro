@@ -2,7 +2,7 @@
 chave: LST-49
 jira: https://adelecrm.atlassian.net/browse/LST-49
 secao: INT
-status: em-revisao
+status: feito
 especialista: engenheiro-frontend
 ---
 
@@ -16,7 +16,7 @@ especialista: engenheiro-frontend
 - [x] Total de controle por tabela para conferência
 - [x] Tabela de erros conhecidos com a correção
 
-## Entrega (30/11) · em QA
+## Entrega (30/11)
 
 - **Escolha da ferramenta:** a tela "Conectar ao BI" (aba Conta do admin) tem abas Power BI, Data Studio e Outro (Postgres), e cada uma mostra só os seus passos, arquivos e botões.
   - A ferramenta escolhida fica lembrada no navegador.
@@ -31,3 +31,7 @@ especialista: engenheiro-frontend
   - `tests/test_bi_erros.py`;
   - `test_conectar_ao_bi_conferencia_por_tabela_e_erros_conhecidos` no Postgres;
   - suíte completa com Postgres local: 378 passando.
+
+## QA
+
+- 01/12: aprovado pelo Tiago; card movido para Feito, no Jira e no board.

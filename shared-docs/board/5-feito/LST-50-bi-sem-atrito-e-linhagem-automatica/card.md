@@ -2,7 +2,7 @@
 chave: LST-50
 jira: https://adelecrm.atlassian.net/browse/LST-50
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-de-dados
 ---
 
@@ -15,7 +15,7 @@ especialista: engenheiro-de-dados
 - [x] Mermaid de linhagem: fonte → tratamento (com as regras respondidas no grill) → tabela → visual
 - [x] Notebook de conferência com o cálculo de cada indicador
 
-## Entrega (30/11) · em QA
+## Entrega (30/11)
 
 - **Linhagem:** `lastro/linhagem.py` monta um Mermaid por painel. Sai como Markdown (abre no Obsidian e no GitHub), pelo botão "linhagem (Mermaid)" do painel (`GET /api/demandas/{id}/painel/linhagem`).
   - O caminho desenhado: fonte → bronze → silver (com cada regra respondida no grill: recorte, chave, data, medida) → fato e dimensões → tabela pronta `painel_<n>` (quando o BI está ligado) → cada visual com a fórmula, por exemplo `soma(valor_vendido) por vendedor`.
@@ -28,3 +28,7 @@ especialista: engenheiro-de-dados
   - Outro teste mostra que o notebook acusa erro quando o painel não bate.
   - A rota é conferida pelo portal, com 404 para outra empresa.
   - Suíte completa com Postgres local verde.
+
+## QA
+
+- 01/12: aprovado pelo Tiago; card movido para Feito, no Jira e no board.
