@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import cargas
+from . import cargas, modulos
 from .banco import (
     PAPEIS_QUE_DEMANDAM,
     PAPEIS_QUE_REVISAM,
@@ -212,7 +212,7 @@ def convidar(dados: Convite, s: Annotated[Sessao, Depends(sessao)]) -> dict:
     """Cria o usuário (ou gera nova senha provisória) na empresa do admin. A senha volta uma única vez."""
     _papel(s, {"admin"})
     email = dados.email.strip().lower()
-    if dados.papel not in {"admin", "demandante", "revisor", "leitor"} or "@" not in email or not dados.nome.strip():
+    if dados.papel not in modulos.PAPEIS or "@" not in email or not dados.nome.strip():
         raise HTTPException(400, "e-mail, nome ou papel inválidos")
     try:
         senha = banco.senha_provisoria(s.tenant, email, dados.nome.strip(), dados.papel)
@@ -220,6 +220,56 @@ def convidar(dados: Convite, s: Annotated[Sessao, Depends(sessao)]) -> dict:
         raise HTTPException(409, "este e-mail já está em uso") from e  # não diz em qual empresa
     banco.repo(s.tenant, s.email, s.papel).registrar(s.email, "gerou_senha_provisoria", {"usuario": email, "papel": dados.papel})
     return {"email": email, "papel": dados.papel, "senha_provisoria": senha}
+
+
+# ---- Plataforma modular (LST-61, ADR 0012): módulos ligados, papéis e cota grátis -------------------
+
+def _modulo(s: Sessao, p: Plataforma, modulo: str, acao: str) -> None:
+    try:
+        modulos.exigir(p.repo.modulos(), s.papel, modulo, acao)
+    except PermissionError as e:
+        raise HTTPException(403, str(e)) from e
+
+
+def _cota(p: Plataforma, modulo: str, recurso: str) -> None:
+    try:
+        modulos.conferir_cota(modulo, recurso, p.repo.uso_cota().get(recurso, 0))
+    except modulos.CotaEsgotada as e:
+        raise HTTPException(429, str(e)) from e
+
+
+@app.get("/api/me")
+def me(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """O que o portal precisa para montar o menu: empresa, papel e, por módulo ligado, o que este papel pode fazer."""
+    return {"email": s.email, "papel": s.papel, "papel_texto": modulos.PAPEIS.get(s.papel, s.papel), "tenant": s.tenant,
+            "empresa": _nome_empresa(s.tenant), "modulos": modulos.permissoes(p.repo.modulos(), s.papel)}
+
+
+@app.get("/api/modulos")
+def catalogo_modulos(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """Catálogo com o que está ligado e o uso da cota grátis (tela Configurações → Módulos)."""
+    _modulo(s, p, "configuracoes", "ver")
+    return {"modulos": modulos.catalogo(p.repo.modulos(), p.repo.uso_cota()), "papeis": modulos.PAPEIS}
+
+
+class EscolhaModulo(BaseModel):
+    ligado: bool
+
+
+@app.put("/api/modulos/{mid}")
+def escolher_modulo(mid: str, dados: EscolhaModulo, s: Annotated[Sessao, Depends(sessao)],
+                    p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    _modulo(s, p, "configuracoes", "gerenciar")
+    m = modulos.MODULOS.get(mid)
+    if not m:
+        raise HTTPException(404, "módulo desconhecido")
+    if m.essencial:
+        raise HTTPException(409, f"o módulo {m.nome} é essencial e fica sempre ligado")
+    if m.estado != "disponivel" and dados.ligado:
+        raise HTTPException(409, f"o módulo {m.nome} ainda não está disponível")
+    p.repo.definir_modulo(mid, dados.ligado, s.email)
+    p.repo.registrar(s.email, "ligou_modulo" if dados.ligado else "desligou_modulo", {"modulo": mid})
+    return {"modulos": modulos.catalogo(p.repo.modulos(), p.repo.uso_cota())}
 
 
 @app.get("/api/eu")
@@ -237,6 +287,8 @@ async def enviar_fonte(
     s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)], arquivo: UploadFile = File(...), nome: str = Form("")
 ) -> dict:
     _papel(s, {"admin"})
+    _modulo(s, p, "conectores", "gerenciar")
+    _cota(p, "conectores", "fontes")
     suf = Path(arquivo.filename or "").suffix.lower()
     if suf not in EXTENSOES:
         raise HTTPException(400, f"formato não suportado; use {sorted(EXTENSOES)}")
@@ -286,6 +338,8 @@ def listar(p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
 @app.post("/api/demandas")
 def abrir(dados: NovaDemanda, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     _papel(s, PAPEIS_QUE_DEMANDAM)
+    _modulo(s, p, "analises", "criar")
+    _cota(p, "analises", "analises_mes")
     try:
         return _resumo(p.abrir(s.email, dados.pergunta, dados.fontes))
     except Exception as e:  # noqa: BLE001
@@ -648,8 +702,9 @@ def _estado_bi(bi: AcessoBI, tenant: str) -> dict:
 
 
 @app.get("/api/bi")
-def estado_bi(s: Annotated[Sessao, Depends(sessao)]) -> dict:
+def estado_bi(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     _papel(s, {"admin"})
+    _modulo(s, p, "bi", "ver")
     try:
         bi = AcessoBI(banco, os.environ.get("LASTRO_BANCO_URL", ""))
     except BIIndisponivel as e:
@@ -794,12 +849,7 @@ def _enviar_planilha(tenant: str, email: str = "lastro") -> dict:
 
 def _nome_empresa(tenant: str) -> str:
     """Nome de exibição da empresa (LST-60): o identificador interno não aparece para o cliente."""
-    try:
-        with banco._dono() as con:
-            r = con.execute("SELECT nome FROM tenants WHERE id = %s", (tenant,)).fetchone()
-        return (r["nome"] if r else None) or tenant
-    except Exception:  # noqa: BLE001  (banco sem _dono, ex.: SQLite local)
-        return tenant
+    return banco.nome_tenant(tenant) or tenant
 
 
 def _planilha_google(tenant: str, http: Any) -> Any:

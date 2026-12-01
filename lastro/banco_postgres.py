@@ -95,6 +95,11 @@ class BancoPostgres:
         with self._dono() as con:
             con.execute("INSERT INTO tenants (id, nome) VALUES (%s, %s) ON CONFLICT (id) DO NOTHING", (tenant_id, nome))
 
+    def nome_tenant(self, tenant_id: str) -> str | None:
+        with self._dono() as con:
+            r = con.execute("SELECT nome FROM tenants WHERE id = %s", (tenant_id,)).fetchone()
+        return r["nome"] if r else None
+
     def criar_usuario(self, tenant_id: str, email: str, nome: str, papel: str, senha: str) -> None:
         with self._dono() as con:
             r = con.execute(
@@ -256,6 +261,26 @@ class RepoPostgres:
                 (self.tenant, fonte_id, saas, entidade, Jsonb(variaveis), chave, modo, hora, cota_diaria, marca_dagua),
             ).fetchone()
         return int(r["id"])
+
+    # ---- módulos (LST-61, ADR 0012) --------------------------------------------------------
+    def modulos(self) -> dict[str, bool]:
+        with self._con() as con:
+            return {r["modulo"]: r["ligado"] for r in con.execute(
+                "SELECT modulo, ligado FROM tenant_modulos WHERE tenant_id=%s", (self.tenant,))}
+
+    def definir_modulo(self, modulo: str, ligado: bool, autor: str) -> None:
+        with self._con() as con:
+            con.execute("INSERT INTO tenant_modulos (tenant_id, modulo, ligado, atualizado_por) VALUES (%s,%s,%s,%s) "
+                        "ON CONFLICT (tenant_id, modulo) DO UPDATE SET ligado=excluded.ligado, atualizado_em=now(), "
+                        "atualizado_por=excluded.atualizado_por", (self.tenant, modulo, ligado, autor))
+
+    def uso_cota(self) -> dict[str, int]:
+        with self._con() as con:
+            r = con.execute(
+                "SELECT (SELECT count(*) FROM demandas WHERE tenant_id=%s "
+                "        AND criado_em >= date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo') AS analises,"
+                "       (SELECT count(*) FROM fontes WHERE tenant_id=%s) AS fontes", (self.tenant, self.tenant)).fetchone()
+        return {"analises_mes": int(r["analises"]), "fontes": int(r["fontes"])}
 
     def cargas(self) -> list[dict]:
         with self._con() as con:

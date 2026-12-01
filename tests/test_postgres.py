@@ -919,3 +919,42 @@ def test_reenvio_simultaneo_no_postgres_roda_uma_vez(banco_pg, url_pg, monkeypat
         n = con.execute("SELECT count(*) AS n FROM eventos WHERE tenant_id = %s AND demanda_id = %s AND acao = 'executou'", (t, did)).fetchone()["n"]
     assert n == 1
     modulo.banco.fechar()
+
+
+def test_modulos_e_papeis_novos_no_postgres(banco_pg, url_pg, monkeypatch, tmp_path: Path):
+    """LST-61: a migração 0014 aceita os papéis novos, o RLS deixa o gestor abrir análise e os módulos não vazam."""
+    import importlib
+
+    import psycopg
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("LASTRO_HOME", str(tmp_path))
+    monkeypatch.setenv("LASTRO_BANCO_URL", url_pg)
+    import lastro.api as modulo
+
+    modulo = importlib.reload(modulo)
+    a, b = f"m{uuid.uuid4().hex[:6]}", f"n{uuid.uuid4().hex[:6]}"
+    for t in (a, b):
+        modulo.banco.criar_tenant(t, f"Empresa {t}")
+        modulo.banco.criar_usuario(t, f"chefe@{t}", "Chefe", "admin", "senha-longa-de-teste")
+        modulo.banco.criar_usuario(t, f"gestor@{t}", "Gestora", "gestor", "senha-longa-de-teste")
+    with pytest.raises(psycopg.errors.CheckViolation):
+        modulo.banco.criar_usuario(a, f"x@{a}", "X", "chefe", "senha-longa-de-teste")
+    c = TestClient(modulo.app)
+
+    def cab(email: str) -> dict:
+        return {"Authorization": "Bearer " + c.post("/api/login", json={"email": email, "senha": "senha-longa-de-teste"}).json()["token"]}
+
+    adm, ges = cab(f"chefe@{a}"), cab(f"gestor@{a}")
+    fid = c.post("/api/fontes", headers=adm, files={"arquivo": ("orcamentos.csv", EXEMPLO.read_bytes(), "text/csv")}).json()["id"]
+    r = c.post("/api/demandas", headers=ges, json={"pergunta": "Quanto cada vendedor vendeu?", "fontes": [fid]})
+    assert r.status_code == 200, r.text  # o RLS novo deixa o gestor abrir análise
+    assert c.get("/api/me", headers=ges).json()["empresa"] == f"Empresa {a}"
+    cat = {m["id"]: m for m in c.get("/api/modulos", headers=adm).json()["modulos"]}
+    assert cat["analises"]["cotas"][0]["usado"] == 1 and cat["conectores"]["cotas"][0]["usado"] == 1
+    assert c.put("/api/modulos/bi", headers=adm, json={"ligado": False}).status_code == 200
+    assert modulo.banco.repo(a, f"chefe@{a}", "admin").modulos() == {"bi": False}
+    assert modulo.banco.repo(b, f"chefe@{b}", "admin").modulos() == {}  # RLS: a outra empresa não vê nem herda
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # gestor não grava módulo nem pelo banco
+        modulo.banco.repo(a, f"gestor@{a}", "gestor").definir_modulo("bi", True, f"gestor@{a}")
+    modulo.banco.fechar()

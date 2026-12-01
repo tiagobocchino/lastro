@@ -1,0 +1,111 @@
+"""LST-61 (ADR 0012): módulos por empresa, papéis por módulo e cota grátis conferida no servidor."""
+
+from __future__ import annotations
+
+import dataclasses
+
+import pytest
+
+from lastro import modulos
+from lastro.config import RAIZ
+
+
+def test_padrao_mantem_o_que_ja_existia_e_em_breve_nunca_liga():
+    lig = modulos.ligados({})
+    assert lig["analises"] and lig["conectores"] and lig["bi"] and lig["inicio"] and lig["configuracoes"]
+    assert not any(lig[m] for m in ("indicadores", "crm", "tarefas", "financeiro"))  # em breve
+    assert modulos.ligados({"crm": True})["crm"] is False and modulos.ligados({"inicio": False})["inicio"] is True
+    assert modulos.ligados({"bi": False})["bi"] is False
+
+
+def test_permissoes_por_papel_montam_o_menu():
+    assert set(modulos.permissoes({}, "admin")) == {"inicio", "analises", "conectores", "bi", "configuracoes"}
+    leitor = modulos.permissoes({}, "leitor")
+    assert set(leitor) == {"inicio", "analises"} and leitor["analises"] == ["ver"]
+    assert "criar" in modulos.permissoes({}, "gestor")["analises"] and "configuracoes" not in modulos.permissoes({}, "gestor")
+    with pytest.raises(modulos.ModuloDesligado):
+        modulos.exigir({"analises": False}, "admin", "analises", "criar")
+    with pytest.raises(PermissionError):
+        modulos.exigir({}, "operador", "analises", "criar")
+
+
+def test_cota_conferida_antes_de_passar_do_limite():
+    modulos.conferir_cota("conectores", "fontes", 9)
+    with pytest.raises(modulos.CotaEsgotada, match="fontes conectadas"):
+        modulos.conferir_cota("conectores", "fontes", 10)
+    modulos.conferir_cota("bi", "qualquer", 10**6)  # sem cota definida: sem limite
+    assert set(modulos.PLANOS_MODULOS["consulta"]) <= set(modulos.MODULOS)
+
+
+@pytest.fixture
+def portal(monkeypatch, tmp_path):
+    import importlib
+
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("LASTRO_HOME", str(tmp_path))
+    monkeypatch.delenv("LASTRO_BANCO_URL", raising=False)
+    import lastro.api as modulo
+
+    modulo = importlib.reload(modulo)
+    for t in ("acme", "outra"):
+        modulo.banco.criar_tenant(t, f"Empresa {t}")
+        for papel in ("admin", "gestor", "operador", "leitor"):
+            modulo.banco.criar_usuario(t, f"{papel}@{t}", papel.title(), papel, "senha-longa-de-teste")
+    c = TestClient(modulo.app)
+
+    def cab(email: str) -> dict:
+        return {"Authorization": "Bearer " + c.post("/api/login", json={"email": email, "senha": "senha-longa-de-teste"}).json()["token"]}
+
+    return modulo, c, cab
+
+
+def _csv(c, adm, nome="vendas"):
+    return c.post("/api/fontes", headers=adm, files={"arquivo": (f"{nome}.csv", (RAIZ / "exemplos" / "orcamentos.csv").read_bytes(), "text/csv")})
+
+
+def test_me_devolve_empresa_papel_e_o_menu(portal):
+    _, c, cab = portal
+    me = c.get("/api/me", headers=cab("gestor@acme")).json()
+    assert me["empresa"] == "Empresa acme" and me["papel"] == "gestor" and "criar" in me["modulos"]["analises"]
+    assert "configuracoes" not in me["modulos"]
+    assert set(c.get("/api/me", headers=cab("leitor@acme")).json()["modulos"]) == {"inicio", "analises"}
+
+
+def test_admin_liga_e_desliga_modulo_e_a_api_respeita(portal):
+    _, c, cab = portal
+    adm, ges = cab("admin@acme"), cab("gestor@acme")
+    assert c.get("/api/modulos", headers=ges).status_code == 403  # só admin vê Configurações
+    cat = {m["id"]: m for m in c.get("/api/modulos", headers=adm).json()["modulos"]}
+    assert cat["analises"]["ligado"] and cat["crm"]["estado"] == "em_breve" and cat["conectores"]["cotas"][0]["usado"] == 0
+    fid = _csv(c, adm).json()["id"]
+    assert c.put("/api/modulos/analises", headers=ges, json={"ligado": False}).status_code == 403
+    assert c.put("/api/modulos/analises", headers=adm, json={"ligado": False}).status_code == 200
+    r = c.post("/api/demandas", headers=ges, json={"pergunta": "Quanto cada vendedor vendeu?", "fontes": [fid]})
+    assert r.status_code == 403 and "não está ligado" in r.json()["detail"]
+    assert "analises" not in c.get("/api/me", headers=ges).json()["modulos"]
+    c.put("/api/modulos/analises", headers=adm, json={"ligado": True})
+    assert c.post("/api/demandas", headers=ges, json={"pergunta": "Quanto cada vendedor vendeu?", "fontes": [fid]}).status_code == 200
+    assert c.put("/api/modulos/inicio", headers=adm, json={"ligado": False}).status_code == 409  # essencial
+    assert c.put("/api/modulos/crm", headers=adm, json={"ligado": True}).status_code == 409  # em breve
+    assert c.put("/api/modulos/nada", headers=adm, json={"ligado": True}).status_code == 404
+    # a escolha de uma empresa não vaza para a outra
+    c.put("/api/modulos/bi", headers=adm, json={"ligado": False})
+    assert "bi" in c.get("/api/me", headers=cab("admin@outra")).json()["modulos"]
+    assert c.get("/api/bi", headers=adm).status_code == 403
+
+
+def test_papeis_novos_operador_nao_abre_analise_e_cota_de_fontes(portal, monkeypatch):
+    _, c, cab = portal
+    adm = cab("admin@acme")
+    fid = _csv(c, adm).json()["id"]
+    r = c.post("/api/demandas", headers=cab("operador@acme"), json={"pergunta": "Quanto vendemos?", "fontes": [fid]})
+    assert r.status_code == 403
+    conv = c.post("/api/usuarios", headers=adm, json={"email": "nova@acme", "nome": "Nova", "papel": "analista"})
+    assert conv.status_code == 200 and conv.json()["papel"] == "analista"
+    assert c.post("/api/usuarios", headers=adm, json={"email": "x@acme", "nome": "X", "papel": "chefe"}).status_code == 400
+    con = modulos.MODULOS["conectores"]  # cota de 2 fontes para o teste
+    monkeypatch.setitem(modulos.MODULOS, "conectores", dataclasses.replace(con, cotas=(modulos.Cota("fontes", 2, "total", "fontes conectadas"),)))
+    assert _csv(c, adm, "segunda").status_code == 200
+    r = _csv(c, adm, "terceira")
+    assert r.status_code == 429 and "cota grátis" in r.json()["detail"]

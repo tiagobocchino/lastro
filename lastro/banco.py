@@ -22,7 +22,7 @@ ESQUEMA = """
 CREATE TABLE IF NOT EXISTS tenants (id TEXT PRIMARY KEY, nome TEXT NOT NULL, criado_em REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS usuarios (
   email TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), nome TEXT NOT NULL,
-  papel TEXT NOT NULL CHECK (papel IN ('admin','demandante','revisor','leitor')),
+  papel TEXT NOT NULL CHECK (papel IN ('admin','gestor','analista','revisor','demandante','operador','leitor')),
   senha_hash TEXT NOT NULL, trocar_senha INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS fontes (
   id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), nome TEXT NOT NULL,
@@ -45,6 +45,9 @@ CREATE TABLE IF NOT EXISTS eventos (
 CREATE TABLE IF NOT EXISTS demo_eventos (
   id INTEGER PRIMARY KEY, em REAL NOT NULL, etapa TEXT NOT NULL, duracao_ms INTEGER, faixa_tamanho TEXT,
   n_colunas INTEGER, visual TEXT, motivo TEXT);
+CREATE TABLE IF NOT EXISTS tenant_modulos (
+  tenant_id TEXT NOT NULL REFERENCES tenants(id), modulo TEXT NOT NULL, ligado INTEGER NOT NULL,
+  atualizado_em REAL NOT NULL, atualizado_por TEXT NOT NULL, PRIMARY KEY (tenant_id, modulo));
 CREATE TABLE IF NOT EXISTS erros_api (
   id INTEGER PRIMARY KEY, em REAL NOT NULL, metodo TEXT NOT NULL, rota TEXT NOT NULL, status INTEGER NOT NULL, mensagem TEXT);
 CREATE TABLE IF NOT EXISTS metricas_api (
@@ -80,7 +83,7 @@ def hora_cheia(agora: float) -> float:
     return agora - agora % 3600
 
 CAMPOS_CARGA_ATUALIZAVEIS = {"marca_dagua", "ultima_execucao", "ultimo_status", "ultimo_aviso", "dia_cota", "chamadas_no_dia", "ativa", "hora", "cota_diaria"}
-PAPEIS_QUE_DEMANDAM = {"admin", "demandante"}
+PAPEIS_QUE_DEMANDAM = {"admin", "gestor", "analista", "demandante"}  # LST-61: gestor e analista também abrem análises
 PAPEIS_QUE_REVISAM = {"admin", "revisor"}
 
 
@@ -248,6 +251,25 @@ class Repo:
         self.con.commit()
         return int(cur.lastrowid)
 
+    # ---- módulos (LST-61, ADR 0012) --------------------------------------------------------
+    def modulos(self) -> dict[str, bool]:
+        """Escolhas da empresa; o que não está aqui segue o padrão do catálogo (lastro.modulos.ligados)."""
+        rows = self.con.execute("SELECT modulo, ligado FROM tenant_modulos WHERE tenant_id=?", (self.tenant,)).fetchall()
+        return {r["modulo"]: bool(r["ligado"]) for r in rows}
+
+    def definir_modulo(self, modulo: str, ligado: bool, autor: str) -> None:
+        self.con.execute("INSERT INTO tenant_modulos (tenant_id, modulo, ligado, atualizado_em, atualizado_por) VALUES (?,?,?,?,?) "
+                         "ON CONFLICT (tenant_id, modulo) DO UPDATE SET ligado=excluded.ligado, atualizado_em=excluded.atualizado_em, "
+                         "atualizado_por=excluded.atualizado_por", (self.tenant, modulo, int(ligado), time.time(), autor))
+        self.con.commit()
+
+    def uso_cota(self) -> dict[str, int]:
+        """Uso da cota grátis, contado nas tabelas que já existem: análises abertas no mês corrente e fontes."""
+        inicio = time.mktime(time.localtime()[:2] + (1, 0, 0, 0, 0, 0, -1))
+        analises = self.con.execute("SELECT count(*) FROM demandas WHERE tenant_id=? AND criado_em >= ?", (self.tenant, inicio)).fetchone()[0]
+        fontes = self.con.execute("SELECT count(*) FROM fontes WHERE tenant_id=?", (self.tenant,)).fetchone()[0]
+        return {"analises_mes": int(analises), "fontes": int(fontes)}
+
     def cargas(self) -> list[dict]:
         rows = self.con.execute("SELECT * FROM cargas WHERE tenant_id=? ORDER BY id", (self.tenant,)).fetchall()
         return [_carga_sqlite(r) for r in rows]
@@ -319,6 +341,10 @@ class BancoSqlite:
 
     def criar_tenant(self, tenant_id: str, nome: str) -> None:
         criar_tenant(self.con, tenant_id, nome)
+
+    def nome_tenant(self, tenant_id: str) -> str | None:
+        r = self.con.execute("SELECT nome FROM tenants WHERE id=?", (tenant_id,)).fetchone()
+        return r["nome"] if r else None
 
     def criar_usuario(self, tenant_id: str, email: str, nome: str, papel: str, senha: str) -> None:
         criar_usuario(self.con, tenant_id, email, nome, papel, senha)
