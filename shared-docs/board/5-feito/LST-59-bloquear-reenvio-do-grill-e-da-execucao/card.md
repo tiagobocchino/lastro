@@ -2,7 +2,7 @@
 chave: LST-59
 jira: https://adelecrm.atlassian.net/browse/LST-59
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-backend
 ---
 
@@ -19,7 +19,7 @@ especialista: engenheiro-backend
 
 **Limite:** a trava vale para um processo, que é o que o Render gratuito roda. Com mais de uma instância, a trava precisa ir para o banco (status `executando`, com migração).
 
-## Entrega (01/12) · em QA
+## Entrega (01/12)
 
 - **Servidor:** `lastro/servico.py` ganhou uma trava por demanda (empresa + id) no grill e na execução.
   - A segunda requisição simultânea recebe 409 na hora: "a demanda N já está rodando os agentes: aguarde terminar, sem clicar de novo".
@@ -32,3 +32,7 @@ especialista: engenheiro-backend
   - Sem a trava, o teste falha como a produção (grill gravado 2 vezes).
   - O mesmo caso no Postgres, em `test_reenvio_simultaneo_no_postgres_roda_uma_vez`.
   - Suíte completa: 396 passando.
+
+## QA
+
+- 01/12: aprovado pelo Tiago; card movido para Feito, no Jira e no board.
