@@ -2,7 +2,7 @@
 chave: LST-64
 jira: https://adelecrm.atlassian.net/browse/LST-64
 secao: NUC
-status: a-fazer
+status: em-andamento
 especialista: engenheiro-de-dados
 ---
 

@@ -2,7 +2,7 @@
 chave: LST-63
 jira: https://adelecrm.atlassian.net/browse/LST-63
 secao: MKT
-status: em-revisao
+status: feito
 especialista: engenheiro-frontend
 ---
 
@@ -18,7 +18,7 @@ especialista: engenheiro-frontend
 - [x] Os números da tela inicial batem com os painéis de origem (teste).
 - [x] QA em 375 e 1440 px, sem rolagem lateral e sem erro de console.
 
-## Entrega (01/12) · em QA
+## Entrega (01/12)
 
 - **`GET /api/inicio`** (`lastro/inicio.py`, função pura) junta tudo numa chamada:
   - os números das análises aprovadas (até 6), com quem conferiu;
@@ -38,3 +38,7 @@ especialista: engenheiro-frontend
   - o clique no número abre a análise;
   - axe-core sem violações WCAG A e AA nas 6 telas;
   - capturas em `docs/ux/capturas/inicio-lst63/`.
+
+## QA
+
+- 01/12: aprovado pelo Tiago; card movido para Feito, no Jira e no board.
