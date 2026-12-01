@@ -2,7 +2,7 @@
 chave: LST-64
 jira: https://adelecrm.atlassian.net/browse/LST-64
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-de-dados
 ---
 
@@ -56,3 +56,7 @@ especialista: engenheiro-de-dados
   - leitor sem botões de gestão; sem rolagem lateral e sem erro de console;
   - axe-core sem violações WCAG A e AA, depois de corrigir o contraste do selo;
   - capturas em `docs/ux/capturas/indicadores-lst64/`.
+
+## QA
+
+- 01/12: aprovado pelo Tiago; card movido para Feito, no Jira e no board.
