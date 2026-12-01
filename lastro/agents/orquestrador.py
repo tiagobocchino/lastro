@@ -136,6 +136,15 @@ class Orquestrador(Agente):
                 [],
                 persistir=False,
             )
+        # Modelo de setor (LST-65): as colunas do modelo viram as sugestões, e as regras que só o cliente sabe entram no grill.
+        from ..modelos_setor import perguntas_grill, sugestoes_do_mapa
+
+        for p in perfis.values():
+            for qid, col in sugestoes_do_mapa(ctx.respostas, p["fonte"]).items():
+                for pq in perguntas:
+                    if pq["id"] == qid and (col in pq["opcoes"] or not pq["opcoes"]):
+                        pq["sugestao"] = col
+        perguntas += perguntas_grill(ctx.respostas, perfis)
         gerais = self.decisoes_conhecidas(ctx, "geral")
         if "revisor" in gerais:
             ctx.respostas.setdefault("geral:revisor", gerais["revisor"])

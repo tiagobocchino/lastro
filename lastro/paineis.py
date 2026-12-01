@@ -491,16 +491,16 @@ def _agg_sql(m: dict, med: dict[str, dict] | None = None) -> str:
     return f"{f} {col})" if f.endswith("DISTINCT") else f"{f}({col})"
 
 
-def mes_ate_hoje(con: Any, agg: str, ultimo: str | None, onde: str = "") -> dict | None:
+def mes_ate_hoje(con: Any, agg: str, ultimo: str | None, onde: str = "", tabela: str = "fato", data: str = "data") -> dict | None:
     """Mês até o último dia com dado contra o mês anterior até o mesmo dia, limitado ao fim do mês (31/03 → 28/02).
     É a regra do DATESMTD/PARALLELPERIOD do Power BI: o DAX do projeto faz a mesma conta com EDATE."""
     if not ultimo:
         return None
     filtro = f" AND {onde}" if onde else ""
-    atual = con.execute(f"SELECT {agg} FROM fato WHERE data >= date_trunc('month', DATE '{ultimo}') "
-                        f"AND data <= DATE '{ultimo}'{filtro}").fetchone()[0]
-    anterior = con.execute(f"SELECT {agg} FROM fato WHERE data >= date_trunc('month', DATE '{ultimo}') - INTERVAL 1 MONTH "
-                           f"AND data <= DATE '{ultimo}' - INTERVAL 1 MONTH{filtro}").fetchone()[0]
+    atual = con.execute(f"SELECT {agg} FROM {tabela} WHERE {data} >= date_trunc('month', DATE '{ultimo}') "
+                        f"AND {data} <= DATE '{ultimo}'{filtro}").fetchone()[0]
+    anterior = con.execute(f"SELECT {agg} FROM {tabela} WHERE {data} >= date_trunc('month', DATE '{ultimo}') - INTERVAL 1 MONTH "
+                           f"AND {data} <= DATE '{ultimo}' - INTERVAL 1 MONTH{filtro}").fetchone()[0]
     var = (float(atual) / float(anterior) - 1) if atual is not None and anterior else None
     return {"ate": ultimo, "atual": atual, "anterior": anterior, "variacao": var}
 

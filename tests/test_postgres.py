@@ -1007,3 +1007,34 @@ def test_rls_indicadores_por_papel_e_empresa(dois_tokens):
     assert outra.execute("UPDATE indicadores SET meta=1").rowcount == 0
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         outra.execute("INSERT INTO indicador_valores (tenant_id, indicador_id, valor) VALUES (%s,%s,1)", (a, iid))
+
+
+def test_indicador_livre_e_de_modelo_nos_dois_bancos(banco):
+    """LST-65: indicador livre não tem análise (tem fonte); o de modelo guarda a origem."""
+    b, a, _ = banco
+    r = b.repo(a, f"adm@{a}", "admin")
+    fid = r.adicionar_fonte("f", "arquivo", "/f.csv")
+    did = r.criar_demanda(f"adm@{a}", "p", [fid])
+    livre = r.criar_indicador("Livre", None, {"tipo": "livre", "expr": "sum(v)"}, "total", None, "maior", f"adm@{a}", origem="livre", fonte_id=fid)
+    mod = r.criar_indicador("Fat", did, {"tipo": "modelo"}, "mes", None, "maior", f"adm@{a}", origem="modelo")
+    assert (r.indicador(livre)["origem"], r.indicador(livre)["fonte_id"], r.indicador(livre)["demanda_id"]) == ("livre", fid, None)
+    assert r.indicador(mod)["origem"] == "modelo" and r.indicador(mod)["fonte_id"] is None
+
+
+def test_rls_indicador_livre_so_admin(dois_tokens):
+    import psycopg
+
+    a, _, como = dois_tokens
+    adm = como(a)
+    fid = adm.execute("SELECT id FROM fontes LIMIT 1").fetchone()["id"]
+    livre = ("INSERT INTO indicadores (tenant_id, nome, origem, fonte_id, medida, periodo, criado_por) "
+             "VALUES (%s,'v','livre',%s,'{}','total','x') RETURNING id")
+    assert adm.execute(livre, (a, fid)).fetchone()["id"]
+    adm.commit()
+    gestor = como(a, "gestor")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # o gestor gerencia indicadores, mas não a configuração livre
+        gestor.execute(livre, (a, fid))
+    gestor.rollback()
+    gestor.execute("SET ROLE authenticated")
+    with pytest.raises(psycopg.errors.CheckViolation):  # livre sem fonte não existe
+        adm.execute("INSERT INTO indicadores (tenant_id, nome, origem, medida, periodo, criado_por) VALUES (%s,'v','livre','{}','total','x')", (a,))

@@ -59,21 +59,29 @@ def _agg(medida: dict) -> str:
     return paineis._agg_sql(medida)
 
 
-def calcular(con: Any, medida: dict, periodo: str) -> dict:
-    """Valor do indicador sobre a tabela `fato` da conexão (gold recém-recalculado)."""
-    agg = _agg(medida)
+def calcular(con: Any, medida: dict, periodo: str, fonte_view: str | None = None) -> dict:
+    """Valor do indicador. Medida da análise: sobre a `fato` (gold recém-recalculado). Medida de modelo ou livre (LST-65):
+    sobre a base própria (`base`, com a coluna `_data`), montada em cima da silver ou da fonte crua."""
+    tabela, data = "fato", "data"
+    if medida.get("expr"):
+        base = medida["base"].replace("{fonte}", fonte_view or "")
+        con.execute(f"CREATE OR REPLACE TEMP VIEW base_ind AS {base}")
+        agg, tabela, data = medida["expr"], "base_ind", medida.get("data", "_data")
+    else:
+        agg = _agg(medida)
     if periodo == "total":
-        v = con.execute(f"SELECT {agg} FROM fato").fetchone()[0]
+        v = con.execute(f"SELECT {agg} FROM {tabela}").fetchone()[0]
         return {"valor": None if v is None else float(v), "anterior": None, "variacao": None, "ate": None, "rotulo": "total"}
     if periodo != "mes":
         raise IndicadorInvalido(f"período desconhecido: {periodo}")
     try:
-        ultimo = con.execute(ULTIMO_DIA_SQL).fetchone()[0]
-    except Exception as e:  # fato sem coluna de data
+        sql_ultimo = ULTIMO_DIA_SQL if tabela == "fato" else f"SELECT max({data}) FROM base_ind WHERE {data} <= current_date"
+        ultimo = con.execute(sql_ultimo).fetchone()[0]
+    except Exception as e:  # sem coluna de data
         raise IndicadorInvalido("esta análise não tem data: use o período total") from e
     if not ultimo:
         return {"valor": None, "anterior": None, "variacao": None, "ate": None, "rotulo": "sem dados"}
-    r = paineis.mes_ate_hoje(con, agg, ultimo.isoformat())
+    r = paineis.mes_ate_hoje(con, agg, ultimo.isoformat(), tabela=tabela, data=data)
     return {"valor": None if r["atual"] is None else float(r["atual"]), "anterior": None if r["anterior"] is None else float(r["anterior"]),
             "variacao": r["variacao"], "ate": r["ate"], "rotulo": rotulo_mtd(r["ate"])}
 
@@ -110,13 +118,30 @@ def recalcular(demanda: dict, fontes: list[dict], pasta_demanda: Path, ind: dict
     return calc | {"alertas": alertas(ind, calc), "em": time.time()}
 
 
+def recalcular_livre(fonte: dict, pasta: Path, ind: dict) -> dict:
+    """Configuração livre (LST-65): calcula direto sobre a fonte crua, sem as regras de uma análise aprovada."""
+    sb = Sandbox(pasta, gravavel=pasta)
+    try:
+        view = sb.anexar(Fonte(fonte["nome"], fonte["tipo"], fonte["caminho"]))
+        calc = calcular(sb.con, ind["medida"], ind["periodo"], fonte_view=view)
+    finally:
+        sb.fechar()
+    return calc | {"alertas": alertas(ind, calc), "em": time.time()}
+
+
 def atualizar(plat: Any, ind: dict) -> dict:
     """Recalcula um indicador e grava o snapshot no histórico. Erro de cálculo também vira linha (com o aviso)."""
-    d = plat.repo.demanda(ind["demanda_id"])
-    if not d:
-        raise IndicadorInvalido("a análise deste indicador não existe mais")
     try:
-        snap = recalcular(d, plat.repo.fontes(d["fontes"]), plat.pasta_demanda(d["id"]), ind)
+        if ind.get("origem") == "livre":
+            fontes = plat.repo.fontes([ind["fonte_id"]])
+            if not fontes:
+                raise IndicadorInvalido("a fonte deste indicador não existe mais")
+            snap = recalcular_livre(fontes[0], plat.pasta / "indicadores" / str(ind["id"]), ind)
+        else:
+            d = plat.repo.demanda(ind["demanda_id"])
+            if not d:
+                raise IndicadorInvalido("a análise deste indicador não existe mais")
+            snap = recalcular(d, plat.repo.fontes(d["fontes"]), plat.pasta_demanda(d["id"]), ind)
     except (IndicadorInvalido, OSError, ValueError, duckdb.Error) as e:  # fonte sumiu, coluna mudou: vira aviso
         snap = {"valor": None, "anterior": None, "variacao": None, "ate": None, "rotulo": f"não calculou: {e}",
                 "alertas": [{"tipo": "erro", "texto": f"{ind['nome']}: não calculou ({e})"}], "em": time.time()}
@@ -128,8 +153,12 @@ def atualizar_empresa(plat: Any, fonte_id: int | None = None) -> int:
     """Depois de uma carga: recalcula os indicadores da empresa que usam a fonte carregada (ou todos)."""
     feitos = 0
     for ind in plat.repo.indicadores():
-        d = plat.repo.demanda(ind["demanda_id"])
-        if d and (fonte_id is None or fonte_id in (d.get("fontes") or [])):
+        if ind.get("origem") == "livre":
+            usa = fonte_id is None or ind.get("fonte_id") == fonte_id
+        else:
+            d = plat.repo.demanda(ind["demanda_id"])
+            usa = bool(d) and (fonte_id is None or fonte_id in (d.get("fontes") or []))
+        if usa:
             atualizar(plat, ind)
             feitos += 1
     return feitos

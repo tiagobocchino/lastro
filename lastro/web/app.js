@@ -259,10 +259,15 @@ async function carregarLista() {
 
 function marcarLista() { document.querySelectorAll(".item").forEach((b) => b.classList.toggle("ativo", Number(b.dataset.id) === atual)); }
 
-async function telaNova() {
+async function telaNova(enviada = null) {
   const fontes = await (await api("/api/fontes")).json();
+  const mods = enviada?.modelos || [];  // LST-65: os modelos prontos que cabem na planilha recém-enviada
+  const avisoModelos = enviada ? `<div class="bloco aviso-modelo" role="status"><p><b>${esc(enviada.nome)}</b> conectada.</p>${mods.length
+    ? `<p class="quem">Ela serve para ${mods.length === 1 ? "o modelo pronto" : "os modelos prontos"} ${mods.map((m) => `<b>${esc(m.nome)}</b> (${m.indicadores.map((i) => esc(i.nome)).join(", ")})`).join(" e ")}.</p>
+       <div class="linha-btn"><button class="btn" type="button" data-ir-modelos="${enviada.id}">ver os modelos prontos</button></div>`
+    : `<p class="quem">Nenhum modelo pronto cabe nela; faça uma análise com a sua pergunta.</p>`}</div>` : "";
   const admin = sessao.papel === "admin";
-  $("#painel").innerHTML = `<p class="rot">nova análise</p><h1>O que você quer saber?</h1>
+  $("#painel").innerHTML = `${avisoModelos}<p class="rot">nova análise</p><h1>O que você quer saber?</h1>
     <p class="quem">Escreva como perguntaria a um analista. Antes de rodar, o Lastro faz algumas perguntas para não adivinhar regra de negócio.</p>
     <form class="bloco" id="f-nova">
       <label for="pergunta">Pergunta<textarea id="pergunta" required>Quanto cada vendedor vendeu, em valor vendido, nos contratos fechados?</textarea></label>
@@ -285,8 +290,9 @@ async function telaNova() {
   if (admin) $("#f-fonte").onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(); fd.append("arquivo", $("#arquivo").files[0]);
-    try { await api("/api/fontes", { method: "POST", body: fd }); telaNova(); } catch (err) { $("#msg-f").textContent = err.message; }
+    try { telaNova(await (await api("/api/fontes", { method: "POST", body: fd })).json()); } catch (err) { $("#msg-f").textContent = err.message; }
   };
+  document.querySelectorAll("[data-ir-modelos]").forEach((b) => (b.onclick = () => ir("indicadores", `fonte:${b.dataset.irModelos}`)));
 }
 
 const suave = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
@@ -989,19 +995,20 @@ function sparkline(vals) {
 
 async function telaIndicadores(alvo, aviso = "") {
   const r = await (await api("/api/indicadores")).json();
-  const fmtI = (ind, v) => ind.razao ? pctInd(v) : num(v);
+  const fmtI = (ind, v) => ind.razao ? pctInd(v) : ind.moeda && v != null ? `R$ ${num(v)}` : num(v);
   const cards = r.indicadores.map((ind) => {
     const a = ind.atual || {}, v = a.variacao, maior = ind.sentido === "maior";
     const bom = v == null ? "" : (v >= 0) === maior ? "sobe" : "desce";
     const naMeta = ind.meta == null || a.valor == null ? null : maior ? a.valor >= ind.meta : a.valor <= ind.meta;
     return `<article class="bloco indicador${(a.alertas || []).length ? " com-alerta" : ""}" id="ind-${ind.id}">
       <div class="ind-topo"><h2>${esc(ind.nome)}</h2>${naMeta == null ? "" : `<span class="selo ${naMeta ? "ok-selo" : "alerta-selo"}">${naMeta ? "na meta" : maior ? "abaixo da meta" : "acima da meta"}</span>`}</div>
+      ${ind.origem === "livre" ? `<p class="quem origem-livre">configuração livre, sem revisão · fonte ${esc((r.fontes || []).find((f) => f.id === ind.fonte_id)?.nome || ind.fonte_id)}</p>` : ind.origem === "modelo" ? `<p class="quem">modelo pronto · comércio e serviços</p>` : ""}
       <b class="ind-valor">${fmtI(ind, a.valor)}</b>
       <p class="quem">${esc(a.rotulo || (ind.periodo === "mes" ? "mês até hoje" : "total"))}${a.anterior != null ? ` · mês anterior: ${fmtI(ind, a.anterior)}` : ""}${v != null ? ` <span class="delta ${bom}">${v >= 0 ? "▲" : "▼"} ${pctInd(Math.abs(v))}</span>` : ""}</p>
       ${ind.meta != null ? `<p class="quem">meta: <b>${fmtI(ind, ind.meta)}</b> (${maior ? "maior é melhor" : "menor é melhor"})</p>` : ""}
       ${sparkline(ind.historico)}
       ${(a.alertas || []).map((x) => `<p class="ind-alerta">${esc(x.texto)}</p>`).join("")}
-      <div class="linha-btn"><button class="btn sec" data-prova="${ind.demanda_id}">ver de onde vem</button>
+      <div class="linha-btn">${ind.demanda_id ? `<button class="btn sec" data-prova="${ind.demanda_id}">ver de onde vem</button>` : ""}
         ${r.pode_gerenciar ? `<button class="btn sec" data-recalc="${ind.id}">recalcular</button><button class="btn sec" data-remover="${ind.id}">remover</button>` : ""}</div>
     </article>`;
   }).join("");
@@ -1014,8 +1021,28 @@ async function telaIndicadores(alvo, aviso = "") {
         <label for="i-sent">Sentido<select id="i-sent"><option value="maior">maior é melhor</option><option value="menor">menor é melhor</option></select></label>
         <button class="btn" type="submit">criar indicador</button></form>`
         : `<p class="quem">O indicador nasce de uma análise aprovada. Aprove a primeira análise para criar indicadores.</p>`}</details>` : "";
+  const fontesOpt = (r.fontes || []).map((f) => `<option value="${f.id}">${esc(f.nome)}</option>`).join("");
+  const fonteAlvo = typeof alvo === "string" && alvo.startsWith("fonte:") ? Number(alvo.slice(6)) : null;
+  const blocoModelos = r.pode_gerenciar && (r.fontes || []).length ? `<details class="bloco novo-ind" id="d-modelos"${fonteAlvo || !r.indicadores.length ? " open" : ""}><summary><b>${icone("grafico")} modelos prontos</b> <span class="quem">comércio e serviços</span></summary>
+      <p class="quem">Escolha uma fonte e o Lastro diz quais modelos cabem nela. O modelo abre uma análise com as colunas sugeridas; você confirma as regras no grill e, ao aprovar, os indicadores nascem sozinhos.</p>
+      <label for="m-fonte">Fonte<select id="m-fonte">${fontesOpt}</select></label><div id="m-lista" aria-live="polite"></div></details>` : "";
+  const blocoLivre = r.pode_livre && (r.fontes || []).length ? `<details class="bloco novo-ind" id="d-livre"><summary><b>${icone("engrenagem")} configurar sozinho</b> <span class="quem">só o admin</span></summary>
+      <div class="aviso-risco" role="note"><b>Por sua conta e risco.</b> ${esc(r.aviso_livre)}</div>
+      <form id="f-livre" class="duas-col" style="align-items:end">
+        <label for="l-fonte">Fonte<select id="l-fonte" required>${fontesOpt}</select></label>
+        <label for="l-nome">Nome<input id="l-nome" type="text" maxlength="80" required placeholder="ex.: Pedidos do mês"></label>
+        <label for="l-agg">Conta<select id="l-agg">${r.agregacoes_livres.map((a) => `<option value="${a}">${({ soma: "soma", contagem: "contagem", media: "média", maximo: "maior valor", minimo: "menor valor" })[a] || a}</option>`).join("")}</select></label>
+        <label for="l-col">Coluna<select id="l-col" required></select></label>
+        <label for="l-data">Data <small>(para o período do mês)</small><select id="l-data"></select></label>
+        <label for="l-per">Período<select id="l-per"><option value="total">tudo</option><option value="mes">mês até hoje, contra o mês anterior</option></select></label>
+        <label for="l-fcol">Só quando a coluna <small>(opcional)</small><select id="l-fcol"></select></label>
+        <label for="l-fval">for igual a<select id="l-fval"></select></label>
+        <label for="l-meta">Meta <small>(opcional)</small><input id="l-meta" type="number" step="any" inputmode="decimal"></label>
+        <label for="l-sent">Sentido<select id="l-sent"><option value="maior">maior é melhor</option><option value="menor">menor é melhor</option></select></label>
+        <label class="aceite" for="l-aceite"><input id="l-aceite" type="checkbox" required> Li o aviso e aceito: este indicador fica por minha conta e risco.</label>
+        <button class="btn" type="submit">criar indicador livre</button></form></details>` : "";
   $("#painel").innerHTML = `<h1>Indicadores</h1><p class="quem">Os números que você acompanha, recalculados com as regras aprovadas depois de cada carga. Avisamos quando um deles sai da meta ou piora.</p>
-    <p class="${aviso.startsWith("erro:") ? "erro-msg" : "ok"}" id="i-msg" role="status">${esc(aviso.replace(/^erro:/, ""))}</p>${form}
+    <p class="${aviso.startsWith("erro:") ? "erro-msg" : "ok"}" id="i-msg" role="status">${esc(aviso.replace(/^erro:/, ""))}</p>${blocoModelos}${form}${blocoLivre}
     ${r.indicadores.length ? `<div class="indicadores">${cards}</div>` : `<div class="vazio">${icone("alvo", "ic-g")}<div><b>Nenhum indicador ainda.</b><p class="quem">${r.pode_gerenciar ? "Escolha uma análise aprovada acima, dê uma meta e acompanhe aqui." : "Peça a um gestor ou ao admin para criar os indicadores da empresa."}</p></div></div>`}`;
   if ($("#f-ind")) $("#f-ind").onsubmit = async (e) => {
     e.preventDefault();
@@ -1035,5 +1062,53 @@ async function telaIndicadores(alvo, aviso = "") {
     try { await api(`/api/indicadores/${b.dataset.remover}`, { method: "DELETE" }); await telaIndicadores(null, "Indicador removido. O histórico fica guardado."); }
     catch (err) { await telaIndicadores(null, `erro:${err.message}`); }
   }));
-  if (alvo && $(`#ind-${alvo}`)) { $(`#ind-${alvo}`).classList.add("destaque"); $(`#ind-${alvo}`).scrollIntoView({ block: "center", behavior: suave() }); }
+  if ($("#m-fonte")) {
+    const carregarModelos = async () => {
+      const lista = $("#m-lista"); lista.innerHTML = `<p class="quem">lendo as colunas…</p>`;
+      try {
+        const m = await (await api(`/api/modelos?fonte_id=${$("#m-fonte").value}`)).json();
+        lista.innerHTML = m.modelos.length ? m.modelos.map((x) => `<div class="modelo"><h3>${esc(x.nome)}</h3><p class="quem">${esc(x.descricao)}</p>
+            <ul class="lista-ind">${x.indicadores.map((i) => `<li><b>${esc(i.nome)}</b>: ${esc(i.explica)}</li>`).join("")}</ul>
+            <p class="quem">colunas sugeridas: ${Object.entries(x.colunas).map(([p, c]) => `${esc(p)} → <code>${esc(c)}</code>`).join(" · ")}</p>
+            ${x.sem.length ? `<p class="quem">sem ${x.sem.map(esc).join(" nem ")} nesta fonte: os indicadores que dependem disso ficam de fora.</p>` : ""}
+            <button class="btn" type="button" data-usar="${esc(x.id)}">usar este modelo</button></div>`).join("")
+          : `<p class="quem">Nenhum modelo pronto cabe nesta fonte. Faça uma análise com a sua pergunta${r.pode_livre ? " ou configure sozinho" : ""}.</p>`;
+        lista.querySelectorAll("[data-usar]").forEach((b) => (b.onclick = async () => {
+          if (b.disabled) return; b.disabled = true; b.textContent = "abrindo a análise…";
+          try { const d = await (await api(`/api/modelos/${b.dataset.usar}/usar`, { method: "POST", json: { fonte_id: Number($("#m-fonte").value) } })).json(); ir("analises", d.id); }
+          catch (err) { b.disabled = false; b.textContent = "usar este modelo"; lista.insertAdjacentHTML("beforeend", `<p class="erro-msg">${esc(err.message)}</p>`); }
+        }));
+      } catch (err) { lista.innerHTML = `<p class="erro-msg">${esc(err.message)}</p>`; }
+    };
+    if (fonteAlvo) $("#m-fonte").value = String(fonteAlvo);
+    $("#m-fonte").onchange = carregarModelos;
+    if ($("#d-modelos").open) carregarModelos(); else $("#d-modelos").addEventListener("toggle", carregarModelos, { once: true });
+  }
+  if ($("#f-livre")) {
+    let cols = [];
+    const opt = (lista, vazio) => (vazio ? `<option value="">${vazio}</option>` : "") + lista.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+    const valores = () => { const c = cols.find((x) => x.nome === $("#l-fcol").value); $("#l-fval").innerHTML = opt(c?.valores || [], c ? "" : "—"); $("#l-fval").disabled = !c; };
+    const colunasLivres = () => { $("#l-col").innerHTML = opt(cols.filter((c) => $("#l-agg").value === "contagem" || c.papel === "numero").map((c) => c.nome)); };
+    const carregarColunas = async () => {
+      cols = (await (await api(`/api/modelos?fonte_id=${$("#l-fonte").value}`)).json()).colunas;
+      colunasLivres();
+      $("#l-data").innerHTML = opt(cols.filter((c) => c.papel === "data").map((c) => c.nome), "sem data");
+      $("#l-fcol").innerHTML = opt(cols.filter((c) => c.valores.length).map((c) => c.nome), "todas as linhas");
+      valores();
+    };
+    $("#l-fonte").onchange = carregarColunas; $("#l-agg").onchange = colunasLivres; $("#l-fcol").onchange = valores;
+    $("#d-livre").addEventListener("toggle", carregarColunas, { once: true });
+    $("#f-livre").onsubmit = async (e) => {
+      e.preventDefault();
+      const b = e.target.querySelector("button[type=submit]"); if (b.disabled) return; b.disabled = true; b.textContent = "calculando…";
+      const meta = $("#l-meta").value === "" ? null : Number($("#l-meta").value);
+      try {
+        await api("/api/indicadores/livre", { method: "POST", json: { fonte_id: Number($("#l-fonte").value), nome: $("#l-nome").value, coluna: $("#l-col").value,
+          agregacao: $("#l-agg").value, data: $("#l-data").value || null, filtro_coluna: $("#l-fcol").value || null, filtro_valor: $("#l-fval").value || null,
+          periodo: $("#l-per").value, meta, sentido: $("#l-sent").value, aceite: $("#l-aceite").checked } });
+        await telaIndicadores(null, "Indicador livre criado. O seu aceite ficou no rastro.");
+      } catch (err) { await telaIndicadores(null, `erro:${err.message}`); }
+    };
+  }
+  if (alvo && /^\d+$/.test(String(alvo)) && $(`#ind-${alvo}`)) { $(`#ind-${alvo}`).classList.add("destaque"); $(`#ind-${alvo}`).scrollIntoView({ block: "center", behavior: suave() }); }
 }

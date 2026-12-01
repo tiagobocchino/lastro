@@ -275,9 +275,10 @@ def tela_inicio(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, 
 def _indicador_publico(p: Plataforma, ind: dict) -> dict:
     hist = p.repo.valores_indicador(ind["id"], 12)
     atual = hist[-1] if hist else None
-    return {"id": ind["id"], "nome": ind["nome"], "demanda_id": ind["demanda_id"], "periodo": ind["periodo"], "meta": ind["meta"],
-            "sentido": ind["sentido"], "medida": ind["medida"].get("nome"), "razao": ind["medida"].get("agregacao") == "razao",
-            "atual": atual, "historico": [h["valor"] for h in hist]}
+    med = ind["medida"]
+    return {"id": ind["id"], "nome": ind["nome"], "demanda_id": ind["demanda_id"], "origem": ind.get("origem") or "analise",
+            "fonte_id": ind.get("fonte_id"), "periodo": ind["periodo"], "meta": ind["meta"], "sentido": ind["sentido"], "medida": med.get("nome"),
+            "razao": med.get("agregacao") == "razao" or med.get("formato") == "pct", "moeda": med.get("formato") == "moeda", "atual": atual, "historico": [h["valor"] for h in hist]}
 
 
 @app.get("/api/indicadores")
@@ -288,7 +289,102 @@ def listar_indicadores(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plata
     if out["pode_gerenciar"]:
         out["analises"] = [{"id": d["id"], "pergunta": d["pergunta"]} for d in p.repo.demandas() if d["status"] == "aprovada"]
         out["cota"] = next(c for c in modulos.catalogo(p.repo.modulos(), p.repo.uso_cota()) if c["id"] == "indicadores")["cotas"][0]
+        out["fontes"] = [{"id": f["id"], "nome": f["nome"]} for f in p.repo.fontes()]
+        out["pode_livre"] = s.papel == "admin"  # configuração livre: só o admin (grill de 01/12)
+        if out["pode_livre"]:
+            from .modelos_setor import AGREGACOES_LIVRES, AVISO_LIVRE
+
+            out["aviso_livre"], out["agregacoes_livres"] = AVISO_LIVRE, list(AGREGACOES_LIVRES)
     return out
+
+
+@app.get("/api/modelos")
+def modelos_para_fonte(fonte_id: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """LST-65: os modelos do setor comércio e serviços que cabem nesta fonte, com as colunas sugeridas e as colunas dela."""
+    from . import modelos_setor
+
+    _modulo(s, p, "indicadores", "gerenciar")
+    fontes = p.repo.fontes([fonte_id])
+    if not fontes:
+        raise HTTPException(404, "fonte não encontrada")
+    try:
+        cols = modelos_setor.colunas_de(fontes[0], p.pasta / "propostas" / str(fonte_id))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(409, f"não consegui ler a fonte: {e}") from e
+    return {"setor": modelos_setor.SETOR, "modelos": modelos_setor.propor(cols),
+            "colunas": [{"nome": c["nome"], "papel": c["papel"], "valores": c.get("valores", [])} for c in cols]}
+
+
+class UsarModelo(BaseModel):
+    fonte_id: int
+
+
+@app.post("/api/modelos/{modelo_id}/usar")
+def usar_modelo(modelo_id: str, dados: UsarModelo, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """Abre a análise do modelo: a pergunta e as colunas vêm sugeridas; o grill confirma as regras (ADR 0011)."""
+    from . import modelos_setor
+
+    _modulo(s, p, "indicadores", "gerenciar")
+    _papel(s, PAPEIS_QUE_DEMANDAM)
+    _modulo(s, p, "analises", "criar")
+    _cota(p, "analises", "analises_mes")
+    m = modelos_setor.MODELOS.get(modelo_id)
+    fontes = p.repo.fontes([dados.fonte_id])
+    if not m or not fontes:
+        raise HTTPException(404, "modelo ou fonte não encontrado")
+    cols = modelos_setor.colunas_de(fontes[0], p.pasta / "propostas" / str(dados.fonte_id))
+    if modelo_id not in {x["id"] for x in modelos_setor.propor(cols)}:
+        raise HTTPException(409, f"a fonte não tem as colunas que o modelo {m.nome} precisa")
+    try:
+        return _resumo(p.abrir(s.email, m.pergunta, [dados.fonte_id], sementes=modelos_setor.sementes(modelo_id, cols)))
+    except Exception as e:  # noqa: BLE001
+        raise _erro(e) from e
+
+
+class IndicadorLivre(BaseModel):
+    fonte_id: int
+    nome: str
+    coluna: str
+    agregacao: str = "soma"
+    data: str | None = None
+    filtro_coluna: str | None = None
+    filtro_valor: str | None = None
+    periodo: str = "total"
+    meta: float | None = None
+    sentido: str = "maior"
+    aceite: bool = False
+
+
+@app.post("/api/indicadores/livre")
+def criar_indicador_livre(dados: IndicadorLivre, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """Configuração livre (LST-65): só o admin, só com o aviso de risco aceito; o aceite fica no rastro."""
+    from . import indicadores, modelos_setor
+
+    _modulo(s, p, "indicadores", "gerenciar")
+    _papel(s, {"admin"})
+    if not dados.aceite:
+        raise HTTPException(400, "aceite o aviso de risco para criar um indicador pela configuração livre")
+    _cota(p, "indicadores", "indicadores")
+    if dados.periodo not in indicadores.PERIODOS or dados.sentido not in indicadores.SENTIDOS:
+        raise HTTPException(400, "período ou sentido inválido")
+    nome = dados.nome.strip()[:80]
+    if not nome:
+        raise HTTPException(400, "dê um nome ao indicador")
+    fontes = p.repo.fontes([dados.fonte_id])
+    if not fontes:
+        raise HTTPException(404, "fonte não encontrada")
+    try:
+        cols = modelos_setor.colunas_de(fontes[0], p.pasta / "propostas" / str(dados.fonte_id))
+        medida = modelos_setor.medida_livre(cols, dados.coluna, dados.agregacao, dados.data or None, dados.filtro_coluna or None,
+                                            dados.filtro_valor, dados.periodo, nome)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    iid = p.repo.criar_indicador(nome, None, medida, dados.periodo, dados.meta, dados.sentido, s.email, origem="livre", fonte_id=dados.fonte_id)
+    p.repo.registrar(s.email, "aceitou_risco_config_livre", {"indicador": iid, "nome": nome, "fonte": fontes[0]["nome"],
+                                                              "aviso": modelos_setor.AVISO_LIVRE, "config": medida["config"]}, None)
+    ind = p.repo.indicador(iid)
+    indicadores.atualizar(p, ind)
+    return _indicador_publico(p, ind)
 
 
 class NovoIndicador(BaseModel):
@@ -403,7 +499,20 @@ async def enviar_fonte(
     destino.write_bytes(conteudo)
     fid = p.repo.adicionar_fonte(nome, "arquivo", str(destino))
     p.repo.registrar(s.email, "conectou_fonte", {"fonte": nome}, None)
-    return {"id": fid, "nome": nome}
+    return {"id": fid, "nome": nome, "modelos": _modelos_da_fonte(p, fid)}
+
+
+def _modelos_da_fonte(p: Plataforma, fid: int) -> list[dict]:
+    """LST-65: ao conectar uma fonte, os modelos prontos que cabem nela. Melhor esforço: fonte ilegível não propõe nada."""
+    from . import modelos_setor
+
+    fontes = p.repo.fontes([fid])
+    if not fontes:
+        return []
+    try:
+        return modelos_setor.propor(modelos_setor.colunas_de(fontes[0], p.pasta / "propostas" / str(fid)))
+    except Exception:  # noqa: BLE001
+        return []
 
 
 class NovaDemanda(BaseModel):

@@ -176,3 +176,27 @@ def test_portal_tem_a_tela_de_indicadores():
     js = (RAIZ / "lastro" / "web" / "app.js").read_text(encoding="utf-8")
     assert "indicadores: { lado: false" in js and "async function telaIndicadores" in js and 'api("/api/indicadores")' in js
     assert "ver de onde vem" in js and "confirmar remoção" in js
+
+
+def test_banco_local_do_lst64_ganha_o_esquema_novo_sem_perder_nada(tmp_path):
+    """LST-65: o SQLite criado no LST-64 (demanda_id obrigatório, sem origem) é refeito na abertura, com as linhas."""
+    import sqlite3
+
+    from lastro.banco import BancoSqlite
+
+    arq = tmp_path / "lastro.db"
+    con = sqlite3.connect(arq)
+    con.executescript("""
+        CREATE TABLE tenants (id TEXT PRIMARY KEY, nome TEXT);
+        CREATE TABLE indicadores (id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), nome TEXT NOT NULL, demanda_id INTEGER NOT NULL,
+          medida TEXT NOT NULL, periodo TEXT NOT NULL, meta REAL, sentido TEXT NOT NULL DEFAULT 'maior', ativo INTEGER NOT NULL DEFAULT 1,
+          criado_por TEXT NOT NULL, criado_em REAL NOT NULL);
+        INSERT INTO tenants VALUES ('acme', 'Acme');
+        INSERT INTO indicadores VALUES (7, 'acme', 'Vendas', 3, '{}', 'mes', 10, 'maior', 1, 'a', 1.0);
+    """)
+    con.commit()
+    con.close()
+    r = BancoSqlite(arq).repo("acme", "a@acme", "admin")
+    assert r.indicador(7)["origem"] == "analise" and r.indicador(7)["demanda_id"] == 3
+    novo = r.criar_indicador("Livre", None, {"expr": "1"}, "total", None, "maior", "a", origem="livre", fonte_id=1)
+    assert r.indicador(novo)["demanda_id"] is None and novo > 7

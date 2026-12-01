@@ -49,8 +49,8 @@ CREATE TABLE IF NOT EXISTS tenant_modulos (
   tenant_id TEXT NOT NULL REFERENCES tenants(id), modulo TEXT NOT NULL, ligado INTEGER NOT NULL,
   atualizado_em REAL NOT NULL, atualizado_por TEXT NOT NULL, PRIMARY KEY (tenant_id, modulo));
 CREATE TABLE IF NOT EXISTS indicadores (
-  id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), nome TEXT NOT NULL, demanda_id INTEGER NOT NULL,
-  medida TEXT NOT NULL, periodo TEXT NOT NULL CHECK (periodo IN ('mes','total')), meta REAL,
+  id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), nome TEXT NOT NULL, demanda_id INTEGER,
+  origem TEXT NOT NULL DEFAULT 'analise' CHECK (origem IN ('analise','modelo','livre')), fonte_id INTEGER, medida TEXT NOT NULL, periodo TEXT NOT NULL CHECK (periodo IN ('mes','total')), meta REAL,
   sentido TEXT NOT NULL DEFAULT 'maior' CHECK (sentido IN ('maior','menor')), ativo INTEGER NOT NULL DEFAULT 1,
   criado_por TEXT NOT NULL, criado_em REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS indicador_valores (
@@ -103,6 +103,19 @@ def conectar(caminho: Path) -> sqlite3.Connection:
     if "trocar_senha" not in colunas:  # banco local criado antes do LST-32
         con.execute("ALTER TABLE usuarios ADD COLUMN trocar_senha INTEGER NOT NULL DEFAULT 0")
         con.commit()
+    ind = {r["name"]: r for r in con.execute("PRAGMA table_info(indicadores)")}
+    if "origem" not in ind or ind["demanda_id"]["notnull"]:
+        # Banco local criado no LST-64: demanda_id era obrigatório e não havia origem nem fonte (LST-65). O SQLite não
+        # muda NOT NULL com ALTER: refaz a tabela com o esquema novo e copia as linhas (ids mantidos, histórico intacto).
+        con.executescript(f"""
+            PRAGMA foreign_keys=OFF;
+            ALTER TABLE indicadores RENAME TO indicadores_lst64;
+            {ESQUEMA[ESQUEMA.index("CREATE TABLE IF NOT EXISTS indicadores ("):ESQUEMA.index("CREATE TABLE IF NOT EXISTS indicador_valores")]}
+            INSERT INTO indicadores (id, tenant_id, nome, demanda_id, medida, periodo, meta, sentido, ativo, criado_por, criado_em)
+              SELECT id, tenant_id, nome, demanda_id, medida, periodo, meta, sentido, ativo, criado_por, criado_em FROM indicadores_lst64;
+            DROP TABLE indicadores_lst64;
+            PRAGMA foreign_keys=ON;
+        """)
     return con
 
 
@@ -288,10 +301,12 @@ class Repo:
         r = self.con.execute("SELECT * FROM indicadores WHERE tenant_id=? AND id=? AND ativo=1", (self.tenant, ind_id)).fetchone()
         return dict(r) | {"medida": json.loads(r["medida"]), "ativo": True} if r else None
 
-    def criar_indicador(self, nome: str, demanda_id: int, medida: dict, periodo: str, meta: float | None, sentido: str, autor: str) -> int:
+    def criar_indicador(self, nome: str, demanda_id: int | None, medida: dict, periodo: str, meta: float | None, sentido: str, autor: str,
+                        origem: str = "analise", fonte_id: int | None = None) -> int:
         cur = self.con.execute(
-            "INSERT INTO indicadores (tenant_id, nome, demanda_id, medida, periodo, meta, sentido, criado_por, criado_em) VALUES (?,?,?,?,?,?,?,?,?)",
-            (self.tenant, nome, demanda_id, json.dumps(medida, ensure_ascii=False), periodo, meta, sentido, autor, time.time()))
+            "INSERT INTO indicadores (tenant_id, nome, demanda_id, origem, fonte_id, medida, periodo, meta, sentido, criado_por, criado_em) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (self.tenant, nome, demanda_id, origem, fonte_id, json.dumps(medida, ensure_ascii=False), periodo, meta, sentido, autor, time.time()))
         self.con.commit()
         return int(cur.lastrowid)
 

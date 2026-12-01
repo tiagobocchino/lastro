@@ -123,10 +123,12 @@ class Plataforma:
         ctx.rastro.clear()
         ctx.sandbox.fechar()
 
-    def abrir(self, autor: str, pergunta: str, fontes: list[int]) -> dict:
+    def abrir(self, autor: str, pergunta: str, fontes: list[int], sementes: dict[str, str] | None = None) -> dict:
+        """`sementes`: respostas sugeridas por um modelo de setor (LST-65); o grill continua perguntando as regras."""
         did = self.repo.criar_demanda(autor, pergunta, fontes)
-        self.repo.registrar(autor, "abriu_demanda", {"pergunta": pergunta, "fontes": fontes}, did)
+        self.repo.registrar(autor, "abriu_demanda", {"pergunta": pergunta, "fontes": fontes} | ({"modelo": sementes["modelo:id"]} if sementes else {}), did)
         ctx = self._contexto(self.repo.demanda(did))  # type: ignore[arg-type]
+        ctx.respostas.update(sementes or {})
         try:
             Explorador().executar(ctx)
             perguntas = Orquestrador().grill(ctx)
@@ -179,6 +181,13 @@ class Plataforma:
         status = "aprovada" if aprovado else "reprovada"
         self.repo.atualizar_demanda(demanda_id, status=status, resultado=resultado)
         self.repo.registrar(revisor, "revisou", {"aprovado": aprovado, "parecer": parecer}, demanda_id)
+        if aprovado and (d.get("respostas") or {}).get("modelo:id"):  # LST-65: a análise aberta por modelo cria os indicadores dele
+            try:
+                from . import modelos_setor
+
+                modelos_setor.criar_indicadores(self, self.repo.demanda(demanda_id), revisor)
+            except Exception as e:  # noqa: BLE001  (a aprovação vale; o indicador pode ser criado à mão)
+                self.repo.registrar(revisor, "falhou_indicadores_do_modelo", {"erro": str(e)[:300]}, demanda_id)
         if not aprovado and parecer.strip():
             gravar_nota(
                 self.pasta / "caixa" / "aprendizados",

@@ -272,11 +272,12 @@ class RepoPostgres:
             r = con.execute("SELECT * FROM indicadores WHERE tenant_id=%s AND id=%s AND ativo", (self.tenant, ind_id)).fetchone()
         return dict(r) if r else None
 
-    def criar_indicador(self, nome: str, demanda_id: int, medida: dict, periodo: str, meta: float | None, sentido: str, autor: str) -> int:
+    def criar_indicador(self, nome: str, demanda_id: int | None, medida: dict, periodo: str, meta: float | None, sentido: str, autor: str,
+                        origem: str = "analise", fonte_id: int | None = None) -> int:
         with self._con() as con:
-            r = con.execute("INSERT INTO indicadores (tenant_id, nome, demanda_id, medida, periodo, meta, sentido, criado_por) "
-                            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
-                            (self.tenant, nome, demanda_id, Jsonb(medida), periodo, meta, sentido, autor)).fetchone()
+            r = con.execute("INSERT INTO indicadores (tenant_id, nome, demanda_id, origem, fonte_id, medida, periodo, meta, sentido, criado_por) "
+                            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+                            (self.tenant, nome, demanda_id, origem, fonte_id, Jsonb(medida), periodo, meta, sentido, autor)).fetchone()
         return int(r["id"])
 
     def desativar_indicador(self, ind_id: int) -> None:
