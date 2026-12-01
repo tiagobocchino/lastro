@@ -29,6 +29,15 @@ Por enquanto, o designer responde com uma mensagem específica e sugere pôr as 
   - O que fazer quando o mês anterior é mais curto (31/03 contra 28/02)?
 - **Onde vale:** as medidas calculadas entram também no Power BI (DAX) e no Looker, ou só no painel do Lastro?
 
+## Grill respondido pelo Tiago (01/12)
+
+- **Conversão:** as duas. A principal é por valor (R$ vendido ÷ R$ orçado); ao lado, por quantidade (contratos fechados ÷ orçamentos).
+- **Data da conversão:** a do orçamento (coorte). O fechamento conta no mês em que o orçamento nasceu, então a taxa de um mês nunca passa de 100%, mas a dos meses recentes ainda sobe.
+- **"Hoje" no mês até hoje:** o último dia com dado na base, não a data do servidor.
+- **Mês anterior mais curto:** limitar ao fim do mês (31/03 compara com 01 a 28/02), como o `DATESMTD`/`PARALLELPERIOD` do Power BI.
+- **Onde vale:** painel do Lastro e Power BI (mesma regra em DAX). O Looker entra quando os modelos do LST-53 existirem.
+- **Mês corrente na variação mês a mês:** aparece, marcado como "parcial"; a comparação justa dele é o mês até hoje.
+
 ## Critérios de aceite
 
 - [ ] Medida de razão entre duas medidas do painel, com proteção para divisão por zero.
