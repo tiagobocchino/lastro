@@ -28,6 +28,7 @@ from .agents.construtores import (
     ident,  # o mesmo nome que o Engenheiro dá às colunas do gold
 )
 from .painel_html import (  # noqa: F401  (LST-58: as mesmas contas no Python e no script)
+    ULTIMO_DIA_SQL,
     com_variacao,
     mes_anterior,
 )
@@ -507,7 +508,7 @@ def mes_ate_hoje(con: Any, agg: str, ultimo: str | None, onde: str = "") -> dict
 def ultimo_dia(con: Any) -> str | None:
     """O último dia com dado na fato ("hoje" do mês até hoje, grill de 01/12)."""
     try:
-        d = con.execute("SELECT max(CAST(data AS DATE)) FROM fato").fetchone()[0]
+        d = con.execute(ULTIMO_DIA_SQL).fetchone()[0]
     except duckdb.Error:
         return None
     return d.isoformat() if d else None
@@ -705,7 +706,7 @@ def medidas_calculadas_dax(spec: dict, pbi: dict[str, str]) -> list[tuple[str, s
             out.append((f"{m['nome']} var. mês anterior", expr, m))
         if v.get("periodo") == "mes_ate_hoje" and f"mtd:{m['id']}" not in vistos:
             vistos.add(f"mtd:{m['id']}")
-            ult = f"CALCULATE(MAX({fato}[data]), REMOVEFILTERS())"
+            ult = f"CALCULATE(MAX({fato}[data]), REMOVEFILTERS(), {fato}[data] <= TODAY())"  # data no futuro não é "hoje"
             atual = (f"VAR Ultimo = {ult} VAR Inicio = DATE(YEAR(Ultimo), MONTH(Ultimo), 1) "
                      f"RETURN CALCULATE({base}, {fato}[data] >= Inicio, {fato}[data] <= Ultimo)")
             anterior = (f"VAR Ultimo = {ult} VAR Inicio = EDATE(DATE(YEAR(Ultimo), MONTH(Ultimo), 1), -1) "

@@ -160,7 +160,8 @@ def test_mes_ate_hoje_no_painel_bate_com_sql(carteira):
     cat = paineis.catalogo(gold, d["resultado"]["modelo"])
     spec, _ = _aplica(paineis.inicial(d, gold), cat, "compare este mês com o mês passado até o mesmo dia")
     v = spec["visuais"][-1]
-    ult = _sql(gold, "SELECT max(data) FROM FATO")[0][0]
+    ult = _sql(gold, "SELECT max(data) FROM FATO WHERE data <= current_date")[0][0]
+    assert _sql(gold, "SELECT max(data) FROM FATO")[0][0] > ult  # a data no futuro de propósito (exemplos/gerar_orcamentos.py) não vira "hoje"
     atual, ant = _sql(gold, f"SELECT sum(valor_orcado) FILTER (WHERE data >= date_trunc('month', DATE '{ult}') AND data <= DATE '{ult}'), "
                             f"sum(valor_orcado) FILTER (WHERE data >= date_trunc('month', DATE '{ult}') - INTERVAL 1 MONTH "
                             f"AND data <= DATE '{ult}' - INTERVAL 1 MONTH) FROM FATO")[0]
@@ -184,7 +185,7 @@ def test_power_bi_tem_a_mesma_regra_em_dax(carteira):
     tmdl = next(v for k, v in arqs.items() if k.endswith(f"d{d['id']}_fato.tmdl"))
     assert "DIVIDE([Valor vendido], [Valor orcado])" in tmdl and "formatString: 0.0%" in tmdl
     assert f"CALCULATE(COUNTROWS(d{d['id']}_fato), d{d['id']}_fato[valor_vendido] > 0)" in tmdl
-    assert "EDATE(Ultimo, -1)" in tmdl and "REMOVEFILTERS()" in tmdl  # mês anterior até o mesmo dia, limitado ao fim do mês
+    assert "EDATE(Ultimo, -1)" in tmdl and "REMOVEFILTERS()" in tmdl and "<= TODAY()" in tmdl  # mês anterior até o mesmo dia, limitado ao fim do mês
     assert "EOMONTH(Inicio, 0)" in tmdl and "var. mês anterior" in tmdl
     nomes = [ln.split(" = ")[0].strip() for ln in tmdl.splitlines() if ln.strip().startswith("measure ")]
     assert len(nomes) == len(set(nomes))  # nenhuma medida repetida

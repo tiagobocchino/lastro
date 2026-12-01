@@ -176,7 +176,7 @@ def notebook(demanda: dict, spec: dict, valores: dict[str, Any]) -> dict:
                                        + (f" por `{v['eixo']}`" if v.get("eixo") else "")))
         if v["tipo"] == "kpi" and v.get("periodo") == "mes_ate_hoje":  # LST-58: até o último dia com dado
             codigo = ("datas = pd.to_datetime(fato['data'])\n"
-                      "ultimo = datas.max()\n"
+                      "ultimo = datas[datas <= pd.Timestamp.today().normalize()].max()  # data no futuro não conta\n"
                       "inicio = ultimo.replace(day=1)\n"
                       "anterior_ini, anterior_fim = inicio - pd.DateOffset(months=1), ultimo - pd.DateOffset(months=1)  # 31/03 → 28/02\n"
                       f"df = fato[(datas >= inicio) & (datas <= ultimo)]\natual = {_pandas(m, med)}\n"

@@ -24,6 +24,9 @@ LIMITE_CUBO = 15_000  # linhas do cubo embutido (~1 MB); acima disso os filtros 
 REAGREGAVEL = {"soma", "contagem", "media", "minimo", "maximo", "positivos", "razao"}  # "distintos" não se soma entre grupos
 SOMAVEL = {"soma", "contagem", "positivos"}  # só estas têm "outros" e % do total
 VAZIO = "(vazio)"
+# "Hoje" do mês até hoje (LST-58): o último dia com dado, sem as datas no futuro, que o auditor já acusa como erro
+# (a planilha de exemplo tem uma de propósito). Se a carga atrasa, vale o último dia que chegou.
+ULTIMO_DIA_SQL = "SELECT max(CAST(data AS DATE)) FROM fato WHERE CAST(data AS DATE) <= current_date"
 PREFERIDOS = ("empresa", "company", "regiao", "estado", "uf", "segmento", "setor", "status")
 
 
@@ -149,7 +152,7 @@ def cubo(spec: dict, gold: Path) -> dict:
         tem_tempo = (gold / "dim_data.parquet").exists()
         ultimo = None
         if tem_tempo:
-            d = con.execute("SELECT max(CAST(data AS DATE)) FROM fato").fetchone()[0]
+            d = con.execute(ULTIMO_DIA_SQL).fetchone()[0]
             ultimo = d.isoformat() if d else None
         mtd = bool(ultimo) and any(v.get("periodo") == "mes_ate_hoje" for v in spec["visuais"])
         eixos = {v["eixo"] for v in spec["visuais"] if v.get("eixo") and v["eixo"] not in {"ano", "ano_mes"}}

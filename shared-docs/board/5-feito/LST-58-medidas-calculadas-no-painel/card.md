@@ -80,3 +80,10 @@ Por enquanto, o designer responde com uma mensagem específica e sugere pôr as 
 ## QA
 
 - 01/12: testado pelo Tiago em produção (demanda 26) e aprovado; card movido para Feito, no Jira e no board.
+
+## Ajuste (01/12, depois do QA)
+
+- **"Hoje" do mês até hoje** = o último dia com dado **sem contar datas no futuro**.
+- **Por quê:** a planilha de exemplo tem, de propósito, um orçamento de 01/03/2027 (`exemplos/gerar_orcamentos.py`), que o auditor acusa como "datas no futuro". Ele virava o "hoje" da demo, e o cartão comparava março de 2027 com fevereiro.
+- A regra do grill continua: se a carga atrasa, vale o último dia que chegou. A data no futuro continua na planilha, para a demo do auditor.
+- **Onde mudou:** `ULTIMO_DIA_SQL` (painel fixo e interativo), DAX com `fato[data] <= TODAY()` e o notebook de conferência. O teste confere que a data no futuro não vira "hoje". Suíte completa: 396 passando.
