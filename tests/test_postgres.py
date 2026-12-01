@@ -886,3 +886,36 @@ def test_conectar_ao_bi_conferencia_por_tabela_e_erros_conhecidos(banco_pg, url_
     assert colunas["valor_vendido"] == float(soma) and tab["linhas"] == n == colunas["registros"]
     assert c.get("/api/bi/erros", params={"texto": "Premium_ASWL_Error"}, headers=adm).json()["erros"][0]["ferramenta"] == "powerbi"
     modulo.banco.fechar()
+
+
+def test_reenvio_simultaneo_no_postgres_roda_uma_vez(banco_pg, url_pg, monkeypatch, tmp_path: Path):
+    """LST-59: no banco de produção, duas execuções simultâneas da mesma demanda viram uma (a outra, 409)."""
+    import importlib
+    import time
+
+    from fastapi.testclient import TestClient
+
+    from lastro.agents import construtores
+    from tests.test_reenvio import _ao_mesmo_tempo
+
+    original = construtores.Arquiteto.executar
+    monkeypatch.setattr(construtores.Arquiteto, "executar", lambda self, ctx: (time.sleep(0.4), original(self, ctx))[1])
+    monkeypatch.setenv("LASTRO_HOME", str(tmp_path))
+    monkeypatch.setenv("LASTRO_BANCO_URL", url_pg)
+    import lastro.api as modulo
+
+    modulo = importlib.reload(modulo)
+    t = f"r{uuid.uuid4().hex[:6]}"
+    modulo.banco.criar_tenant(t, t)
+    modulo.banco.criar_usuario(t, f"chefe@{t}", "Chefe", "admin", "senha-longa-de-teste")
+    c = TestClient(modulo.app)
+    adm = {"Authorization": "Bearer " + c.post("/api/login", json={"email": f"chefe@{t}", "senha": "senha-longa-de-teste"}).json()["token"]}
+    fid = c.post("/api/fontes", headers=adm, files={"arquivo": ("orcamentos.csv", EXEMPLO.read_bytes(), "text/csv")}).json()["id"]
+    did = c.post("/api/demandas", headers=adm, json={"pergunta": "Quanto cada vendedor vendeu, em valor vendido?", "fontes": [fid]}).json()["id"]
+    c.post(f"/api/demandas/{did}/grill", headers=adm, json={"geral:revisor": "Rui"})
+    r = _ao_mesmo_tempo(lambda: c.post(f"/api/demandas/{did}/executar", headers=adm), lambda: c.post(f"/api/demandas/{did}/executar", headers=adm))
+    assert sorted(x.status_code for x in r) == [200, 409]
+    with modulo.banco._dono() as con:
+        n = con.execute("SELECT count(*) AS n FROM eventos WHERE tenant_id = %s AND demanda_id = %s AND acao = 'executou'", (t, did)).fetchone()["n"]
+    assert n == 1
+    modulo.banco.fechar()

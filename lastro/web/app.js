@@ -193,13 +193,16 @@ function grillHtml(d) {
 
 async function enviarGrill(e, d) {
   e.preventDefault();
+  const b = $("#b-grill");
+  if (b.disabled) return;  // LST-59: com o servidor lento, o clique repetido mandava o grill três vezes
+  b.disabled = true; b.textContent = "gravando as respostas…";
   const respostas = {}; document.querySelectorAll("[data-qid]").forEach((i) => (respostas[i.dataset.qid] = i.value));
   try { await api(`/api/demandas/${d.id}/grill`, { method: "POST", json: respostas }); await carregarLista(); abrirDemanda(d.id); }
-  catch (err) { $("#msg").textContent = err.message; }
+  catch (err) { $("#msg").textContent = err.message; b.disabled = false; b.textContent = "confirmar respostas"; }
 }
 
 async function executar(id) {
-  const b = $("#b-exec"); b.disabled = true; b.textContent = "arquiteto, engenheiro, analista e auditor trabalhando…";
+  const b = $("#b-exec"); if (b.disabled) return; b.disabled = true; b.textContent = "arquiteto, engenheiro, analista e auditor trabalhando…";
   try { await api(`/api/demandas/${id}/executar`, { method: "POST" }); await carregarLista(); abrirDemanda(id); }
   catch (err) { $("#msg").textContent = err.message; b.disabled = false; b.textContent = "rodar agentes"; }
 }

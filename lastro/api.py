@@ -270,6 +270,10 @@ def _erro(e: Exception) -> HTTPException:
         return HTTPException(403, str(e))
     if isinstance(e, LookupError):
         return HTTPException(404, str(e))
+    from .servico import EmAndamento
+
+    if isinstance(e, EmAndamento) or (isinstance(e, ValueError) and str(e).startswith("demanda está em")):
+        return HTTPException(409, str(e))  # LST-59: reenvio ou demanda que já passou desta etapa
     return HTTPException(400, str(e))
 
 

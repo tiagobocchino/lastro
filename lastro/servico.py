@@ -10,6 +10,9 @@ nova -> grill -> pronta -> em_revisao -> aprovada | reprovada
 
 from __future__ import annotations
 
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 
@@ -25,6 +28,28 @@ from .conectores import Fonte, Sandbox
 from .config import CAIXA_GLOBAL, Config
 from .llm import LLM
 from .politica import Politica, politica_padrao
+
+
+class EmAndamento(ValueError):
+    """Outra requisição já está mexendo nesta demanda (clique duplo com o servidor lento, LST-59)."""
+
+
+_TRAVAS: dict[tuple[str, int], threading.Lock] = {}
+_TRAVAS_GUARDA = threading.Lock()
+
+
+@contextmanager
+def _sozinho(tenant: str, demanda_id: int, acao: str) -> Iterator[None]:
+    """Uma requisição por vez em cada demanda; a segunda é recusada na hora, sem esperar (LST-59).
+    Vale para um processo, que é o que o Render gratuito roda; com várias instâncias, a trava vai para o banco."""
+    with _TRAVAS_GUARDA:
+        trava = _TRAVAS.setdefault((tenant, demanda_id), threading.Lock())
+    if not trava.acquire(blocking=False):
+        raise EmAndamento(f"a demanda {demanda_id} já está {acao}: aguarde terminar, sem clicar de novo")
+    try:
+        yield
+    finally:
+        trava.release()
 
 
 class Plataforma:
@@ -112,7 +137,11 @@ class Plataforma:
         return self.repo.demanda(did)  # type: ignore[return-value]
 
     def responder_grill(self, demanda_id: int, autor: str, respostas: dict[str, str]) -> dict:
-        d = self._exigir(demanda_id, {"grill"})
+        with _sozinho(self.repo.tenant, demanda_id, "gravando as respostas do grill"):
+            return self._responder_grill(demanda_id, autor, respostas)
+
+    def _responder_grill(self, demanda_id: int, autor: str, respostas: dict[str, str]) -> dict:
+        d = self._exigir(demanda_id, {"grill"})  # relido dentro da trava: quem chega depois vê o status novo
         ctx = self._contexto(d)
         try:
             Orquestrador().gravar_respostas(ctx, d["grill"], respostas)
@@ -123,7 +152,11 @@ class Plataforma:
         return self.repo.demanda(demanda_id)  # type: ignore[return-value]
 
     def executar(self, demanda_id: int, autor: str) -> dict:
-        d = self._exigir(demanda_id, {"pronta"})
+        with _sozinho(self.repo.tenant, demanda_id, "rodando os agentes"):
+            return self._executar(demanda_id, autor)
+
+    def _executar(self, demanda_id: int, autor: str) -> dict:
+        d = self._exigir(demanda_id, {"pronta"})  # relido dentro da trava: quem chega depois vê o status novo
         ctx = self._contexto(d)
         try:
             for agente in (Arquiteto(), Engenheiro(), Analista(), Auditor()):
