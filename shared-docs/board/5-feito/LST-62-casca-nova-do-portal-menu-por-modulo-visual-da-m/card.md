@@ -2,7 +2,7 @@
 chave: LST-62
 jira: https://adelecrm.atlassian.net/browse/LST-62
 secao: MKT
-status: em-revisao
+status: feito
 especialista: engenheiro-frontend
 ---
 
@@ -18,7 +18,7 @@ especialista: engenheiro-frontend
 - [x] Linguagem de empresário na frente ("Análises" no lugar de "demandas"); a prova técnica fica recolhida e a um clique.
 - [x] QA em 375 e 1440 px, sem rolagem lateral e sem erro de console; Lighthouse acima de 90 em acessibilidade.
 
-## Entrega (01/12) · em QA
+## Entrega (01/12)
 
 - **Casca nova** (`lastro/web/app.js`):
   - o topo mostra a empresa e o menu do usuário (minha conta, sair);
@@ -44,3 +44,7 @@ especialista: engenheiro-frontend
   - **axe-core (regras WCAG A e AA, as mesmas do Lighthouse): zero violações em 10 telas**. As duas acusadas antes foram corrigidas: nome acessível do botão do usuário e tabelas com rolagem que recebem foco.
   - Capturas em `docs/ux/capturas/portal-lst62/`.
 - **Testes:** suíte completa com Postgres local, 406 passando.
+
+## QA
+
+- 01/12: testado pelo Tiago em produção e aprovado; card movido para Feito, no Jira e no board.

@@ -2,7 +2,7 @@
 chave: LST-61
 jira: https://adelecrm.atlassian.net/browse/LST-61
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-backend
 ---
 
@@ -18,7 +18,7 @@ especialista: engenheiro-backend
 - [x] `GET /api/me` devolve empresa, papel, módulos ligados e permissões, para o portal montar o menu.
 - [x] Os planos atuais viram combinações de módulos, sem quebrar quem já usa.
 
-## Entrega (01/12) · em QA
+## Entrega (01/12)
 
 - **Catálogo:** `lastro/modulos.py`.
   - Ligados hoje: Início, Análises, Conectores, BI e Configurações.
@@ -39,3 +39,7 @@ especialista: engenheiro-backend
   - `tests/test_modulos.py` (7 testes);
   - `test_modulos_e_papeis_novos_no_postgres`: migração, RLS do gestor, isolamento entre empresas e gestor barrado pelo banco;
   - suíte completa: 405 passando.
+
+## QA
+
+- 01/12: testado pelo Tiago em produção e aprovado; card movido para Feito, no Jira e no board.
