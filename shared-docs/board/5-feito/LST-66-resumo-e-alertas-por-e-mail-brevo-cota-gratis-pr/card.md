@@ -2,7 +2,7 @@
 chave: LST-66
 jira: https://adelecrm.atlassian.net/browse/LST-66
 secao: OPS
-status: em-revisao
+status: feito
 especialista: engenheiro-backend
 ---
 
