@@ -2,7 +2,7 @@
 chave: LST-60
 jira: https://adelecrm.atlassian.net/browse/LST-60
 secao: INT
-status: em-revisao
+status: feito
 especialista: engenheiro-de-dados
 ---
 
@@ -20,7 +20,7 @@ especialista: engenheiro-de-dados
 
 **Fora do escopo:** o identificador interno da empresa (`gimi-teste`), que amarra pastas no Storage, segredos no Vault e o disco do Render. Trocá-lo é uma migração à parte. O histórico dos cards antigos também fica como está.
 
-## Entrega (01/12) · em QA
+## Entrega (01/12)
 
 - **Produção (Supabase):** numa transação, a empresa passou a se chamar "Empresa Exemplo (dados simulados)" e o robô, `robo@exemplo.lastro` (mesma senha). Nenhuma tabela depende do e-mail do usuário.
 - **Portal:** o login devolve `empresa` (nome de exibição), e o cabeçalho e a tela da conta mostram esse nome, não o identificador interno.
@@ -33,3 +33,7 @@ especialista: engenheiro-de-dados
   - `git grep -i gimi` fora de `shared-docs/` (histórico dos cards): **0 resultados**.
 - **Roteiros:** `docs/roteiros/etapa-final-gratis.md` usa a empresa de exemplo e diz como entrar.
 - **Testes:** título da planilha e nome da empresa no login, novos; suíte completa com Postgres local: 398 passando.
+
+## QA
+
+- 01/12: aprovado pelo Tiago; card movido para Feito, no Jira e no board.
