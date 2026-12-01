@@ -2,7 +2,7 @@
 chave: LST-65
 jira: https://adelecrm.atlassian.net/browse/LST-65
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-de-dados
 ---
 
@@ -66,3 +66,7 @@ especialista: engenheiro-de-dados
   - sem rolagem lateral, sem erro de console e sem violações do axe;
   - o QA achou e eu corrigi três coisas: o grill sugeria o recorte `tipo = 'pagar'` porque a pergunta do modelo cita "pagar" (agora sugere "nenhum"); um erro de console ao vir do aviso de envio; e o SQLite antigo, que recusava o indicador livre;
   - capturas em `docs/ux/capturas/modelos-lst65/`.
+
+## QA
+
+- 01/12: aprovado pelo Tiago; card movido para Feito, no Jira e no board.
