@@ -63,6 +63,10 @@ class GoogleFalso:
                     aba["linhas"], aba["colunas"] = props["gridProperties"]["rowCount"], props["gridProperties"]["columnCount"]
                     aba["valores"] = [ln[: aba["colunas"]] for ln in aba["valores"][: aba["linhas"]]]
                     respostas.append({})
+                elif "updateSpreadsheetProperties" in r:  # LST-60: o título acompanha o nome da empresa
+                    assert r["updateSpreadsheetProperties"]["fields"] == "title"
+                    p["titulo"] = r["updateSpreadsheetProperties"]["properties"]["title"]
+                    respostas.append({})
                 elif "deleteSheet" in r:
                     t = next(t for t, a in p["abas"].items() if a["id"] == r["deleteSheet"]["sheetId"])
                     del p["abas"][t]

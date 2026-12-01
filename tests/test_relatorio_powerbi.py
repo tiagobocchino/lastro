@@ -6,7 +6,7 @@ import re
 from lastro import relatorio_powerbi as rp
 from tests.test_paineis import _registro
 
-# colunas reais das tabelas prontas da gimi-teste (information_schema em produção, 26/11)
+# colunas reais das tabelas prontas da empresa de exemplo (information_schema em produção, 26/11)
 VENDAS = rp.colunas_do_postgres([("id", "bigint"), ("motivo_perda", "text"), ("company", "text"), ("status_nome", "text"),
     ("cliente_nome", "text"), ("cliente_documento", "text"), ("cliente_cidade", "text"), ("cliente_estado", "text"),
     ("cliente_regiao", "text"), ("projeto_cidade", "text"), ("projeto_estado", "text"), ("projeto_regiao", "text"),

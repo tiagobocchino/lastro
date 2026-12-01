@@ -11,7 +11,7 @@ tags:
 
 # Contrato
 
-Origem: medido contra a API real em 17/07/2026 (GIMI).
+Origem: medido contra a API real de um cliente em 17/07/2026.
 
 URL base: `https://{subdominio}.imuv.me/administrator/api`.
 

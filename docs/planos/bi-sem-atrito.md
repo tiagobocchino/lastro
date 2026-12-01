@@ -1,6 +1,6 @@
 # BI sem atrito: levar o gold do Lastro ao Power BI e ao Data Studio sem as dores do Tiago
 
-**Estado:** proposta (25/11/2026) · **Origem:** LST-36 fase 3. A base GIMI simulada já está no BI da empresa `gimi-teste`, que é o mesmo cenário de um cliente.
+**Estado:** proposta (25/11/2026) · **Origem:** LST-36 fase 3. A base simulada já está no BI da empresa de exemplo, que é o mesmo cenário de um cliente.
 
 ## O que aprendemos com o uso real do Tiago (sessões e repositórios dele)
 
@@ -40,7 +40,7 @@
 - Opção "Enviar para o Google Sheets": a cada publicação, o Lastro grava as tabelas `painel_*` numa planilha **do próprio cliente**.
   - O cliente autoriza com OAuth e escopo `drive.file`, que só alcança arquivos criados pelo Lastro. O fluxo OAuth do Google já existe no LST-14.
   - O cliente liga o Data Studio na planilha com o conector nativo, gratuito, sem certificado e sem senha de banco.
-- Limite: a planilha aceita 10 milhões de células. A tabela de itens da GIMI simulada tem 13 mil linhas × 6 colunas, bem abaixo. Acima disso, o portal sugere o caminho Postgres ou BigQuery.
+- Limite: a planilha aceita 10 milhões de células. A tabela de itens da base simulada tem 13 mil linhas × 6 colunas, bem abaixo. Acima disso, o portal sugere o caminho Postgres ou BigQuery.
 - Depois: um **conector de comunidade do Lastro** (Apps Script) na galeria do Data Studio. O usuário escolhe "Lastro", cola a chave de leitura e escolhe a tabela. É o que o OWOX vende, só que para o nosso gold.
 
 ### De brinde: documentação automática de linhagem
@@ -68,4 +68,4 @@
 | E · Linhagem automática | Mermaid e notebook de conferência por painel | — |
 | (depois) Conector de comunidade do Lastro | Apps Script na galeria do Data Studio | C |
 
-**Validação de cada card:** o Tiago conecta a empresa `gimi-teste` pela ferramenta e confere os totais de controle (vendido 211.290.267,16; orçado 532.781.125,76; 239 funcionários ativos). Se bater nas duas ferramentas, o caminho vale para o cliente.
+**Validação de cada card:** o Tiago conecta a empresa de exemplo pela ferramenta e confere os totais de controle (vendido 211.290.267,16; orçado 532.781.125,76; 239 funcionários ativos). Se bater nas duas ferramentas, o caminho vale para o cliente.

@@ -62,7 +62,7 @@ class Simulador:
     catalogo: dict | None = None
     chamadas: list[dict] = field(default_factory=list)
     tentativas_escrita: int = 0
-    dados_base: dict | None = None  # base pronta por entidade (ex.: GIMI simulada, LST-36) no lugar da genérica
+    dados_base: dict | None = None  # base pronta por entidade (ex.: base simulada, LST-36) no lugar da genérica
 
     def __post_init__(self) -> None:
         self.c = (self.catalogo or carregar_catalogo())[self.saas]

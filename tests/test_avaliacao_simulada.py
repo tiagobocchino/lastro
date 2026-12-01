@@ -1,4 +1,4 @@
-"""LST-36: os agentes contra o gabarito da base GIMI simulada, em volume pequeno."""
+"""LST-36: os agentes contra o gabarito da base simulada, em volume pequeno."""
 
 from lastro.simulados import avaliacao
 

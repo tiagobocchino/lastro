@@ -85,3 +85,15 @@ def test_portal_desabilita_o_grill_e_a_execucao_enquanto_espera():
     assert "if (b.disabled) return;" in grill and "b.disabled = true" in grill
     executar = js[js.index("async function executar"):js.index("// Partes da demanda")]
     assert "if (b.disabled) return;" in executar
+
+
+def test_login_devolve_o_nome_da_empresa_para_a_tela(api_aprovada):  # noqa: F811
+    """LST-60: o portal mostra o nome da empresa; o identificador interno fica só no token."""
+    modulo, c, *_ = api_aprovada
+    r = c.post("/api/login", json={"email": "ana@acme", "senha": "senha-longa-de-teste"}).json()
+    assert r["tenant"] == "acme" and r["empresa"] == "acme"  # a fixture cria a empresa com nome igual ao id
+    with modulo.banco.con:
+        modulo.banco.con.execute("UPDATE tenants SET nome = 'Acme Exemplo' WHERE id = 'acme'")
+    assert c.post("/api/login", json={"email": "ana@acme", "senha": "senha-longa-de-teste"}).json()["empresa"] == "Acme Exemplo"
+    js = (RAIZ / "lastro" / "web" / "app.js").read_text(encoding="utf-8")
+    assert "${esc(sessao.tenant)}" not in js and js.count("sessao.empresa || sessao.tenant") == 2

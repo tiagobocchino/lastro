@@ -118,7 +118,8 @@ class BancoPostgres:
 
     def autenticar(self, email: str, senha: str) -> dict | None:
         with self._dono() as con:
-            u = con.execute("SELECT * FROM usuarios WHERE email=%s", (email.lower(),)).fetchone()
+            u = con.execute("SELECT u.*, t.nome AS empresa FROM usuarios u LEFT JOIN tenants t ON t.id = u.tenant_id "
+                            "WHERE u.email=%s", (email.lower(),)).fetchone()
         if u and confere_senha(senha, u["senha_hash"]):
             return u
         return None

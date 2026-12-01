@@ -1,7 +1,7 @@
 # Catálogo de conectores SaaS · fonte única dos contratos de API.
 #
 # Cada contrato foi tirado da documentação oficial (docs/fontes-saas/) ou medido contra a API real
-# (projeto GIMI/EngenhaDev). O motor (lastro/saas/motor.py) só lê: GET, ou POST de chamadas de
+# (projeto EngenhaDev). O motor (lastro/saas/motor.py) só lê: GET, ou POST de chamadas de
 # consulta quando a API é RPC (OMIE). `confianca` diz de onde veio o contrato.
 #
 # Campos:
@@ -51,7 +51,7 @@ cvcrm:
 
 omie:
   nome: Omie (ERP)
-  confianca: medido contra a API real em 24/08/2026 (GIMI)
+  confianca: medido contra a API real de um cliente em 24/08/2026
   base_url: "https://app.omie.com.br/api/v1"
   auth: {tipo: credencial_no_corpo, campos: [app_key, app_secret]}
   rpc: true   # toda chamada é POST {call, app_key, app_secret, param}; só chamadas Listar/Consultar
@@ -70,7 +70,7 @@ omie:
 
 iapp:
   nome: IApp (CRM/orçamentos industriais)
-  confianca: medido contra a API real (GIMI)
+  confianca: medido contra a API real de um cliente
   base_url: "https://api.iniciativaaplicativos.com.br/api"
   auth: {tipo: api_key_header, cabecalhos: {token: token, secret: secret}}
   paginacao: {tipo: pagina, param_pagina: page, param_limite: offset, maximo: 50, primeira: 1}
@@ -80,7 +80,7 @@ iapp:
   entidades:
     contratos: {caminho: /contracts}
     clientes: {caminho: /clients}
-    # LST-36: as demais entidades do bruto da GIMI (o formato; a base de teste é sintética)
+    # LST-36: as demais entidades do bruto do ETL de referência (o formato; a base de teste é sintética)
     tarefas: {caminho: /tasks}
     funcionarios: {caminho: /employees}
     usuarios: {caminho: /users}
@@ -93,7 +93,7 @@ iapp:
 
 imuv:
   nome: IMUV (gestão)
-  confianca: medido contra a API real em 17/07/2026 (GIMI)
+  confianca: medido contra a API real de um cliente em 17/07/2026
   base_url: "https://{subdominio}.imuv.me/administrator/api"
   auth: {tipo: login_bearer, url_login: "https://{subdominio}.imuv.me/administrator/api/auth/login", campos: [email, senha], campo_token: auth_key}
   paginacao: {tipo: cabecalho, param_pagina: page, param_limite: per-page, maximo: 50, cab_paginas: X-Pagination-Page-Count, cab_total: X-Pagination-Total-Count, primeira: 1}

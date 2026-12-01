@@ -61,7 +61,7 @@ async function telaLogin(msg = "") {
 
 async function telaPrincipal() {
   $("#app").innerHTML = `<header>${logo()}<div class="linha-btn" style="align-items:center">
-      <span class="quem"><b>${esc(sessao.nome)}</b><span class="papel"> · ${esc(sessao.papel)} · ${esc(sessao.tenant)}</span></span>
+      <span class="quem"><b>${esc(sessao.nome)}</b><span class="papel"> · ${esc(sessao.papel)} · ${esc(sessao.empresa || sessao.tenant)}</span></span>
       <button class="btn sec" id="sair">sair</button></div></header>
     <div class="grade"><aside><div class="abas"><button class="aba ativa" id="aba-dem">demandas</button><button class="aba" id="aba-con">conectores</button><button class="aba" id="aba-conta">conta</button></div><div id="lado"><button class="btn" id="nova">nova demanda</button>
       <p class="rot" style="margin:12px 0 0">demandas</p><div id="lista"></div></div></aside>
@@ -410,7 +410,7 @@ function telaTrocaObrigatoria() {
 async function telaConta() {
   document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("ativa", a.id === "aba-conta"));
   const admin = sessao.papel === "admin";
-  $("#lado").innerHTML = `<p class="quem"><b>${esc(sessao.nome)}</b><br>${esc(sessao.papel)} · ${esc(sessao.tenant)}</p>`;
+  $("#lado").innerHTML = `<p class="quem"><b>${esc(sessao.nome)}</b><br>${esc(sessao.papel)} · ${esc(sessao.empresa || sessao.tenant)}</p>`;
   const exporta = admin || sessao.papel === "demandante";
   $("#painel").innerHTML = formSenha("Trocar minha senha", "Senha atual") + (admin ? `<div id="bi"></div><div id="ia"></div><div id="equipe"></div>` : "") + (exporta && !admin ? `<div id="exportar"></div>` : "");
   ligarFormSenha(() => { $("#s-msg").className = "ok"; $("#s-msg").textContent = "Senha trocada."; $("#f-senha").reset(); });

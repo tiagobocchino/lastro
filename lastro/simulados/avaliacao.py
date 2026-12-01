@@ -1,4 +1,4 @@
-"""Fase 2 do LST-36: os agentes do Lastro contra o gabarito da base GIMI simulada.
+"""Fase 2 do LST-36: os agentes do Lastro contra o gabarito da base simulada.
 
 Usa o produto como um cliente usaria: empresa de teste, as planilhas como fontes, demandas em português,
 grill respondido com as regras que cabem nele (status, corte de data, valor zero, registros de teste) e
@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from . import gimi
+from . import vendas
 
 FILTRO_CONTRATOS = ("status_nome = 'Aprovado' AND data_criacao >= '2024-01-01' AND valores_produtos > 0 "
                     "AND cliente_nome NOT ILIKE '%teste%' AND projeto_nome NOT ILIKE '%teste%'")
@@ -43,14 +43,14 @@ def avaliar(home: Path, contratos_por_empresa: int = 3000, semente: int = 36) ->
     from ..config import carregar
     from ..servico import Plataforma
 
-    base = gimi.gerar(semente, contratos_por_empresa)
-    gab = gimi.gabarito(base)
+    base = vendas.gerar(semente, contratos_por_empresa)
+    gab = vendas.gabarito(base)
     cfg = carregar()
     banco = BancoSqlite(cfg.banco)
-    banco.criar_tenant("gimi-teste", "GIMI simulada (teste)")
-    repo = banco.repo("gimi-teste", "avaliador@lastro", "admin")
-    pasta = cfg.pasta_tenant("gimi-teste") / "fontes"
-    gimi.exportar(base, pasta)
+    banco.criar_tenant("exemplo-teste", "Empresa Exemplo (dados simulados)")
+    repo = banco.repo("exemplo-teste", "avaliador@lastro", "admin")
+    pasta = cfg.pasta_tenant("exemplo-teste") / "fontes"
+    vendas.exportar(base, pasta)
     fontes = {n: repo.adicionar_fonte(n, "arquivo", str(pasta / f"{n}.csv")) for n in ("contratos", "itens", "funcionarios")}
     plat = Plataforma(cfg, repo)
     checagens: list[dict] = []
@@ -73,18 +73,18 @@ def avaliar(home: Path, contratos_por_empresa: int = 3000, semente: int = 36) ->
     brutos = _por_grupo(d1)
     limpos: dict[str, float] = {}
     for nome, v in brutos.items():
-        limpos[gimi.limpar_vendedor(nome)] = limpos.get(gimi.limpar_vendedor(nome), 0) + v
+        limpos[vendas.limpar_vendedor(nome)] = limpos.get(vendas.limpar_vendedor(nome), 0) + v
     esperado_nd = gab["vendido_por_vendedor"].get("NAO DEFINIDO", 0)
     checar("D1 soma por vendedor = total (sem vendedor fica de fora do agrupamento?)", gab["vendido_total"] - esperado_nd, round(sum(brutos.values()), 2), 1)
     if any(" - (" in n or "_" in n for n in brutos):
         achados.append("O agente agrupa pelo nome **bruto** do vendedor (\"Carla Moura - (…)\", \"diego_vaz\"). A regra de limpeza do ETL "
                        "(cortar \" - (\" e \"_\") não tem lugar no grill: o painel mostraria o mesmo vendedor com o nome do sistema.")
     if esperado_nd and "NAO DEFINIDO" not in brutos:
-        achados.append(f"Contratos **sem vendedor** ({gimi.limpar_vendedor(None)} no ETL) somem do agrupamento por vendedor: "
+        achados.append(f"Contratos **sem vendedor** ({vendas.limpar_vendedor(None)} no ETL) somem do agrupamento por vendedor: "
                        f"{esperado_nd:,.2f} ficam fora da tabela, embora estejam no total.")
     checar("D1 por vendedor, depois de aplicar a limpeza do ETL", {k: round(v, 2) for k, v in gab["vendido_por_vendedor"].items() if k != "NAO DEFINIDO"},
            {k: round(v, 2) for k, v in sorted(limpos.items(), key=lambda kv: -kv[1])})
-    achados.append("**Tipo de venda (GIMI × representante)** e **classe (texto entre parênteses do grupo)** são colunas derivadas por regra. "
+    achados.append("**Tipo de venda (interno × representante)** e **classe (texto entre parênteses do grupo)** são colunas derivadas por regra. "
                    "O grill só aceita recorte (WHERE): não há como o agente criar a coluna. O gabarito tem "
                    + ", ".join(f"{k}: {v:,.2f}" for k, v in gab["vendido_por_tipo_venda"].items()) + ".")
 

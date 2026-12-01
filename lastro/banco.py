@@ -169,7 +169,8 @@ def criar_usuario(con: sqlite3.Connection, tenant_id: str, email: str, nome: str
 
 
 def autenticar(con: sqlite3.Connection, email: str, senha: str) -> sqlite3.Row | None:
-    u = con.execute("SELECT * FROM usuarios WHERE email=?", (email.lower(),)).fetchone()
+    u = con.execute("SELECT u.*, t.nome AS empresa FROM usuarios u LEFT JOIN tenants t ON t.id = u.tenant_id WHERE u.email=?",
+                    (email.lower(),)).fetchone()
     if u and confere_senha(senha, u["senha_hash"]):
         return u
     return None

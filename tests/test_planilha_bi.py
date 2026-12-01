@@ -69,3 +69,13 @@ def test_limite_de_celulas_deixa_tabela_fora_com_aviso(monkeypatch):
     g = GoogleFalso()
     r = planilha_bi.enviar(_planilha(g), {"painel_1_a": (["x", "y"], [(1, 2), (3, 4)]), "painel_2_b": (["z"], [(i,) for i in range(9)])}, None, "T", "x")
     assert [a["aba"] for a in r["abas"]] == ["painel_1_a"] and "painel_2_b" in r["avisos"][0]
+
+
+def test_planilha_existente_ganha_o_titulo_com_o_nome_da_empresa():
+    """LST-60: o título acompanha o nome de exibição da empresa, nunca o identificador interno."""
+    g = GoogleFalso()
+    pl = _planilha(g)
+    r = planilha_bi.enviar(pl, {"painel_1_x": (["a"], [(1,)])}, None, "Lastro · BI · id-antigo", "x")
+    assert g.planilhas[r["planilha_id"]]["titulo"] == "Lastro · BI · id-antigo"
+    planilha_bi.enviar(pl, {"painel_1_x": (["a"], [(2,)])}, r["planilha_id"], "Lastro · BI · Empresa Exemplo", "y")
+    assert g.planilhas[r["planilha_id"]]["titulo"] == "Lastro · BI · Empresa Exemplo" and len(g.planilhas) == 1

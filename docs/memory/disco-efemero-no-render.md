@@ -10,7 +10,7 @@ description: "Se o disco do servidor perder os arquivos (deploy, troca de instâ
 **Why:**
 - O `render.yaml` não declara disco persistente (`LASTRO_HOME=/dados` no container), então perder os arquivos é possível em troca de instância ou de plano.
 - Antes desta proteção, publicar sem os arquivos apagava todas as tabelas do schema e não recriava nenhuma.
-- **Fato observado em 25/11:** no deploy do LST-46 os arquivos da `gimi-teste` **sobreviveram**. As demandas 7 a 10 republicaram normalmente.
+- **Fato observado em 25/11:** no deploy do LST-46 os arquivos da empresa de exemplo **sobreviveram**. As demandas 7 a 10 republicaram normalmente.
 - Supor o disco zerado levou a enviar as fontes de novo e a rodar as demandas outra vez, o que duplicou fontes e demandas (11 a 14). Antes de refazer, confira se o arquivo sumiu mesmo: publicar e ler os avisos já diz isso.
 
 **How to apply:**

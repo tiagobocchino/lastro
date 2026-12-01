@@ -172,7 +172,8 @@ def login(dados: Login) -> dict:
         raise HTTPException(401, "e-mail ou senha inválidos")
     trocar = bool(u.get("trocar_senha"))
     return {"token": emitir_token(cfg.segredo, u["email"], u["tenant_id"], u["papel"], trocar_senha=trocar),
-            "nome": u["nome"], "papel": u["papel"], "tenant": u["tenant_id"], "trocar_senha": trocar}
+            "nome": u["nome"], "papel": u["papel"], "tenant": u["tenant_id"], "empresa": u.get("empresa") or u["tenant_id"],
+            "trocar_senha": trocar}  # LST-60: a tela mostra o nome da empresa, não o identificador interno
 
 
 # ---- Conta e equipe (LST-32) -------------------------------------------------------------
@@ -783,12 +784,22 @@ def _enviar_planilha(tenant: str, email: str = "lastro") -> dict:
     try:
         tabelas = {t: bi.linhas(a["nome"], t) for t in bi.tabelas_publicadas(a["nome"]) if t.startswith(planilha_bi.PREFIXO)}
         agora = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y %H:%M")
-        r = planilha_bi.enviar(_planilha_google(tenant, http), tabelas, a.get("planilha_id"), f"Lastro · BI · {tenant}", agora)
+        r = planilha_bi.enviar(_planilha_google(tenant, http), tabelas, a.get("planilha_id"), f"Lastro · BI · {_nome_empresa(tenant)}", agora)
     finally:
         http.close()
     bi.marcar_planilha(tenant, r["planilha_id"])
     banco.repo(tenant, email, "admin").registrar(email, "enviou_planilha_bi", {"abas": len(r["abas"]), "avisos": r["avisos"]})
     return r
+
+
+def _nome_empresa(tenant: str) -> str:
+    """Nome de exibição da empresa (LST-60): o identificador interno não aparece para o cliente."""
+    try:
+        with banco._dono() as con:
+            r = con.execute("SELECT nome FROM tenants WHERE id = %s", (tenant,)).fetchone()
+        return (r["nome"] if r else None) or tenant
+    except Exception:  # noqa: BLE001  (banco sem _dono, ex.: SQLite local)
+        return tenant
 
 
 def _planilha_google(tenant: str, http: Any) -> Any:

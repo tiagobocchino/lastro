@@ -11,7 +11,7 @@ tags:
 
 # Contrato
 
-Origem: medido contra a API real em 24/08/2026 (GIMI).
+Origem: medido contra a API real de um cliente em 24/08/2026.
 
 URL base: `https://app.omie.com.br/api/v1`.
 

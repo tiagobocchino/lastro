@@ -188,7 +188,7 @@ def roteiro_md() -> str:
         "",
         "## Como montar um modelo",
         "",
-        "1. Envie as tabelas da gimi-teste para a planilha (portal → BI → Data Studio pela planilha → enviar agora).",
+        "1. Envie as tabelas da empresa de exemplo para a planilha (portal → BI → Data Studio pela planilha → enviar agora).",
         "2. No Looker Studio: Criar → Relatório → Planilhas Google → a planilha do Lastro → a aba `painel_*` da demanda do modelo.",
         "   Marque \"Usar a primeira linha como cabeçalho\".",
         "3. Em Recurso → Gerenciar fontes de dados adicionadas, confira que o **alias** da fonte é `ds0`. O link do Lastro troca essa fonte.",
@@ -199,7 +199,7 @@ def roteiro_md() -> str:
         "7. Compartilhe o modelo como \"qualquer pessoa com o link pode ver\": quem abre o link do Lastro precisa ver o modelo.",
         "8. Copie o link do relatório e cadastre no Render, na variável do modelo (o Lastro aceita o link inteiro ou só o ID).",
         "",
-        "Total de controle (gimi-teste, BI publicado): vendido 211.290.267,16 · orçado 532.781.125,76 · 239 funcionários.",
+        "Total de controle (empresa de exemplo, BI publicado): vendido 211.290.267,16 · orçado 532.781.125,76 · 239 funcionários.",
         "",
     ]
     for m in MODELOS.values():

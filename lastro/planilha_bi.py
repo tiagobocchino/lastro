@@ -118,6 +118,7 @@ def enviar(planilha: Planilha, tabelas: dict[str, tuple[list[str], list[tuple]]]
            titulo: str, agora: str) -> dict:
     """Grava cada tabela pronta numa aba. `tabelas`: nome → (colunas, linhas). Devolve id, link, abas e avisos."""
     abas = planilha.abas(planilha_id) if planilha_id else None
+    renomear = abas is not None  # planilha que já existe: o título acompanha o nome da empresa (LST-60)
     if abas is None:
         planilha_id, abas = planilha.criar(titulo)
     avisos: list[str] = []
@@ -132,7 +133,7 @@ def enviar(planilha: Planilha, tabelas: dict[str, tuple[list[str], list[tuple]]]
             continue
         celulas += tamanho
         escolhidas[nome] = valores
-    pedidos: list[dict] = []
+    pedidos: list[dict] = [{"updateSpreadsheetProperties": {"properties": {"title": titulo}, "fields": "title"}}] if renomear else []
     for nome in escolhidas:
         if nome not in abas:
             pedidos.append({"addSheet": {"properties": {"title": nome}}})

@@ -15,7 +15,7 @@ Grátis. São uns 15 minutos, e só o Tiago pode fazer: a conta é pessoal e ent
 Nenhuma das duas vai para o chat, para arquivo ou para card. Elas só entram no campo Secrets do passo 3.
 
 1. **Chave de leitura do BI (`lst_…`):**
-   - No portal do Lastro, entre como admin da gimi-teste, abra **conta** e vá em **Conectar ao BI**.
+   - No portal do Lastro, entre como admin da empresa de exemplo, abra **conta** e vá em **Conectar ao BI**.
    - Use a chave que já está no seu Power BI, ou clique em **gerar chave** para criar outra.
    - Atenção: gerar uma chave nova invalida a anterior, e o Power BI deixa de atualizar até receber a nova.
 2. **Chave do Gemini (grátis):**
@@ -57,7 +57,7 @@ Nenhuma das duas vai para o chat, para arquivo ou para card. Elas só entram no 
    - Clique em **Save**.
 4. Clique em **Deploy**. A primeira subida leva de 2 a 5 minutos, enquanto o Streamlit instala as dependências.
 
-## 4. Conferir (os totais da gimi-teste)
+## 4. Conferir (os totais da empresa de exemplo)
 
 - Na aba **Indicadores**, escolha o relatório de vendas e confira o total vendido: **211.290.267,16**.
 - No relatório de funil, o total orçado deve ser **532.781.125,76**.

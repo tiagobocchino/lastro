@@ -16,11 +16,11 @@ def _parquet(df: pd.DataFrame) -> bytes:
 
 @pytest.fixture
 def con():
-    vendas = pd.DataFrame({"id": range(1, 7), "company": ["gimi", "gbl"] * 3, "vendedor_nome": ["Ana", "Bia", "Ana", "Caio", "Bia", "Ana"],
+    vendas = pd.DataFrame({"id": range(1, 7), "company": ["alfa", "beta"] * 3, "vendedor_nome": ["Ana", "Bia", "Ana", "Caio", "Bia", "Ana"],
                            "cliente_nome": ["X", "Y", "Z", "X", "Y", "Z"], "projeto_regiao": ["Sul", "Sudeste", "Sul", None, "Norte", "Sul"],
                            "projeto_estado": ["PR", "SP", "SC", None, "PA", "PR"], "ano_mes": ["2026-01", "2026-01", "2026-02", "2026-02", "2026-03", "2026-03"],
                            "valores_produtos": [100.0, 200.0, 50.0, 25.0, 10.0, 5.5], "registros": [1] * 6})
-    rh = pd.DataFrame({"id": range(1, 5), "company": ["gimi"] * 4, "setor_nome": ["A", "A", "B", "B"], "cargo_nome": ["x", "y", "x", "z"],
+    rh = pd.DataFrame({"id": range(1, 5), "company": ["alfa"] * 4, "setor_nome": ["A", "A", "B", "B"], "cargo_nome": ["x", "y", "x", "z"],
                        "ano_mes": ["2025-01"] * 4, "registros": [1] * 4})
     return n.carregar({"painel_15_quanto_cada_vendedor_vendeu": _parquet(vendas), "painel_18_quantos_funcionarios_ativos": _parquet(rh)})
 
@@ -52,7 +52,7 @@ def test_detalhe_alem_da_demonstracao_e_injecao_sao_recusados(con):
     with pytest.raises(n.PlanoInvalido, match="não conheço"):
         n.validar(n.Plano(tabela="usuarios"), cat)
     p = n.validar(n.Plano(tabela="painel_15_quanto_cada_vendedor_vendeu", medida="valores_produtos", filtro_coluna="company",
-                          filtro_valor="gimi' OR '1'='1"), cat)
+                          filtro_valor="alfa' OR '1'='1"), cat)
     assert n.executar(con, p)[1] == [(None,)]  # o valor vai como parâmetro: nada casa, nada vaza
 
 
@@ -87,7 +87,7 @@ def test_agente_langchain_recebe_so_pergunta_e_catalogo(con):
     assert (p.dimensao, p.titulo) == ("projeto_estado", "Vendas por UF")
     enviado = visto[-1]
     assert "vendas por estado" in enviado and "projeto_estado" in enviado
-    for dado in ("Ana", "200.0", "PR", "gimi", "155.5"):  # nenhum valor das tabelas chega ao modelo
+    for dado in ("Ana", "200.0", "PR", "alfa", "155.5"):  # nenhum valor das tabelas chega ao modelo
         assert dado not in enviado
     ruim = '{"tabela": "painel_15_quanto_cada_vendedor_vendeu", "medida": "valores_produtos", "dimensao": "cliente_nome"}'
     with pytest.raises(n.PlanoInvalido):

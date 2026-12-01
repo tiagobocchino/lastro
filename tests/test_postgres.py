@@ -819,7 +819,7 @@ def test_looker_por_modelo_pelo_portal(banco_pg, url_pg, monkeypatch, tmp_path: 
     c.post("/api/bi/credencial", headers=adm)
     e = c.get(rota, headers=adm).json()
     assert e["tabela"].startswith(f"painel_{did}_") and e["planilha"] == {"autorizada": False, "enviada": False}
-    # exemplo de orçamentos não tem vendedor_nome nem valores_produtos: nenhum modelo da gimi serve, e o portal diz por quê
+    # exemplo de orçamentos não tem vendedor_nome nem valores_produtos: nenhum modelo da base simulada serve, e o portal diz por quê
     assert all(not m["serve"] and m["faltam"] for m in e["modelos"])
     assert c.post(rota, params={"modelo": "vendas"}, headers=adm).status_code == 409
     assert c.post(rota, params={"modelo": "inexistente"}, headers=adm).status_code == 404

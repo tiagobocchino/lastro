@@ -8,7 +8,7 @@ import pytest
 from lastro import looker
 
 RAIZ = Path(__file__).resolve().parent.parent
-# colunas reais das tabelas prontas da gimi simulada (bi.tabelas_da_empresa, 30/11)
+# colunas reais das tabelas prontas da base simulada (bi.tabelas_da_empresa, 30/11)
 VENDAS = {"id", "motivo_perda", "company", "status_nome", "cliente_nome", "cliente_cidade", "cliente_estado", "cliente_regiao",
           "projeto_cidade", "projeto_estado", "projeto_regiao", "vendedor_nome", "grupo_nome", "data", "ano", "mes", "ano_mes",
           "valores_produtos", "valores_desconto", "registros"}
@@ -24,7 +24,7 @@ def _serve(cols: set[str]) -> set[str]:
     return {m["chave"] for m in looker.compativeis(cols) if m["serve"]}
 
 
-def test_cada_tabela_da_gimi_tem_o_seu_modelo_e_so_os_que_cabem():
+def test_cada_tabela_da_base_simulada_tem_o_seu_modelo_e_so_os_que_cabem():
     assert _serve(VENDAS) == {"vendas", "funil"}  # mesma tabela de contratos: quem escolhe é o usuário
     assert _serve(PRODUTOS) == {"produtos"}
     assert _serve(RH) == {"rh"}

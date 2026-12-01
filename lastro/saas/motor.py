@@ -1,6 +1,6 @@
 """Motor de leitura de SaaS dirigido por contrato (catalogo.yaml).
 
-Lições da GIMI (IAPP, IMUV, OMIE) viraram regras do motor:
+Lições de uma operação real (IAPP, IMUV, OMIE) viraram regras do motor:
 - Erro pode vir com HTTP 200: o corpo é a verdade (`erro_200`).
 - Nunca inferir o fim da lista por lote menor que o pedido; usar total, páginas, cursor ou cabeçalho.
 - A extração só vale se o número de registros bater com o total informado (truncamento).
@@ -349,7 +349,7 @@ def matriz_para_registros(linhas: list[list]) -> list[dict]:
 
 
 def gravar_bronze(raiz: Path, tenant: str, ext: Extracao, quando: date | None = None) -> Path:
-    """Bronze no padrão da GIMI: {saas}/{entidade}/tenant=/data_extracao=/ + metadados ao lado."""
+    """Bronze no padrão do ETL de referência: {saas}/{entidade}/tenant=/data_extracao=/ + metadados ao lado."""
     quando = quando or date.today()
     pasta = raiz / ext.saas / ext.entidade / f"tenant={tenant}" / f"data_extracao={quando.isoformat()}"
     pasta.mkdir(parents=True, exist_ok=True)

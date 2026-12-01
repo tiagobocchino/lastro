@@ -1,7 +1,7 @@
-"""Base simulada no padrão bruto da GIMI (card LST-36): vendas, orçamentos e RH, para testar os agentes.
+"""Base simulada no padrão bruto do ETL de referência (card LST-36): vendas, orçamentos e RH, para testar os agentes.
 
 Nada aqui é dado real. Copiamos só o **formato** (as entidades e o aninhamento que a API da IApp entrega
-para cada empresa) e as **regras** que o ETL da GIMI aplica (repositório engenhadev-iapp-powerbi-etl,
+para cada empresa) e as **regras** que o ETL de referência aplica (repositório engenhadev-iapp-powerbi-etl,
 transform `carteira_simulacao`). Nomes, CNPJs, valores e contratos são gerados com semente: a mesma
 semente gera sempre a mesma base.
 
@@ -31,7 +31,7 @@ CORTE = "2024-01-01"
 INICIO, FIM = date(2023, 7, 1), date(2026, 10, 31)
 STATUS = ["Orçado", "Em negociação", "Aprovado", "Perdido"]
 MOTIVOS_PERDA = ["Preço", "Prazo", "Concorrente", "Projeto cancelado", None]
-# Time interno (tipo de venda GIMI); o resto é representante. Regra do ETL: nome normalizado contém a palavra.
+# Time interno (tipo de venda interno); o resto é representante. Regra do ETL: nome normalizado contém a palavra.
 VENDEDORES_INTERNOS = ["ALINE", "BRUNO", "CARLA", "DIEGO", "ELISA"]
 REPRESENTANTES = ["Fabio Rocha", "Gustavo Lima", "Helena Prado", "Igor Matos", "Joana Freitas", "Kleber Nunes", "Lara Duarte"]
 INTERNOS = ["Aline Castro", "Bruno Teles", "Carla Moura", "Diego Vaz", "Elisa Ramos"]
@@ -185,7 +185,7 @@ def gerar(semente: int = 36, contratos_por_empresa: int = 3000) -> dict[str, dic
     return {chave: _empresa(chave, eid, rnd, contratos_por_empresa) for chave, eid in EMPRESAS.items()}
 
 
-# ---- regras de negócio (as mesmas do ETL da GIMI) e gabarito ----------------------------------
+# ---- regras de negócio (as mesmas do ETL de referência) e gabarito ----------------------------------
 
 def _normalizar(s: Any) -> str:
     if s is None or (isinstance(s, float) and pd.isna(s)):
@@ -195,7 +195,7 @@ def _normalizar(s: Any) -> str:
 
 def tipo_venda(vendedor_bruto: Any) -> str:
     v = _normalizar(vendedor_bruto)
-    return "GIMI" if any(k in v for k in VENDEDORES_INTERNOS) else "REPRESENTANTE"
+    return "INTERNO" if any(k in v for k in VENDEDORES_INTERNOS) else "REPRESENTANTE"
 
 
 def limpar_vendedor(vendedor_bruto: Any) -> str:

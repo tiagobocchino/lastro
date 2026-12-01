@@ -12,7 +12,7 @@ tags:
 
 # Contrato
 
-Origem: medido contra a API real (GIMI).
+Origem: medido contra a API real de um cliente.
 
 URL base: `https://api.iniciativaaplicativos.com.br/api`.
 
