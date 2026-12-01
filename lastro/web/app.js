@@ -143,13 +143,34 @@ function saudacao() {
 }
 
 async function telaInicio() {
-  // O cockpit com números e alertas é o LST-63; aqui ficam os atalhos dos módulos ligados e o que vem por aí.
+  // LST-63: o cockpit do dono. /api/inicio já filtra o que cada papel pode resolver.
   const atalhos = me.menu.filter((m) => m.id !== "inicio");
   $("#painel").innerHTML = `<p class="rot">${esc(me.empresa)}</p><h1>${saudacao()}, ${esc(sessao.nome.split(" ")[0])}.</h1>
-    <p class="quem">Tudo o que a sua empresa usa no Lastro, num lugar só.</p>
-    <div class="cartoes-mod">${atalhos.map((m) => `<a class="cartao-mod" href="#${esc(m.id)}" data-ir="${esc(m.id)}">${icone(m.icone, "ic-g")}<b>${esc(m.nome)}</b><span>${esc(m.descricao)}</span></a>`).join("")}</div>
-    ${me.em_breve.length ? `<h2>Em breve</h2><div class="cartoes-mod breve">${me.em_breve.map((m) => `<div class="cartao-mod">${icone(m.icone, "ic-g")}<b>${esc(m.nome)}</b><span>${esc(m.descricao)}</span><small class="selo">em breve</small></div>`).join("")}</div>` : ""}`;
-  document.querySelectorAll("[data-ir]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); ir(a.dataset.ir); }));
+    <div id="cockpit" aria-busy="true"><div class="bloco esqueleto" style="height:120px"></div><div class="bloco esqueleto" style="height:180px;margin-top:12px"></div></div>`;
+  let d;
+  try { d = await (await api("/api/inicio")).json(); }
+  catch (err) { $("#cockpit").innerHTML = `<p class="erro-msg" role="alert">Não consegui carregar o início: ${esc(err.message)}</p><button class="btn sec" id="b-ini">tentar de novo</button>`; $("#b-ini").onclick = telaInicio; return; }
+  const feitos = d.passos.filter((x) => x.feito).length;
+  const passos = d.passos.length && feitos < d.passos.length ? `<section class="bloco passos-ini" aria-labelledby="t-passos">
+      <div class="linha-tit"><h2 id="t-passos">Primeiros passos</h2><span class="quem">${feitos} de ${d.passos.length}</span></div>
+      <div class="cota-barra" role="img" aria-label="${feitos} de ${d.passos.length} passos feitos"><i style="width:${Math.round((100 * feitos) / d.passos.length)}%"></i></div>
+      <ol class="lista-passos">${d.passos.map((x) => `<li class="${x.feito ? "feito" : ""}"><button data-ir="${esc(x.rota)}" data-alvo="${esc(x.alvo || "")}" ${x.feito ? "disabled" : ""}>${icone(x.feito ? "check" : "mais")}<span>${esc(x.texto)}</span>${x.feito ? '<small class="quem">feito</small>' : ""}</button></li>`).join("")}</ol></section>` : "";
+  const atencao = `<section aria-labelledby="t-atencao"><h2 id="t-atencao">Precisa da sua atenção</h2>
+      ${d.atencao.length ? `<ul class="atencao">${d.atencao.map((a) => `<li><button class="aviso-${esc(a.nivel)}" data-ir="${esc(a.rota)}" data-alvo="${esc(a.alvo ?? "")}"><span class="ponto" aria-hidden="true"></span><span>${esc(a.texto)}</span><span class="ir" aria-hidden="true">→</span></button></li>`).join("")}</ul>`
+        : `<p class="tudo-em-dia">${icone("check")}Tudo em dia. Nada pendente para você agora.</p>`}</section>`;
+  const numeros = `<section aria-labelledby="t-numeros"><h2 id="t-numeros">Seus números</h2>
+      ${d.numeros.length ? `<div class="numeros-ini">${d.numeros.map((n) => `<a class="numero-ini" href="#analises" data-ir="analises" data-alvo="${n.id}">
+          <span class="rot">${esc(n.medida)}</span><b>${num(n.valor)}</b><span class="pergunta">${esc(n.pergunta)}</span><small class="quem">${n.revisor ? `conferido por ${esc(n.revisor)}` : "aprovado"}</small></a>`).join("")}</div>`
+        : `<div class="vazio">${icone("grafico", "ic-g")}<div><b>Os números das suas análises aprovadas aparecem aqui.</b><p class="quem">Faça uma pergunta sobre os seus dados; depois da conferência e da aprovação, o número fica nesta tela.</p>
+          ${pode("analises", "criar") ? `<button class="btn" data-ir="analises">${icone("mais")}fazer uma análise</button>` : ""}</div></div>`}</section>`;
+  $("#cockpit").removeAttribute("aria-busy");
+  $("#cockpit").innerHTML = passos + atencao + numeros + `<h2>Módulos</h2><div class="cartoes-mod compacto">${atalhos.map((m) => `<a class="cartao-mod" href="#${esc(m.id)}" data-ir="${esc(m.id)}">${icone(m.icone, "ic-g")}<b>${esc(m.nome)}</b><span>${esc(m.descricao)}</span></a>`).join("")}</div>
+    ${me.em_breve.length ? `<h2>Em breve</h2><div class="cartoes-mod compacto breve">${me.em_breve.map((m) => `<div class="cartao-mod">${icone(m.icone, "ic-g")}<b>${esc(m.nome)}</b><span>${esc(m.descricao)}</span><small class="selo">em breve</small></div>`).join("")}</div>` : ""}`;
+  document.querySelectorAll("#cockpit [data-ir]").forEach((el) => (el.onclick = (e) => {
+    e.preventDefault();
+    const alvo = el.dataset.alvo, r = el.dataset.ir;
+    ir(r, r === "analises" && alvo ? Number(alvo) : alvo || undefined);
+  }));
 }
 
 async function telaAnalises(id) {
@@ -226,7 +247,7 @@ async function carregarLista() {
     return;
   }
   $("#lista").innerHTML = ds.length ? ds.map((d) => `<button class="item" data-id="${d.id}"><span>${esc(d.pergunta)}</span><span class="status ${d.status}">${NOMES[d.status] || d.status}</span></button>`).join("")
-    : `<p class="quem">Nenhuma análise ainda. Comece pela primeira pergunta.</p>`;
+    : `<div class="vazio pequeno"><p class="quem">Nenhuma análise ainda. Escreva a primeira pergunta ao lado: o Lastro confirma as regras com você antes de calcular.</p></div>`;
   document.querySelectorAll(".item").forEach((b) => (b.onclick = () => abrirDemanda(Number(b.dataset.id))));
   marcarLista();
   let problemas = [];

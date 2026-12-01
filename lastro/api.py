@@ -247,6 +247,24 @@ def me(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(p
                                                                 for m in modulos.MODULOS.values() if m.estado != "disponivel"]}
 
 
+@app.get("/api/inicio")
+def tela_inicio(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """Tela inicial do dono (LST-63): números das análises aprovadas, o que precisa de atenção (só o que o papel
+    resolve) e os primeiros passos. Uma chamada só, montada sobre o que já existe."""
+    from . import inicio
+
+    _modulo(s, p, "inicio", "ver")
+    escolhas = p.repo.modulos()
+    demandas = p.repo.demandas() if modulos.ligados(escolhas)["analises"] else []
+    cargas = p.repo.cargas() if s.papel == "admin" else []
+    equipe = {u["email"]: u["nome"] for u in banco.usuarios(s.tenant)}
+    r = inicio.montar(demandas, cargas, p.repo.uso_cota(), escolhas, s.papel, len(p.repo.fontes()),
+                      len(equipe) if s.papel == "admin" else 0)
+    for n in r["numeros"]:  # o revisor é gravado pelo e-mail; a tela mostra o nome
+        n["revisor"] = equipe.get(n["revisor"], n["revisor"])
+    return r
+
+
 @app.get("/api/modulos")
 def catalogo_modulos(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     """Catálogo com o que está ligado e o uso da cota grátis (tela Configurações → Módulos)."""
