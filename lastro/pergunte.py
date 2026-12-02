@@ -25,6 +25,8 @@ AVISO_LASTRO = ("Interpretado pelo Gemini gratuito, com a chave do Lastro: sujei
 AVISO_CLIENTE = ("Interpretado pelo modelo de IA da sua empresa. O padrão de construção dos gráficos só é garantido com os modelos "
                  "do Lastro ou nos pacotes com implementação no seu modelo; fora disso, o resultado pode variar.")
 AVISO_SEM_LLM = "Interpretado por palavras-chave (sem modelo de IA configurado)."
+AVISO_QUEDA = ("O modelo de IA não respondeu agora; o pedido foi interpretado por palavras-chave. Tente de novo em instantes "
+               "para um gráfico mais fiel ao pedido.")
 
 
 def tabela(did: int) -> str:
@@ -65,8 +67,8 @@ def responder(did: int, gold: Path, cat_demanda: dict, pergunta: str, chave_clie
             except Exception:  # noqa: BLE001  (biblioteca ausente ou chave inválida: segue por palavras-chave)
                 llm = None
         plano = nucleo.interpretar(pergunta, cat, llm)
-        if any("palavras-chave" in a for a in plano.avisos):
-            origem = "palavras-chave"
+        if llm is not None and any("palavras-chave" in a for a in plano.avisos):
+            origem, aviso = "palavras-chave", AVISO_QUEDA
         colunas, linhas = nucleo.executar(con, plano)
         q, _ = nucleo.sql(plano)
         return {"titulo": plano.titulo, "grafico": plano.grafico, "por_mes": plano.por_mes, "dimensao": plano.dimensao,

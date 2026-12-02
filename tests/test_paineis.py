@@ -374,3 +374,25 @@ def test_pedidos_reais_dos_testadores_ao_designer(demanda):
     assert "linha" in aplica("adicione um gráfico de valor orçado por mês")
     # as quatro frases de medida calculada viraram medidas no LST-58: tests/test_medidas_calculadas.py
     assert paineis.interpretar("nova medida valor vendido dividido por valor orçado", spec, cat)["agregacao"] == "razao"
+
+
+def test_pergunte_avisa_quando_o_gemini_cai(api_aprovada, monkeypatch, caplog):
+    """LST-57 (QA em produção, 02/12): a chave existe mas o provedor falha; a tela não pode dizer que foi o Gemini,
+    e o log diz o motivo sem vazar a chave."""
+    from lastro.rapido import nucleo
+
+    _, c, _cab, ana, rui, did = api_aprovada
+    c.post(f"/api/demandas/{did}/revisao", headers=rui, json={"aprovado": True, "parecer": "ok"})
+
+    class Caido:
+        def __getattr__(self, nome):
+            raise RuntimeError("403 API key AIzaSyFALSA0123456789abcdefghijklmnopqrs has no access")
+
+    monkeypatch.setattr(nucleo, "modelo_gemini", lambda chave, modelo: Caido())
+    monkeypatch.setenv("GOOGLE_API_KEY", "chave-do-lastro-de-teste-0123456789")
+    with caplog.at_level("WARNING", logger="lastro.rapido"):
+        r = c.post(f"/api/demandas/{did}/pergunte", headers=ana, json={"pergunta": "valor vendido por vendedor"}).json()
+    assert r["origem"] == "palavras-chave"
+    assert "Gemini gratuito" not in r["aviso_modelo"] and "palavras-chave" in r["aviso_modelo"]
+    log = caplog.text
+    assert "RuntimeError" in log and "has no access" in log and "AIzaSyFALSA" not in log

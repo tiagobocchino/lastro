@@ -307,7 +307,8 @@ def interpretar(pergunta: str, cat: dict[str, dict[str, Any]], llm: Any | None) 
     except PlanoInvalido:
         raise
     except Exception as e:  # noqa: BLE001  (erro do provedor da LLM, não do pedido)
-        logging.getLogger("lastro.rapido").warning("LLM indisponível (%s); usando palavras-chave", type(e).__name__)
+        motivo = re.sub(r"AIza[0-9A-Za-z_-]{10,}", "[chave]", str(e))[:300]  # o motivo vai ao log; a chave, nunca
+        logging.getLogger("lastro.rapido").warning("LLM indisponível (%s: %s); usando palavras-chave", type(e).__name__, motivo)
         p = interpretar_simples(pergunta, cat)
         p.avisos.append("O Gemini não respondeu agora; interpretei o pedido por palavras-chave.")
         return p
