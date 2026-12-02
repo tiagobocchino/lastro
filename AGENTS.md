@@ -33,6 +33,7 @@ uv run lastro demo
 ```
 
 QA do portal: subir `uv run lastro serve`, fazer o fluxo login → demanda → grill → rodar → revisar com Playwright em 375px e 1440px, sem rolagem horizontal.
+Antes de qualquer entrega: Playwright como avaliador e relatório de evidências e cobertura (`scripts/relatorio_qa.py`), anexado ao card do Jira (nota `docs/memory/qa-playwright-e-relatorio.md`).
 
 ## Segredos
 

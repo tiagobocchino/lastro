@@ -10,6 +10,7 @@ Armadilhas e fatos operacionais. Uma linha por nota.
 - [supabase-chave-secreta-no-apikey](supabase-chave-secreta-no-apikey.md) — sb_secret_ só no cabeçalho apikey; conferir o espelho com scripts/conferir_espelho.py.
 - [postgres-on-conflict-where-silencioso](postgres-on-conflict-where-silencioso.md) — upsert com WHERE de tenant não falha no Postgres: use RETURNING; teste isolamento nos dois bancos; pg_cron ausente no Postgres local.
 - [vault-conferir-formato-sem-ler](vault-conferir-formato-sem-ler.md) — conferir segredo do Vault pelo formato, sem ler o valor; exemplo das instruções costuma ir parar no Vault; responder em português.
+- [qa-playwright-e-relatorio](qa-playwright-e-relatorio.md) — toda entrega: Playwright como avaliador e relatório de evidências e cobertura (scripts/relatorio_qa.py) anexado ao card do Jira; conferir o rastro, não só a tela.
 - [portal-app-js-nome-repetido](portal-app-js-nome-repetido.md) — app.js sem módulos: função de mesmo nome apaga a outra em silêncio; teste em tests/test_portal_js.py.
 - [dockerignore-e-copy](dockerignore-e-copy.md) — COPY de pasta no .dockerignore quebra o deploy do Render ("failed to compute cache key"); teste em tests/test_infra.py.
 - [planilha-do-mundo-real](planilha-do-mundo-real.md) — aspas no nome da coluna, moeda em texto "R$ 1.234,56" e nº de processo somado como valor; nomes do gold só por construtores.ident; testes em tests/test_nomes_de_coluna.py.
