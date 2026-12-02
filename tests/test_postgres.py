@@ -1080,3 +1080,64 @@ def test_rls_preferencia_de_email_so_a_propria(dois_tokens):
     assert outro.execute("SELECT count(*) AS n FROM preferencias_email").fetchone()["n"] == 0
     with pytest.raises(psycopg.errors.InsufficientPrivilege):  # o registro de envios é interno
         outro.execute("SELECT * FROM interno.envios_email")
+
+
+# --- CRM (LST-67) ---------------------------------------------------------------------------
+
+def test_crm_mesma_interface_nos_dois_bancos(banco):
+    from lastro import crm
+
+    b, a, o = banco
+    adm = b.crm(a, f"adm@{a}", "admin")
+    adm.garantir_padroes()
+    b.crm(o, f"adm@{o}", "admin").garantir_padroes()
+    ana, beto = b.crm(a, f"ana@{a}", "operador"), b.crm(a, f"beto@{a}", "operador")
+    c1 = ana.criar_cliente({"nome": "Padaria", "documento": "11.222.333/0001-44"})
+    beto.criar_cliente({"nome": "Mercado"})
+    assert [c["nome"] for c in ana.clientes()] == ["Padaria"] and len(adm.clientes()) == 2
+    assert ana.uso() == {"crm_clientes": 2, "crm_oportunidades": 0}  # a cota olha a empresa toda
+    with pytest.raises(PermissionError):
+        ana.criar_cliente({"nome": "x", "responsavel": f"beto@{a}"})
+    op = ana.criar_oportunidade({"cliente_id": c1, "titulo": "t", "valor": 10})
+    perdido = next(e["id"] for e in ana.etapas() if e["tipo"] == "perdido")
+    assert ana.mover(op, perdido, ana.motivos()[0]["id"])["status"] == "perdida"
+    ana.adicionar_contato(c1, {"nome": "Rita"})
+    ana.criar_atividade({"tipo": "ligacao", "descricao": "x", "prazo": "2000-01-01", "cliente_id": c1})
+    assert ana.atencao()[0]["nivel"] == "erro" and beto.atividades() == []
+    with pytest.raises(crm.CrmNaoEncontrado):
+        beto.cliente(c1)
+    assert b.crm(o, f"adm@{o}", "admin").clientes() == [] and b.crm(o, f"adm@{o}", "admin").uso()["crm_clientes"] == 0
+    with pytest.raises(PermissionError):
+        ana.criar_campo("cliente", "x", "texto")
+
+
+def test_rls_crm_operador_e_outra_empresa(dois_tokens, banco_pg):
+    import psycopg
+
+    a, o, como = dois_tokens
+    b = banco_pg
+    b.crm(a, f"adm@{a}", "admin").garantir_padroes()
+    c_ana = b.crm(a, f"ana@{a}", "operador").criar_cliente({"nome": "da Ana"})
+    c_beto = b.crm(a, f"beto@{a}", "operador").criar_cliente({"nome": "do Beto"})
+    ana = como(a, "operador", f"ana@{a}")
+    assert [r["nome"] for r in ana.execute("SELECT nome FROM crm_clientes").fetchall()] == ["da Ana"]
+    assert ana.execute("UPDATE crm_clientes SET nome='x' WHERE id=%s", (c_beto,)).rowcount == 0
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # passar o próprio cliente para outro
+        ana.execute("UPDATE crm_clientes SET responsavel=%s WHERE id=%s", (f"beto@{a}", c_ana))
+    ana.rollback()
+    ana.execute("SET ROLE authenticated")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # contato em cliente que não vê
+        ana.execute("INSERT INTO crm_contatos (tenant_id, cliente_id, nome) VALUES (%s,%s,'z')", (a, c_beto))
+    ana.rollback()
+    ana.execute("SET ROLE authenticated")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # operador não mexe no funil
+        ana.execute("INSERT INTO crm_etapas (tenant_id, nome, ordem, tipo) VALUES (%s,'x',9,'aberta')", (a,))
+    ana.rollback()
+    ana.execute("SET ROLE authenticated")
+    assert ana.execute("SELECT clientes FROM crm_uso()").fetchone()["clientes"] == 2
+    leitor = como(a, "leitor", f"lei@{a}")
+    assert leitor.execute("SELECT count(*) AS n FROM crm_clientes").fetchone()["n"] == 0
+    assert leitor.execute("SELECT count(*) AS n FROM crm_etapas").fetchone()["n"] == 0
+    outro = como(o, "admin")
+    assert outro.execute("SELECT count(*) AS n FROM crm_clientes").fetchone()["n"] == 0
+    assert outro.execute("SELECT clientes FROM crm_uso()").fetchone()["clientes"] == 0

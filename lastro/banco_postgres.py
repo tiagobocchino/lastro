@@ -208,6 +208,17 @@ class BancoPostgres:
             return int(con.execute("SELECT count(DISTINCT envio) AS n FROM interno.envios_email WHERE tenant_id=%s AND dia=%s AND status='cota'",
                                    (tenant, dia)).fetchone()["n"])
 
+    def crm(self, tenant: str, email: str, papel: str):  # noqa: ANN201  (CrmRepo; import tardio)
+        """Cada chamada do CRM é uma transação com as claims do usuário: a RLS da 0018 decide o que ele vê."""
+        from .crm import CrmRepo
+
+        def executar(sql: str, params: tuple) -> list[dict]:
+            with self._como(tenant, email, papel) as con:
+                cur = con.execute(sql, params)
+                return [dict(r) for r in cur.fetchall()] if cur.description else []
+
+        return CrmRepo(executar, tenant, email, papel, sql_uso="SELECT clientes, oportunidades FROM crm_uso()")
+
     def fechar(self) -> None:
         self.pool.close()
 
@@ -371,10 +382,12 @@ class RepoPostgres:
             r = con.execute(
                 "SELECT (SELECT count(*) FROM demandas WHERE tenant_id=%s "
                 "        AND criado_em >= date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo') AS analises,"
-                "       (SELECT count(*) FROM fontes WHERE tenant_id=%s) AS fontes,"
-                "       (SELECT count(*) FROM indicadores WHERE tenant_id=%s AND ativo) AS indicadores",
+                "       (SELECT count(*) FROM fontes WHERE tenant_id=%s AND nome NOT IN ('crm_oportunidades','crm_clientes')) AS fontes,"
+                "       (SELECT count(*) FROM indicadores WHERE tenant_id=%s AND ativo) AS indicadores,"
+                "       u.clientes AS crm_clientes, u.oportunidades AS crm_oportunidades FROM crm_uso() u",
                 (self.tenant, self.tenant, self.tenant)).fetchone()
-        return {"analises_mes": int(r["analises"]), "fontes": int(r["fontes"]), "indicadores": int(r["indicadores"])}
+        return {"analises_mes": int(r["analises"]), "fontes": int(r["fontes"]), "indicadores": int(r["indicadores"]),
+                "crm_clientes": int(r["crm_clientes"]), "crm_oportunidades": int(r["crm_oportunidades"])}
 
     def cargas(self) -> list[dict]:
         with self._con() as con:

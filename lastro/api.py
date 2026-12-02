@@ -263,6 +263,8 @@ def tela_inicio(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, 
         for ind in p.repo.indicadores():
             ult = p.repo.valores_indicador(ind["id"], 1)
             alertas_ind += [a | {"indicador": ind["id"]} for a in (ult[-1]["alertas"] if ult else [])]
+    if "crm" in modulos.permissoes(escolhas, s.papel):  # LST-67: atividades vencidas e de hoje do próprio usuário
+        alertas_ind += [a | {"indicador": "atividades", "rota": "crm"} for a in banco.crm(s.tenant, s.email, s.papel).atencao()]
     if s.papel == "admin":  # LST-66: e-mails que a cota do dia segurou
         from . import emails
 
@@ -1322,6 +1324,276 @@ def apagar_llm(s: Annotated[Sessao, Depends(sessao)]) -> dict:
     _papel(s, {"admin"})
     cofre.guardar(_nome_llm(s.tenant), "")
     return {"propria": False}
+
+
+# ---- CRM e vendas (LST-67) ----------------------------------------------------------------
+
+def _crm(s: Sessao, p: Plataforma, acao: str = "ver"):  # noqa: ANN202  (CrmRepo)
+    _modulo(s, p, "crm", acao)
+    r = banco.crm(s.tenant, s.email, s.papel)
+    if r.equipe:
+        r.garantir_padroes()
+    elif not r.etapas():
+        banco.crm(s.tenant, "sistema@lastro", "admin").garantir_padroes()  # o 1º acesso pode ser de um operador
+    return r
+
+
+def _crm_erro(e: Exception) -> HTTPException:
+    from . import crm
+
+    if isinstance(e, crm.CrmCotaEsgotada):
+        return HTTPException(429, str(e))
+    if isinstance(e, crm.CrmNaoEncontrado):
+        return HTTPException(404, str(e))
+    if isinstance(e, PermissionError):
+        return HTTPException(403, str(e))
+    return HTTPException(400, str(e))
+
+
+def _crm_faz(s: Sessao, p: Plataforma, f: Any, acao: str = "gerenciar", evento: str | None = None) -> Any:
+    """Roda uma escrita do CRM, traduz o erro e atualiza o instantâneo que alimenta Indicadores e Análises."""
+    from . import crm
+
+    r = _crm(s, p, acao)
+    try:
+        out = f(r)
+    except (crm.CrmInvalido, crm.CrmCotaEsgotada, crm.CrmNaoEncontrado, PermissionError) as e:
+        raise _crm_erro(e) from e
+    if evento:
+        p.repo.registrar(s.email, evento, {"id": out} if isinstance(out, int) else {})
+    _crm_publicar(s.tenant, p)
+    return out
+
+
+def _crm_publicar(tenant: str, p: Plataforma) -> None:  # noqa: ARG001
+    """Grava o CRM inteiro como fonte (instantâneo) e recalcula os indicadores que usam o CRM. Falha vira log."""
+    from . import crm_fonte
+
+    try:
+        crm_fonte.publicar(banco, cfg, tenant)
+    except Exception as e:  # noqa: BLE001
+        log.error("crm: falha ao publicar o instantâneo de %s: %s", tenant, type(e).__name__)
+
+
+@app.get("/api/crm")
+def crm_inicio(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    from . import crm
+
+    r = _crm(s, p)
+    equipe = [{"email": u["email"], "nome": u["nome"]} for u in banco.usuarios(s.tenant) if u["papel"] in crm.PAPEIS_CRM] if r.equipe else []
+    return {"etapas": r.etapas(), "motivos": r.motivos(todos=r.equipe), "campos": r.campos(), "uso": r.uso(),
+            "cota": {"crm_clientes": crm.COTA_CLIENTES, "crm_oportunidades": crm.COTA_OPORTUNIDADES}, "equipe": equipe,
+            "pode_configurar": r.equipe, "eu": s.email, "tipos_campo": crm.TIPOS_CAMPO, "tipos_atividade": crm.TIPOS_ATIVIDADE,
+            "max_campos": crm.MAX_CAMPOS}
+
+
+@app.get("/api/crm/clientes")
+def crm_clientes(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)], busca: str = "") -> list[dict]:
+    return _crm(s, p).clientes(busca[:80])
+
+
+@app.post("/api/crm/clientes")
+def crm_criar_cliente(dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    r = _crm(s, p)
+    rep = r.repetidos(dados.get("documento"), dados.get("email"))
+    if rep and not dados.get("mesmo_assim"):
+        raise HTTPException(409, f"já existe um cliente com este documento ou e-mail: {rep[0]['nome']}")
+    cid = _crm_faz(s, p, lambda r: r.criar_cliente(dados), evento="crm_criou_cliente")
+    return r.cliente(cid)
+
+
+@app.get("/api/crm/clientes/{cid}")
+def crm_cliente(cid: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    from . import crm
+
+    r = _crm(s, p)
+    try:
+        c = r.cliente(cid)
+    except crm.CrmNaoEncontrado as e:
+        raise HTTPException(404, str(e)) from e
+    return c | {"oportunidades": [o for o in r.oportunidades() if o["cliente_id"] == cid], "atividades": r.atividades(cliente_id=cid)}
+
+
+@app.put("/api/crm/clientes/{cid}")
+def crm_mudar_cliente(cid: int, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    _crm_faz(s, p, lambda r: r.atualizar_cliente(cid, dados))
+    return crm_cliente(cid, s, p)
+
+
+@app.post("/api/crm/clientes/{cid}/contatos")
+def crm_contato(cid: int, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    _crm_faz(s, p, lambda r: r.adicionar_contato(cid, dados))
+    return crm_cliente(cid, s, p)
+
+
+@app.delete("/api/crm/clientes/{cid}/contatos/{kid}")
+def crm_tirar_contato(cid: int, kid: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    _crm_faz(s, p, lambda r: r.remover_contato(cid, kid))
+    return crm_cliente(cid, s, p)
+
+
+@app.get("/api/crm/oportunidades")
+def crm_oportunidades(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
+    return _crm(s, p).oportunidades()
+
+
+@app.post("/api/crm/oportunidades")
+def crm_criar_oportunidade(dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    oid = _crm_faz(s, p, lambda r: r.criar_oportunidade(dados), evento="crm_criou_oportunidade")
+    return _crm(s, p).oportunidade(oid)
+
+
+@app.put("/api/crm/oportunidades/{oid}")
+def crm_mudar_oportunidade(oid: int, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    _crm_faz(s, p, lambda r: r.atualizar_oportunidade(oid, dados))
+    return _crm(s, p).oportunidade(oid)
+
+
+@app.post("/api/crm/oportunidades/{oid}/mover")
+def crm_mover(oid: int, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    return _crm_faz(s, p, lambda r: r.mover(oid, int(dados.get("etapa_id") or 0), int(dados.get("motivo_id") or 0) or None, dados.get("motivo_obs")))
+
+
+@app.get("/api/crm/atividades")
+def crm_atividades(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)], pendentes: bool = False) -> list[dict]:
+    return _crm(s, p).atividades(pendentes=pendentes)
+
+
+@app.post("/api/crm/atividades")
+def crm_criar_atividade(dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    aid = _crm_faz(s, p, lambda r: r.criar_atividade(dados))
+    return next(a for a in _crm(s, p).atividades() if a["id"] == aid)
+
+
+@app.post("/api/crm/atividades/{aid}/concluir")
+def crm_concluir(aid: int, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    _crm_faz(s, p, lambda r: r.concluir_atividade(aid, bool(dados.get("feita", True))))
+    return {"ok": True}
+
+
+@app.put("/api/crm/etapas")
+def crm_etapas(dados: list[dict[str, Any]], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
+    return _crm_faz(s, p, lambda r: r.salvar_etapas(dados), "configurar", "crm_mudou_etapas")
+
+
+@app.post("/api/crm/motivos")
+def crm_motivo(dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
+    _crm_faz(s, p, lambda r: r.salvar_motivo(dados.get("nome", ""), int(dados.get("id") or 0) or None, bool(dados.get("ativo", True))), "configurar")
+    return _crm(s, p).motivos(todos=True)
+
+
+@app.post("/api/crm/campos")
+def crm_campo(dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
+    _crm_faz(s, p, lambda r: r.criar_campo(dados.get("entidade", ""), dados.get("nome", ""), dados.get("tipo", ""), dados.get("opcoes")),
+             "configurar", "crm_criou_campo")
+    return _crm(s, p).campos()
+
+
+@app.delete("/api/crm/campos/{cid}")
+def crm_tirar_campo(cid: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
+    _crm_faz(s, p, lambda r: r.remover_campo(cid), "configurar")
+    return _crm(s, p).campos()
+
+
+@app.post("/api/crm/importar/previa")
+async def crm_importar_previa(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)], arquivo: UploadFile = File(...)) -> dict:
+    """Sobe a planilha, propõe o mapeamento e mostra o que vai acontecer. Nada é gravado no CRM aqui."""
+    import secrets
+
+    from . import crm
+
+    r = _crm(s, p, "gerenciar")
+    suf = Path(arquivo.filename or "").suffix.lower()
+    if suf not in (".csv", ".xlsx"):
+        raise HTTPException(400, "use CSV ou Excel (.xlsx)")
+    conteudo = await arquivo.read(5 * 1024 * 1024 + 1)
+    if len(conteudo) > 5 * 1024 * 1024:
+        raise HTTPException(413, "planilha acima de 5 MB")
+    token = secrets.token_hex(8)
+    destino = p.pasta / "crm" / "importar" / f"{token}_{_dono_planilha(s)}{suf}"
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_bytes(conteudo)
+    try:
+        colunas, linhas = crm.ler_planilha(destino)
+        mapa = crm.propor_mapa(colunas, r.campos())
+        prev = crm.previa_importacao(r, linhas, mapa) if "nome" in mapa.values() else None
+    except crm.CrmInvalido as e:
+        destino.unlink(missing_ok=True)
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:  # noqa: BLE001  (planilha ilegível)
+        destino.unlink(missing_ok=True)
+        raise HTTPException(400, "não consegui ler a planilha; confira se é CSV ou Excel") from e
+    return {"token": destino.name, "colunas": colunas, "mapa": mapa, "alvos": crm.ALVOS, "previa": _sem_validos(prev)}
+
+
+def _sem_validos(prev: dict | None) -> dict | None:
+    return {k: v for k, v in prev.items() if k != "_validos"} if prev else None
+
+
+def _dono_planilha(s: Sessao) -> str:
+    """A planilha enviada só serve a quem enviou: o nome do arquivo leva um resumo do e-mail."""
+    import hashlib
+
+    return hashlib.sha256(s.email.encode()).hexdigest()[:10]
+
+
+def _planilha_crm(p: Plataforma, s: Sessao, token: str) -> Path:
+    nome = Path(token).name
+    arq = p.pasta / "crm" / "importar" / nome
+    if not re.fullmatch(rf"[0-9a-f]{{16}}_{_dono_planilha(s)}\.(csv|xlsx)", nome) or not arq.exists():
+        raise HTTPException(404, "envie a planilha de novo")
+    return arq
+
+
+@app.post("/api/crm/importar/{token}/previa")
+def crm_reprevia(token: str, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """Refaz a prévia com o mapeamento que a pessoa ajustou."""
+    from . import crm
+
+    r = _crm(s, p, "gerenciar")
+    try:
+        _, linhas = crm.ler_planilha(_planilha_crm(p, s, token))
+        return _sem_validos(crm.previa_importacao(r, linhas, dict(dados.get("mapa") or {}))) or {}
+    except crm.CrmInvalido as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/crm/importar/{token}")
+def crm_importar(token: str, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    from . import crm
+
+    arq = _planilha_crm(p, s, token)
+    _, linhas = crm.ler_planilha(arq)
+    out = _crm_faz(s, p, lambda r: crm.importar(r, linhas, dict(dados.get("mapa") or {})))
+    arq.unlink(missing_ok=True)
+    p.repo.registrar(s.email, "crm_importou_clientes", {"criados": out["criados"], "repetidos": out["n_repetidos"], "erros": out["n_erros"]})
+    return out
+
+
+@app.get("/api/crm/indicadores")
+def crm_prontos(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    from . import crm_fonte
+
+    _modulo(s, p, "indicadores", "ver")
+    _crm(s, p)
+    return {"prontos": crm_fonte.prontos(p.repo), "pode_ativar": modulos.MODULOS["indicadores"].pode(s.papel, "gerenciar")}
+
+
+@app.post("/api/crm/indicadores/{chave}")
+def crm_ativar(chave: str, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """Ativa com um clique um dos 4 indicadores prontos do CRM (conta na cota de indicadores)."""
+    from . import crm_fonte
+
+    _modulo(s, p, "indicadores", "gerenciar")
+    _crm(s, p)
+    try:
+        iid = crm_fonte.ativar(banco, cfg, s.tenant, p.repo, chave, s.email)
+    except modulos.CotaEsgotada as e:
+        raise HTTPException(429, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    p.repo.registrar(s.email, "ativou_indicador_crm", {"indicador": iid, "pronto": chave})
+    return {"id": iid, "prontos": crm_fonte.prontos(p.repo)}
 
 
 # ---- Resumo e alertas por e-mail (LST-66) -------------------------------------------------

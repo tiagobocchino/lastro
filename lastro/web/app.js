@@ -77,7 +77,7 @@ const ICONES = {
   mais: '<path d="M12 5v14M5 12h14"/>',
 };
 const icone = (n, cls = "ic") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n] || ""}</svg>`;
-const CURTOS = { configuracoes: "Ajustes" };  // rótulo da barra inferior do celular
+const CURTOS = { configuracoes: "Ajustes", crm: "CRM" };  // rótulo da barra inferior do celular
 const itemMenu = (m, atual = "") => `<a href="#${esc(m.id)}" data-rota="${esc(m.id)}"${m.id === atual ? ' aria-current="page"' : ""}>${icone(m.icone)}<span class="longo">${esc(m.nome)}</span><span class="curto">${esc(CURTOS[m.id] || m.nome)}</span></a>`;
 const pode = (modulo, acao) => Boolean(me?.modulos?.[modulo]?.includes(acao));
 const ROTAS = {
@@ -86,6 +86,7 @@ const ROTAS = {
   conectores: { lado: true, f: (saas) => telaConectores(saas) },
   bi: { lado: false, f: () => telaBIRota() },
   indicadores: { lado: false, f: (alvo) => telaIndicadores(alvo) },
+  crm: { lado: false, f: (sub) => telaCRM(sub) },
   configuracoes: { lado: true, f: (sub) => telaConfig(sub) },
   conta: { lado: false, f: () => telaMinhaConta() },
 };
@@ -1138,3 +1139,250 @@ async function telaIndicadores(alvo, aviso = "") {
   }
   if (alvo && /^\d+$/.test(String(alvo)) && $(`#ind-${alvo}`)) { $(`#ind-${alvo}`).classList.add("destaque"); $(`#ind-${alvo}`).scrollIntoView({ block: "center", behavior: suave() }); }
 }
+
+// ---- CRM e vendas (LST-67) ------------------------------------------------------------------------------
+let crmCfg = null;
+const SUBCRM = { funil: "Funil", clientes: "Clientes", atividades: "Atividades", importar: "Importar", ajustes: "Ajustes" };
+const reais = (v) => v == null ? "—" : `R$ ${(+v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const dataBR = (d) => d ? d.split("-").reverse().join("/") : "";
+const nomeDe = (email) => (crmCfg?.equipe || []).find((u) => u.email === email)?.nome || (email === crmCfg?.eu ? "você" : email);
+
+function campoCRM(c, valor, pre) {
+  const id = `${pre}-c${c.id}`, v = valor ?? "";
+  const entrada = c.tipo === "lista" ? `<select id="${id}" data-campo="${c.id}"><option value=""></option>${c.opcoes.map((o) => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`
+    : `<input id="${id}" data-campo="${c.id}" type="${c.tipo === "numero" ? "number" : c.tipo === "data" ? "date" : "text"}"${c.tipo === "numero" ? ' step="any" inputmode="decimal"' : ""} value="${esc(v)}">`;
+  return `<label for="${id}">${esc(c.nome)}${entrada}</label>`;
+}
+const lerCampos = (form) => Object.fromEntries([...form.querySelectorAll("[data-campo]")].map((x) => [x.dataset.campo, x.value]));
+const respCRM = (id, atual) => crmCfg.pode_configurar && crmCfg.equipe.length
+  ? `<label for="${id}">Responsável<select id="${id}">${crmCfg.equipe.map((u) => `<option value="${esc(u.email)}"${u.email === (atual || crmCfg.eu) ? " selected" : ""}>${esc(u.nome)}</option>`).join("")}</select></label>` : "";
+
+async function telaCRM(sub = "funil") {
+  let alvo = null;
+  if (typeof sub === "string" && sub.startsWith("cliente:")) { alvo = Number(sub.slice(8)); sub = "clientes"; }
+  if (!SUBCRM[sub]) sub = "funil";
+  try { crmCfg = await (await api("/api/crm")).json(); }
+  catch (err) { $("#painel").innerHTML = `<h1>CRM e vendas</h1><p class="erro-msg" role="alert">${esc(err.message)}</p>`; return; }
+  const abas = Object.entries(SUBCRM).filter(([k]) => k !== "ajustes" || crmCfg.pode_configurar);
+  const u = crmCfg.uso, c = crmCfg.cota;
+  $("#painel").innerHTML = `<div class="crm-topo"><h1>CRM e vendas</h1><p class="quem cota-crm">${u.crm_clientes} de ${c.crm_clientes} clientes · ${u.crm_oportunidades} de ${c.crm_oportunidades} oportunidades abertas na cota grátis${crmCfg.pode_configurar ? "" : " · você vê só o que é seu"}</p></div>
+    <nav class="abas-crm" aria-label="CRM">${abas.map(([k, v]) => `<button class="aba-crm" data-crm="${k}"${k === sub ? ' aria-current="page"' : ""}>${esc(v)}</button>`).join("")}</nav>
+    <p id="crm-msg" role="status" class="ok"></p><div id="crm"></div>`;
+  document.querySelectorAll("[data-crm]").forEach((b) => (b.onclick = () => ir("crm", b.dataset.crm)));
+  await ({ funil: crmFunil, clientes: () => crmClientes(alvo), atividades: crmAtividades, importar: crmImportar, ajustes: crmAjustes })[sub]();
+}
+
+function crmAviso(texto, erro = false) { const m = $("#crm-msg"); if (!m) return; m.className = erro ? "erro-msg" : "ok"; m.textContent = texto; }
+
+async function crmFunil() {
+  const [ops, clientes] = await Promise.all([(await api("/api/crm/oportunidades")).json(), (await api("/api/crm/clientes")).json()]);
+  const camposOp = crmCfg.campos.filter((x) => x.entidade === "oportunidade");
+  const nova = clientes.length ? `<details class="bloco novo-ind"${ops.length ? "" : " open"}><summary><b>${icone("mais")} nova oportunidade</b></summary>
+      <form id="f-op" class="duas-col" style="align-items:end;margin-top:12px">
+        <label for="o-cli">Cliente<select id="o-cli" required>${clientes.map((x) => `<option value="${x.id}">${esc(x.nome)}</option>`).join("")}</select></label>
+        <label for="o-tit">Título<input id="o-tit" required maxlength="200" placeholder="ex.: Contrato anual"></label>
+        <label for="o-val">Valor (R$)<input id="o-val" type="number" step="0.01" min="0" inputmode="decimal"></label>
+        <label for="o-prev">Previsão de fechamento<input id="o-prev" type="date"></label>
+        ${respCRM("o-resp")}${camposOp.map((x) => campoCRM(x, null, "o")).join("")}
+        <button class="btn" type="submit">criar oportunidade</button></form></details>`
+    : `<div class="vazio">${icone("funil", "ic-g")}<div><b>Comece pelos clientes.</b><p class="quem">A oportunidade é de um cliente. Cadastre um ou importe a sua planilha.</p><div class="linha-btn"><button class="btn" data-crm-ir="clientes">${icone("mais")}novo cliente</button><button class="btn sec" data-crm-ir="importar">importar planilha</button></div></div></div>`;
+  const col = (e) => {
+    const lista = ops.filter((o) => o.etapa_id === e.id), soma = lista.reduce((s, o) => s + (o.valor || 0), 0);
+    return `<section class="coluna-k tipo-${e.tipo}" data-etapa="${e.id}" aria-labelledby="k-${e.id}"><header><h2 id="k-${e.id}">${esc(e.nome)}</h2><span class="quem">${lista.length} · ${reais(soma)}</span></header>
+      <ul class="cartoes-k">${lista.map((o) => `<li class="cartao-k" draggable="true" data-op="${o.id}"><b>${esc(o.titulo)}</b><span class="quem">${esc(o.cliente || "")}</span>
+        <span class="valor-k">${reais(o.valor)}</span><span class="quem">${esc(nomeDe(o.responsavel))}${o.previsao ? ` · prev. ${dataBR(o.previsao)}` : ""}</span>
+        ${o.status === "perdida" && o.motivo_id ? `<span class="quem">motivo: ${esc((crmCfg.motivos.find((m) => m.id === o.motivo_id) || {}).nome || "")}</span>` : ""}
+        <label class="mover-k" for="mv-${o.id}"><span class="sr">mover ${esc(o.titulo)} para</span><select id="mv-${o.id}" data-mover="${o.id}">${crmCfg.etapas.map((x) => `<option value="${x.id}"${x.id === e.id ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></label></li>`).join("")}</ul></section>`;
+  };
+  $("#crm").innerHTML = nova + (clientes.length ? `<p class="quem dica-k">Arraste o cartão para outra etapa ou use a lista do cartão. Perdido pede o motivo.</p><div class="kanban" tabindex="0" aria-label="funil de vendas">${crmCfg.etapas.map(col).join("")}</div>` : "")
+    + `<dialog id="d-perda" aria-labelledby="t-perda"><form method="dialog" id="f-perda"><h2 id="t-perda">Por que perdemos?</h2>
+      <label for="p-mot">Motivo<select id="p-mot" required>${crmCfg.motivos.filter((m) => m.ativo !== false).map((m) => `<option value="${m.id}">${esc(m.nome)}</option>`).join("")}</select></label>
+      <label for="p-obs">Observação <small>(opcional)</small><textarea id="p-obs" rows="3" maxlength="500"></textarea></label>
+      <div class="linha-btn"><button class="btn" value="ok">marcar como perdida</button><button class="btn sec" value="cancelar" formnovalidate>cancelar</button></div></form></dialog>`;
+  document.querySelectorAll("[data-crm-ir]").forEach((b) => (b.onclick = () => ir("crm", b.dataset.crmIr)));
+  const mover = async (op, etapa) => {
+    const e = crmCfg.etapas.find((x) => x.id === etapa);
+    let extra = {};
+    if (e.tipo === "perdido") {
+      const d = $("#d-perda"); $("#f-perda").reset(); d.showModal();
+      const ok = await new Promise((res) => d.addEventListener("close", () => res(d.returnValue === "ok"), { once: true }));
+      if (!ok) return crmFunil();
+      extra = { motivo_id: Number($("#p-mot").value), motivo_obs: $("#p-obs").value };
+    }
+    try { await api(`/api/crm/oportunidades/${op}/mover`, { method: "POST", json: { etapa_id: etapa, ...extra } }); await crmFunil(); crmAviso(e.tipo === "ganho" ? "Ganhou! Os indicadores do CRM já foram recalculados." : `Movida para ${e.nome}.`); }
+    catch (err) { await crmFunil(); crmAviso(err.message, true); }
+  };
+  document.querySelectorAll("[data-mover]").forEach((s) => (s.onchange = () => mover(Number(s.dataset.mover), Number(s.value))));
+  document.querySelectorAll(".cartao-k").forEach((c) => (c.ondragstart = (ev) => { ev.dataTransfer.setData("text/plain", c.dataset.op); c.classList.add("arrastando"); }));
+  document.querySelectorAll(".coluna-k").forEach((col) => {
+    col.ondragover = (ev) => { ev.preventDefault(); col.classList.add("alvo-k"); };
+    col.ondragleave = () => col.classList.remove("alvo-k");
+    col.ondrop = (ev) => { ev.preventDefault(); col.classList.remove("alvo-k"); const op = Number(ev.dataTransfer.getData("text/plain")); if (op) mover(op, Number(col.dataset.etapa)); };
+  });
+  if ($("#f-op")) $("#f-op").onsubmit = async (ev) => {
+    ev.preventDefault(); const b = ev.submitter; if (b) b.disabled = true;
+    try {
+      await api("/api/crm/oportunidades", { method: "POST", json: { cliente_id: Number($("#o-cli").value), titulo: $("#o-tit").value, valor: $("#o-val").value,
+        previsao: $("#o-prev").value, responsavel: $("#o-resp")?.value, campos: lerCampos(ev.target) } });
+      await telaCRM("funil"); crmAviso("Oportunidade criada na primeira etapa.");
+    } catch (err) { crmAviso(err.message, true); if (b) b.disabled = false; }
+  };
+}
+
+function formCliente(c = {}) {
+  const camposCli = crmCfg.campos.filter((x) => x.entidade === "cliente");
+  return `<form id="f-cli" class="duas-col" style="align-items:end">
+    <label for="c-nome">Nome<input id="c-nome" required maxlength="200" value="${esc(c.nome)}"></label>
+    <label for="c-doc">CPF ou CNPJ <small>(opcional)</small><input id="c-doc" inputmode="numeric" maxlength="20" value="${esc(c.documento)}"></label>
+    <label for="c-email">E-mail<input id="c-email" type="email" value="${esc(c.email)}"></label>
+    <label for="c-tel">Telefone<input id="c-tel" type="tel" value="${esc(c.telefone)}"></label>
+    ${respCRM("c-resp", c.responsavel)}${camposCli.map((x) => campoCRM(x, (c.campos || {})[x.id], "c")).join("")}
+    <button class="btn" type="submit">${c.id ? "guardar" : "cadastrar cliente"}</button></form>`;
+}
+const dadosCliente = (f) => ({ nome: $("#c-nome").value, documento: $("#c-doc").value, email: $("#c-email").value, telefone: $("#c-tel").value,
+  responsavel: $("#c-resp")?.value, campos: lerCampos(f) });
+
+async function crmClientes(alvo = null, busca = "") {
+  if (alvo) return crmCliente(alvo);
+  const lista = await (await api(`/api/crm/clientes?busca=${encodeURIComponent(busca)}`)).json();
+  $("#crm").innerHTML = `<details class="bloco novo-ind"${lista.length || busca ? "" : " open"}><summary><b>${icone("mais")} novo cliente</b></summary><div style="margin-top:12px">${formCliente()}</div></details>
+    <form id="f-busca" class="busca-crm" role="search"><label for="c-busca" class="sr">buscar cliente</label><input id="c-busca" type="search" placeholder="buscar por nome, e-mail ou documento" value="${esc(busca)}"><button class="btn sec" type="submit">buscar</button></form>
+    ${lista.length ? `<ul class="lista-crm">${lista.map((x) => `<li><button class="item-crm" data-cli="${x.id}"><b>${esc(x.nome)}</b><span class="quem">${[x.email, x.telefone].filter(Boolean).map(esc).join(" · ") || "sem contato"}</span>
+        <span class="quem">${esc(nomeDe(x.responsavel))}${x.abertas ? ` · ${plural(x.abertas, "oportunidade aberta", "oportunidades abertas")}` : ""}</span></button></li>`).join("")}</ul>`
+      : `<p class="quem">${busca ? "Nenhum cliente encontrado." : "Nenhum cliente ainda. Cadastre acima ou importe a sua planilha."}</p>`}`;
+  $("#f-busca").onsubmit = (ev) => { ev.preventDefault(); crmClientes(null, $("#c-busca").value); };
+  document.querySelectorAll("[data-cli]").forEach((b) => (b.onclick = () => crmCliente(Number(b.dataset.cli))));
+  $("#f-cli").onsubmit = async (ev) => {
+    ev.preventDefault(); const b = ev.submitter; if (b) b.disabled = true;
+    const salvar = async (mesmo) => api("/api/crm/clientes", { method: "POST", json: { ...dadosCliente(ev.target), mesmo_assim: mesmo } });
+    try { const c = await (await salvar(false)).json(); await telaCRM(`cliente:${c.id}`); crmAviso("Cliente cadastrado."); }
+    catch (err) {
+      if (b) b.disabled = false;
+      if (/já existe/.test(err.message)) { crmAviso(`${err.message}. Clique em cadastrar de novo para gravar mesmo assim.`, true); if (b) { b.textContent = "cadastrar mesmo assim"; b.onclick = async (e2) => { e2.preventDefault(); b.disabled = true; try { const c = await (await salvar(true)).json(); await telaCRM(`cliente:${c.id}`); } catch (e3) { crmAviso(e3.message, true); b.disabled = false; } }; } }
+      else crmAviso(err.message, true);
+    }
+  };
+}
+
+async function crmCliente(id) {
+  let c;
+  try { c = await (await api(`/api/crm/clientes/${id}`)).json(); } catch (err) { crmAviso(err.message, true); return crmClientes(); }
+  const tipos = crmCfg.tipos_atividade;
+  $("#crm").innerHTML = `<button class="btn sec" id="b-voltar-cli">← clientes</button>
+    <h2>${esc(c.nome)}</h2><section class="bloco">${formCliente(c)}</section>
+    <h2>Contatos</h2><section class="bloco">${c.contatos.length ? `<ul class="lista-simples">${c.contatos.map((k) => `<li><span><b>${esc(k.nome)}</b>${k.cargo ? ` · ${esc(k.cargo)}` : ""}<br><span class="quem">${[k.email, k.telefone].filter(Boolean).map(esc).join(" · ")}</span></span><button class="btn sec" data-tirar="${k.id}" aria-label="remover ${esc(k.nome)}">remover</button></li>`).join("")}</ul>` : `<p class="quem">Nenhum contato.</p>`}
+      <form id="f-contato" class="duas-col" style="align-items:end"><label for="k-nome">Nome<input id="k-nome" required maxlength="200"></label><label for="k-cargo">Cargo<input id="k-cargo" maxlength="60"></label>
+        <label for="k-email">E-mail<input id="k-email" type="email"></label><label for="k-tel">Telefone<input id="k-tel" type="tel"></label><button class="btn sec" type="submit">adicionar contato</button></form></section>
+    <h2>Oportunidades</h2><section class="bloco">${c.oportunidades.length ? `<ul class="lista-simples">${c.oportunidades.map((o) => `<li><span><b>${esc(o.titulo)}</b><br><span class="quem">${esc((crmCfg.etapas.find((e) => e.id === o.etapa_id) || {}).nome || "")} · ${reais(o.valor)}</span></span></li>`).join("")}</ul>` : `<p class="quem">Nenhuma oportunidade.</p>`}<button class="btn sec" data-crm-ir="funil">ver o funil</button></section>
+    <h2>Atividades</h2><section class="bloco">${listaAtividades(c.atividades)}
+      <form id="f-ativ" class="duas-col" style="align-items:end"><label for="a-tipo">Tipo<select id="a-tipo">${Object.entries(tipos).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></label>
+        <label for="a-desc">O que fazer<input id="a-desc" required maxlength="300"></label><label for="a-prazo">Prazo<input id="a-prazo" type="date" required></label>
+        ${c.oportunidades.length ? `<label for="a-op">Oportunidade <small>(opcional)</small><select id="a-op"><option value="">—</option>${c.oportunidades.map((o) => `<option value="${o.id}">${esc(o.titulo)}</option>`).join("")}</select></label>` : ""}
+        <button class="btn sec" type="submit">agendar</button></form></section>`;
+  $("#b-voltar-cli").onclick = () => ir("crm", "clientes");
+  document.querySelectorAll("[data-crm-ir]").forEach((b) => (b.onclick = () => ir("crm", b.dataset.crmIr)));
+  ligarAtividades(() => crmCliente(id));
+  const enviar = async (fn, ok) => { try { await fn(); await crmCliente(id); crmAviso(ok); } catch (err) { crmAviso(err.message, true); } };
+  $("#f-cli").onsubmit = (ev) => { ev.preventDefault(); enviar(() => api(`/api/crm/clientes/${id}`, { method: "PUT", json: dadosCliente(ev.target) }), "Cliente guardado."); };
+  $("#f-contato").onsubmit = (ev) => { ev.preventDefault(); enviar(() => api(`/api/crm/clientes/${id}/contatos`, { method: "POST", json: { nome: $("#k-nome").value, cargo: $("#k-cargo").value, email: $("#k-email").value, telefone: $("#k-tel").value } }), "Contato adicionado."); };
+  document.querySelectorAll("[data-tirar]").forEach((b) => (b.onclick = () => enviar(() => api(`/api/crm/clientes/${id}/contatos/${b.dataset.tirar}`, { method: "DELETE" }), "Contato removido.")));
+  $("#f-ativ").onsubmit = (ev) => { ev.preventDefault(); enviar(() => api("/api/crm/atividades", { method: "POST", json: { tipo: $("#a-tipo").value, descricao: $("#a-desc").value, prazo: $("#a-prazo").value, cliente_id: id, oportunidade_id: $("#a-op")?.value || null } }), "Atividade agendada."); };
+}
+
+function listaAtividades(lista) {
+  const hoje = new Date().toLocaleDateString("sv-SE");
+  if (!lista.length) return `<p class="quem">Nenhuma atividade.</p>`;
+  return `<ul class="lista-simples atividades">${lista.map((a) => { const venc = !a.feita && a.prazo < hoje, eHoje = !a.feita && a.prazo === hoje;
+    return `<li class="${a.feita ? "feita" : venc ? "vencida" : ""}"><label class="linha-check" for="at-${a.id}"><input type="checkbox" id="at-${a.id}" data-ativ="${a.id}"${a.feita ? " checked" : ""}>
+      <span><b>${esc(crmCfg.tipos_atividade[a.tipo] || a.tipo)}</b>: ${esc(a.descricao)}<br><span class="quem">${esc(a.cliente || "")}${a.oportunidade ? ` · ${esc(a.oportunidade)}` : ""} · ${venc ? `<b class="venceu">venceu em ${dataBR(a.prazo)}</b>` : eHoje ? "<b>hoje</b>" : dataBR(a.prazo)}${crmCfg.pode_configurar ? ` · ${esc(nomeDe(a.responsavel))}` : ""}</span></span></label></li>`; }).join("")}</ul>`;
+}
+function ligarAtividades(depois) {
+  document.querySelectorAll("[data-ativ]").forEach((x) => (x.onchange = async () => {
+    try { await api(`/api/crm/atividades/${x.dataset.ativ}/concluir`, { method: "POST", json: { feita: x.checked } }); await depois(); crmAviso(x.checked ? "Feita." : "Reaberta."); }
+    catch (err) { crmAviso(err.message, true); }
+  }));
+}
+
+async function crmAtividades(todas = false) {
+  const lista = await (await api(`/api/crm/atividades?pendentes=${!todas}`)).json();
+  $("#crm").innerHTML = `<div class="linha-tit"><h2>${todas ? "Todas as atividades" : "Atividades pendentes"}</h2><button class="btn sec" id="b-todas">${todas ? "só as pendentes" : "ver as feitas também"}</button></div>
+    <section class="bloco">${listaAtividades(lista)}<p class="quem">Para agendar, abra o cliente. As vencidas e as de hoje também aparecem no seu Início.</p></section>`;
+  $("#b-todas").onclick = () => crmAtividades(!todas);
+  ligarAtividades(() => crmAtividades(todas));
+}
+
+async function crmImportar() {
+  $("#crm").innerHTML = `<section class="bloco"><h2 style="margin:0">Importar clientes de uma planilha</h2>
+    <p class="quem">CSV ou Excel, uma linha por cliente. O Lastro propõe qual coluna vira o quê, mostra o que vai acontecer e só grava quando você confirma. Repetidos (mesmo documento ou e-mail) ficam de fora.</p>
+    <form id="f-imp"><label class="arquivo" for="imp-arq"><input id="imp-arq" class="so-leitor" type="file" accept=".csv,.xlsx" required><span class="btn sec" aria-hidden="true">escolher planilha</span><span id="imp-nome" class="quem">nenhuma planilha escolhida</span></label><div class="linha-btn"><button class="btn" type="submit">ler a planilha</button></div></form></section><div id="imp"></div>`;
+  $("#imp-arq").onchange = () => { $("#imp-nome").textContent = $("#imp-arq").files[0]?.name || "nenhuma planilha escolhida"; };
+  $("#f-imp").onsubmit = async (ev) => {
+    ev.preventDefault(); const b = ev.submitter; if (b) b.disabled = true;
+    const fd = new FormData(); fd.append("arquivo", $("#imp-arq").files[0]);
+    try { mostrarPrevia(await (await api("/api/crm/importar/previa", { method: "POST", body: fd })).json()); }
+    catch (err) { crmAviso(err.message, true); } finally { if (b) b.disabled = false; }
+  };
+}
+
+function mostrarPrevia(r) {
+  const alvos = { ...r.alvos, ...Object.fromEntries(crmCfg.campos.filter((x) => x.entidade === "cliente").map((x) => [`campo:${x.id}`, `${x.nome} (campo)`])) };
+  const resumo = (p) => !p ? `<p class="erro-msg">Escolha qual coluna é o nome do cliente.</p>` : `<ul class="resumo-imp">
+      <li><b>${p.total}</b> ${p.total === 1 ? "linha" : "linhas"}</li><li><b>${p.cabem}</b> ${p.cabem === 1 ? "entra" : "entram"}${p.validos > p.cabem ? ` <span class="erro-msg">(${p.validos - p.cabem} não cabem na cota)</span>` : ""}</li>
+      <li><b>${p.n_repetidos}</b> ${p.n_repetidos === 1 ? "repetida fica" : "repetidas ficam"} de fora</li><li><b>${p.n_erros}</b> com erro ${p.n_erros === 1 ? "fica" : "ficam"} de fora</li></ul>
+      ${p.erros.length ? `<details><summary>ver os erros</summary><ul>${p.erros.map((e) => `<li>linha ${e.linha}: ${esc(e.motivo)}</li>`).join("")}</ul></details>` : ""}
+      ${p.amostra.length ? `<p class="quem">Primeiros que entram: ${p.amostra.map((x) => esc(x.nome)).join(", ")}</p>` : ""}`;
+  $("#imp").innerHTML = `<section class="bloco"><h2 style="margin:0">Cada coluna vira o quê?</h2><div class="duas-col">${r.colunas.map((col, i) => `<label for="map-${i}">${esc(col)}<select id="map-${i}" data-col="${esc(col)}"><option value="">não importar</option>
+      ${Object.entries(alvos).map(([k, v]) => `<option value="${esc(k)}"${r.mapa[col] === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`).join("")}</div>
+    <div id="imp-resumo" aria-live="polite">${resumo(r.previa)}</div><button class="btn" id="b-importar"${r.previa?.cabem ? "" : " disabled"}>importar ${r.previa?.cabem || 0} clientes</button></section>`;
+  const mapa = () => Object.fromEntries([...document.querySelectorAll("[data-col]")].filter((s) => s.value).map((s) => [s.dataset.col, s.value]));
+  document.querySelectorAll("[data-col]").forEach((s) => (s.onchange = async () => {
+    try { const p = await (await api(`/api/crm/importar/${r.token}/previa`, { method: "POST", json: { mapa: mapa() } })).json(); $("#imp-resumo").innerHTML = resumo(p); $("#b-importar").disabled = !p.cabem; $("#b-importar").textContent = `importar ${p.cabem} clientes`; }
+    catch (err) { $("#imp-resumo").innerHTML = `<p class="erro-msg">${esc(err.message)}</p>`; $("#b-importar").disabled = true; }
+  }));
+  $("#b-importar").onclick = async () => {
+    $("#b-importar").disabled = true;
+    try { const o = await (await api(`/api/crm/importar/${r.token}`, { method: "POST", json: { mapa: mapa() } })).json(); await telaCRM("clientes");
+      crmAviso(`${plural(o.criados, "cliente importado", "clientes importados")}. ${plural(o.n_repetidos, "repetido", "repetidos")} e ${plural(o.n_erros, "linha com erro", "linhas com erro")} ficaram de fora${o.fora_da_cota ? `; ${o.fora_da_cota} não couberam na cota` : ""}.`); }
+    catch (err) { crmAviso(err.message, true); $("#b-importar").disabled = false; }
+  };
+}
+
+async function crmAjustes() {
+  const pr = await (await api("/api/crm/indicadores")).json().catch(() => ({ prontos: [] }));
+  const abertas = crmCfg.etapas.filter((e) => e.tipo === "aberta"), finais = crmCfg.etapas.filter((e) => e.tipo !== "aberta");
+  $("#crm").innerHTML = `${pr.pode_ativar ? `<h2>Indicadores prontos</h2><section class="bloco"><p class="quem">Um clique e o número aparece em Indicadores, recalculado a cada mudança no CRM. Cada um conta na cota de indicadores.</p>
+      <ul class="lista-simples">${pr.prontos.map((p) => `<li><span><b>${esc(p.nome)}</b><br><span class="quem">${esc(p.descricao)}</span></span>${p.ativo ? `<small class="selo">ativo</small>` : `<button class="btn sec" data-pronto="${p.chave}">ativar</button>`}</li>`).join("")}</ul></section>` : ""}
+    <h2>Etapas do funil</h2><section class="bloco"><form id="f-etapas"><ol class="etapas-ed">${abertas.map((e, i) => linhaEtapa(e, i)).join("")}</ol>
+      <div class="linha-btn"><button class="btn sec" type="button" id="b-etapa">${icone("mais")}etapa</button></div>
+      <div class="finais-ed"><span class="quem">Colunas finais:</span>${finais.map((e) => `<label class="final-ed" for="et-f${e.id}"><span class="sr">nome da coluna ${esc(e.nome)}</span><input id="et-f${e.id}" data-final="${e.id}" value="${esc(e.nome)}" maxlength="40"></label>`).join("")}</div>
+      <button class="btn" type="submit">guardar o funil</button></form></section>
+    <h2>Motivos de perda</h2><section class="bloco"><ul class="lista-simples">${crmCfg.motivos.map((m) => `<li><span${m.ativo ? "" : ' class="quem"'}>${esc(m.nome)}${m.ativo ? "" : " (desligado)"}</span><button class="btn sec" data-motivo="${m.id}" data-nome="${esc(m.nome)}" data-ativo="${m.ativo ? 0 : 1}">${m.ativo ? "desligar" : "religar"}</button></li>`).join("")}</ul>
+      <form id="f-motivo" class="busca-crm"><label for="mo-nome" class="sr">novo motivo</label><input id="mo-nome" required maxlength="60" placeholder="novo motivo"><button class="btn sec" type="submit">adicionar</button></form></section>
+    <h2>Campos personalizados</h2><section class="bloco"><p class="quem">${crmCfg.campos.length} de ${crmCfg.max_campos}. Texto, número, data ou lista; aparecem no cadastro e viram coluna na fonte do CRM.</p>
+      ${crmCfg.campos.length ? `<ul class="lista-simples">${crmCfg.campos.map((c) => `<li><span><b>${esc(c.nome)}</b><br><span class="quem">${c.entidade === "cliente" ? "cliente" : "oportunidade"} · ${esc(crmCfg.tipos_campo[c.tipo])}${c.opcoes.length ? `: ${c.opcoes.map(esc).join(", ")}` : ""}</span></span><button class="btn sec" data-campo-x="${c.id}">remover</button></li>`).join("")}</ul>` : ""}
+      ${crmCfg.campos.length < crmCfg.max_campos ? `<form id="f-campo" class="duas-col" style="align-items:end"><label for="cp-ent">De<select id="cp-ent"><option value="cliente">cliente</option><option value="oportunidade">oportunidade</option></select></label>
+        <label for="cp-nome">Nome<input id="cp-nome" required maxlength="40" placeholder="ex.: Segmento"></label><label for="cp-tipo">Tipo<select id="cp-tipo">${Object.entries(crmCfg.tipos_campo).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></label>
+        <label for="cp-op">Opções da lista <small>(separe por vírgula)</small><input id="cp-op" placeholder="Varejo, Serviços"></label><button class="btn sec" type="submit">criar campo</button></form>` : ""}</section>`;
+  const enviar = async (fn, ok) => { try { await fn(); await telaCRM("ajustes"); crmAviso(ok); } catch (err) { crmAviso(err.message, true); } };
+  document.querySelectorAll("[data-pronto]").forEach((b) => (b.onclick = () => { b.disabled = true; enviar(() => api(`/api/crm/indicadores/${b.dataset.pronto}`, { method: "POST" }), "Indicador ativado: veja em Indicadores."); }));
+  const ligarEtapas = () => document.querySelectorAll("[data-sobe],[data-tira]").forEach((b) => (b.onclick = () => {
+    const li = b.closest("li");
+    if (b.dataset.tira !== undefined) li.remove(); else if (li.previousElementSibling) li.parentNode.insertBefore(li, li.previousElementSibling);
+  }));
+  ligarEtapas();
+  $("#b-etapa").onclick = () => { const ol = $(".etapas-ed"); ol.insertAdjacentHTML("beforeend", linhaEtapa({ id: "", nome: "" }, ol.children.length)); ligarEtapas(); ol.lastElementChild.querySelector("input").focus(); };
+  $("#f-etapas").onsubmit = (ev) => { ev.preventDefault();
+    const lista = [...document.querySelectorAll(".etapas-ed input")].map((x) => ({ id: x.dataset.id ? Number(x.dataset.id) : null, nome: x.value }))
+      .concat([...document.querySelectorAll("[data-final]")].map((x) => ({ id: Number(x.dataset.final), nome: x.value })));
+    enviar(() => api("/api/crm/etapas", { method: "PUT", json: lista }), "Funil guardado."); };
+  document.querySelectorAll("[data-motivo]").forEach((b) => (b.onclick = () => enviar(() => api("/api/crm/motivos", { method: "POST", json: { id: Number(b.dataset.motivo), nome: b.dataset.nome, ativo: b.dataset.ativo === "1" } }), "Motivo guardado.")));
+  $("#f-motivo").onsubmit = (ev) => { ev.preventDefault(); enviar(() => api("/api/crm/motivos", { method: "POST", json: { nome: $("#mo-nome").value } }), "Motivo adicionado."); };
+  document.querySelectorAll("[data-campo-x]").forEach((b) => (b.onclick = () => {
+    if (b.dataset.confirmar !== "1") { b.dataset.confirmar = "1"; b.textContent = "confirmar"; return; }
+    enviar(() => api(`/api/crm/campos/${b.dataset.campoX}`, { method: "DELETE" }), "Campo removido. Os valores antigos ficam guardados.");
+  }));
+  if ($("#f-campo")) $("#f-campo").onsubmit = (ev) => { ev.preventDefault();
+    enviar(() => api("/api/crm/campos", { method: "POST", json: { entidade: $("#cp-ent").value, nome: $("#cp-nome").value, tipo: $("#cp-tipo").value, opcoes: $("#cp-op").value.split(",").map((x) => x.trim()).filter(Boolean) } }), "Campo criado."); };
+}
+const linhaEtapa = (e, i) => `<li><label for="et-${i}-${e.id}"><span class="sr">nome da etapa ${i + 1}</span><input id="et-${i}-${e.id}" data-id="${e.id}" value="${esc(e.nome)}" required maxlength="40"></label>
+  <button type="button" class="btn sec" data-sobe aria-label="subir ${esc(e.nome) || "etapa"}">↑</button><button type="button" class="btn sec" data-tira aria-label="tirar ${esc(e.nome) || "etapa"}">✕</button></li>`;

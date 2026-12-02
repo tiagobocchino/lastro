@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS tenant_modulos (
   atualizado_em REAL NOT NULL, atualizado_por TEXT NOT NULL, PRIMARY KEY (tenant_id, modulo));
 CREATE TABLE IF NOT EXISTS indicadores (
   id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), nome TEXT NOT NULL, demanda_id INTEGER,
-  origem TEXT NOT NULL DEFAULT 'analise' CHECK (origem IN ('analise','modelo','livre')), fonte_id INTEGER, medida TEXT NOT NULL, periodo TEXT NOT NULL CHECK (periodo IN ('mes','total')), meta REAL,
+  origem TEXT NOT NULL DEFAULT 'analise' CHECK (origem IN ('analise','modelo','livre','crm')), fonte_id INTEGER, medida TEXT NOT NULL, periodo TEXT NOT NULL CHECK (periodo IN ('mes','total')), meta REAL,
   sentido TEXT NOT NULL DEFAULT 'maior' CHECK (sentido IN ('maior','menor')), ativo INTEGER NOT NULL DEFAULT 1,
   criado_por TEXT NOT NULL, criado_em REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS indicador_valores (
@@ -65,12 +65,38 @@ CREATE TABLE IF NOT EXISTS envios_email (
   tipo TEXT NOT NULL CHECK (tipo IN ('resumo','alerta')), chave TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('enviado','cota','falhou')));
 CREATE INDEX IF NOT EXISTS envios_email_dia ON envios_email (dia, status);
 CREATE INDEX IF NOT EXISTS envios_email_chave ON envios_email (tenant_id, email, chave);
+CREATE TABLE IF NOT EXISTS crm_etapas (
+  id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), nome TEXT NOT NULL, ordem INTEGER NOT NULL,
+  tipo TEXT NOT NULL CHECK (tipo IN ('aberta','ganho','perdido')));
+CREATE TABLE IF NOT EXISTS crm_motivos (id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), nome TEXT NOT NULL, ativo INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS crm_campos (
+  id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), entidade TEXT NOT NULL CHECK (entidade IN ('cliente','oportunidade')),
+  nome TEXT NOT NULL, tipo TEXT NOT NULL CHECK (tipo IN ('texto','numero','data','lista')), opcoes TEXT NOT NULL DEFAULT '[]', ativo INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS crm_clientes (
+  id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), nome TEXT NOT NULL, documento TEXT, email TEXT, telefone TEXT,
+  responsavel TEXT NOT NULL, campos TEXT NOT NULL DEFAULT '{}', criado_em REAL NOT NULL, criado_por TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS crm_contatos (
+  id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), cliente_id INTEGER NOT NULL REFERENCES crm_clientes(id),
+  nome TEXT NOT NULL, email TEXT, telefone TEXT, cargo TEXT);
+CREATE TABLE IF NOT EXISTS crm_oportunidades (
+  id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), cliente_id INTEGER NOT NULL REFERENCES crm_clientes(id),
+  titulo TEXT NOT NULL, valor REAL NOT NULL DEFAULT 0, etapa_id INTEGER NOT NULL REFERENCES crm_etapas(id), responsavel TEXT NOT NULL,
+  previsao TEXT, status TEXT NOT NULL CHECK (status IN ('aberta','ganha','perdida')), motivo_id INTEGER REFERENCES crm_motivos(id),
+  motivo_obs TEXT, fechada_em REAL, campos TEXT NOT NULL DEFAULT '{}', criado_em REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS crm_atividades (
+  id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), tipo TEXT NOT NULL CHECK (tipo IN ('ligacao','reuniao','tarefa')),
+  descricao TEXT NOT NULL, prazo TEXT NOT NULL, cliente_id INTEGER NOT NULL REFERENCES crm_clientes(id),
+  oportunidade_id INTEGER REFERENCES crm_oportunidades(id), responsavel TEXT NOT NULL, feita INTEGER NOT NULL DEFAULT 0,
+  feita_em REAL, criado_em REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS erros_api (
   id INTEGER PRIMARY KEY, em REAL NOT NULL, metodo TEXT NOT NULL, rota TEXT NOT NULL, status INTEGER NOT NULL, mensagem TEXT);
 CREATE TABLE IF NOT EXISTS metricas_api (
   hora REAL PRIMARY KEY, requisicoes INTEGER NOT NULL DEFAULT 0, erros_4xx INTEGER NOT NULL DEFAULT 0,
   erros_5xx INTEGER NOT NULL DEFAULT 0, latencia_ms INTEGER NOT NULL DEFAULT 0);
 """
+
+FONTES_CRM = ("crm_oportunidades", "crm_clientes")  # instantâneos do CRM (LST-67): não gastam a cota de fontes
+FONTES_CRM_SQL = "('crm_oportunidades','crm_clientes')"
 
 SQL_METRICA = (  # uma linha por hora (LST-26); o mesmo SQL serve ao SQLite e ao Postgres
     "INSERT INTO {t} (hora, requisicoes, erros_4xx, erros_5xx, latencia_ms) VALUES ({h}, 1, {p}, {p}, {p}) "
@@ -113,15 +139,17 @@ def conectar(caminho: Path) -> sqlite3.Connection:
         con.execute("ALTER TABLE usuarios ADD COLUMN trocar_senha INTEGER NOT NULL DEFAULT 0")
         con.commit()
     ind = {r["name"]: r for r in con.execute("PRAGMA table_info(indicadores)")}
-    if "origem" not in ind or ind["demanda_id"]["notnull"]:
+    sql_ind = con.execute("SELECT sql FROM sqlite_master WHERE name='indicadores'").fetchone()[0]
+    if "origem" not in ind or ind["demanda_id"]["notnull"] or "'crm'" not in sql_ind:
+        extra = ", origem, fonte_id" if "origem" in ind else ""  # do LST-65 para o LST-67 (origem 'crm'): mantém origem e fonte
         # Banco local criado no LST-64: demanda_id era obrigatório e não havia origem nem fonte (LST-65). O SQLite não
         # muda NOT NULL com ALTER: refaz a tabela com o esquema novo e copia as linhas (ids mantidos, histórico intacto).
         con.executescript(f"""
             PRAGMA foreign_keys=OFF;
             ALTER TABLE indicadores RENAME TO indicadores_lst64;
             {ESQUEMA[ESQUEMA.index("CREATE TABLE IF NOT EXISTS indicadores ("):ESQUEMA.index("CREATE TABLE IF NOT EXISTS indicador_valores")]}
-            INSERT INTO indicadores (id, tenant_id, nome, demanda_id, medida, periodo, meta, sentido, ativo, criado_por, criado_em)
-              SELECT id, tenant_id, nome, demanda_id, medida, periodo, meta, sentido, ativo, criado_por, criado_em FROM indicadores_lst64;
+            INSERT INTO indicadores (id, tenant_id, nome, demanda_id, medida, periodo, meta, sentido, ativo, criado_por, criado_em{extra})
+              SELECT id, tenant_id, nome, demanda_id, medida, periodo, meta, sentido, ativo, criado_por, criado_em{extra} FROM indicadores_lst64;
             DROP TABLE indicadores_lst64;
             PRAGMA foreign_keys=ON;
         """)
@@ -297,9 +325,11 @@ class Repo:
         """Uso da cota grátis, contado nas tabelas que já existem: análises abertas no mês corrente e fontes."""
         inicio = time.mktime(time.localtime()[:2] + (1, 0, 0, 0, 0, 0, -1))
         analises = self.con.execute("SELECT count(*) FROM demandas WHERE tenant_id=? AND criado_em >= ?", (self.tenant, inicio)).fetchone()[0]
-        fontes = self.con.execute("SELECT count(*) FROM fontes WHERE tenant_id=?", (self.tenant,)).fetchone()[0]
+        fontes = self.con.execute(f"SELECT count(*) FROM fontes WHERE tenant_id=? AND nome NOT IN {FONTES_CRM_SQL}", (self.tenant,)).fetchone()[0]
         ind = self.con.execute("SELECT count(*) FROM indicadores WHERE tenant_id=? AND ativo=1", (self.tenant,)).fetchone()[0]
-        return {"analises_mes": int(analises), "fontes": int(fontes), "indicadores": int(ind)}
+        cli = self.con.execute("SELECT count(*) FROM crm_clientes WHERE tenant_id=?", (self.tenant,)).fetchone()[0]
+        ops = self.con.execute("SELECT count(*) FROM crm_oportunidades WHERE tenant_id=? AND status='aberta'", (self.tenant,)).fetchone()[0]
+        return {"analises_mes": int(analises), "fontes": int(fontes), "indicadores": int(ind), "crm_clientes": int(cli), "crm_oportunidades": int(ops)}
 
     # ---- indicadores (LST-64) ---------------------------------------------------------------
     def indicadores(self) -> list[dict]:
@@ -508,6 +538,17 @@ class BancoSqlite:
     def retidos_por_cota(self, tenant: str, dia: str) -> int:
         return self.con.execute("SELECT count(DISTINCT envio) FROM envios_email WHERE tenant_id=? AND dia=? AND status='cota'",
                                 (tenant, dia)).fetchone()[0]
+
+    def crm(self, tenant: str, email: str, papel: str):  # noqa: ANN201  (CrmRepo; import tardio)
+        from .crm import CrmRepo
+
+        def executar(sql: str, params: tuple) -> list[dict]:
+            cur = self.con.execute(sql.replace("%s", "?"), params)
+            rows = [dict(r) for r in cur.fetchall()] if cur.description else []
+            self.con.commit()
+            return rows
+
+        return CrmRepo(executar, tenant, email, papel)
 
     def fechar(self) -> None:
         self.con.close()

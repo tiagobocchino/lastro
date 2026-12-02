@@ -14,8 +14,9 @@ def test_padrao_mantem_o_que_ja_existia_e_em_breve_nunca_liga():
     lig = modulos.ligados({})
     assert lig["analises"] and lig["conectores"] and lig["bi"] and lig["inicio"] and lig["configuracoes"]
     assert lig["indicadores"]  # LST-64: disponível e ligado por padrão
-    assert not any(lig[m] for m in ("crm", "tarefas", "financeiro"))  # em breve
-    assert modulos.ligados({"crm": True})["crm"] is False and modulos.ligados({"inicio": False})["inicio"] is True
+    assert not any(lig[m] for m in ("crm", "tarefas", "financeiro"))  # em breve; o CRM (LST-67) existe, mas começa desligado
+    assert modulos.ligados({"tarefas": True})["tarefas"] is False and modulos.ligados({"inicio": False})["inicio"] is True
+    assert modulos.ligados({"crm": True})["crm"] is True
     assert modulos.ligados({"bi": False})["bi"] is False
 
 
@@ -78,7 +79,7 @@ def test_admin_liga_e_desliga_modulo_e_a_api_respeita(portal):
     adm, ges = cab("admin@acme"), cab("gestor@acme")
     assert c.get("/api/modulos", headers=ges).status_code == 403  # só admin vê Configurações
     cat = {m["id"]: m for m in c.get("/api/modulos", headers=adm).json()["modulos"]}
-    assert cat["analises"]["ligado"] and cat["indicadores"]["ligado"] and cat["crm"]["estado"] == "em_breve" and cat["conectores"]["cotas"][0]["usado"] == 0
+    assert cat["analises"]["ligado"] and cat["indicadores"]["ligado"] and cat["tarefas"]["estado"] == "em_breve" and not cat["crm"]["ligado"] and cat["conectores"]["cotas"][0]["usado"] == 0
     fid = _csv(c, adm).json()["id"]
     assert c.put("/api/modulos/analises", headers=ges, json={"ligado": False}).status_code == 403
     assert c.put("/api/modulos/analises", headers=adm, json={"ligado": False}).status_code == 200
@@ -88,7 +89,7 @@ def test_admin_liga_e_desliga_modulo_e_a_api_respeita(portal):
     c.put("/api/modulos/analises", headers=adm, json={"ligado": True})
     assert c.post("/api/demandas", headers=ges, json={"pergunta": "Quanto cada vendedor vendeu?", "fontes": [fid]}).status_code == 200
     assert c.put("/api/modulos/inicio", headers=adm, json={"ligado": False}).status_code == 409  # essencial
-    assert c.put("/api/modulos/crm", headers=adm, json={"ligado": True}).status_code == 409  # em breve
+    assert c.put("/api/modulos/tarefas", headers=adm, json={"ligado": True}).status_code == 409  # em breve
     assert c.put("/api/modulos/nada", headers=adm, json={"ligado": True}).status_code == 404
     # a escolha de uma empresa não vaza para a outra
     c.put("/api/modulos/bi", headers=adm, json={"ligado": False})
