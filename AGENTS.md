@@ -10,6 +10,10 @@ Plataforma de agentes de análise de dados (Python, FastAPI, DuckDB, SQLite/Supa
 4. **Contexto por busca.** Agente recebe o índice da Caixa e busca; não carrega o acervo no prompt.
 5. **Grátis por padrão.** Recurso pago entra com a conta do cliente.
 6. **Tenant em tudo.** Toda tabela tem `tenant_id`; todo acesso passa por `Repo(con, tenant)` local ou RLS no Supabase.
+7. **Conta logada conferida antes de agir.** Antes de usar Jira, Supabase, Render, GitHub, Google ou qualquer conector, confirme em qual conta, site ou projeto ele está (ex.: `atlassianUserInfo`, `project_id` do Supabase, `git remote -v`).
+8. **Nada se apaga fora do Lastro.** Nunca apague nada de outro sistema ou projeto do Tiago. No próprio Lastro, apagar (linha, usuário, arquivo, card, branch, recurso) só com confirmação explícita do Tiago antes.
+9. **Aprovou, atualizou.** Quando o Tiago aprovar uma entrega ou uma mudança, atualize na hora o Jira, o espelho em `shared-docs/board/`, o `card.md` e a documentação tocada.
+10. **Índice, Caixa, agentes e skills primeiro.** Antes de qualquer tarefa, consulte o índice de memória (`docs/memory/README.md`), a Caixa (`uv run lastro buscar`), as skills e os agentes de `.claude/`. Delegue a agentes de contexto isolado o que for leitura ampla: economiza tokens e evita alucinação.
 
 ## Fluxo de trabalho
 
