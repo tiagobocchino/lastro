@@ -4,9 +4,9 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** feito (02/12)
 
-- [ ] Card verde sai 0 e marca todos PASS
-- [ ] Prova que falha registra motivo e incrementa tentativas
-- [ ] Diff que altera teste existente vira FAIL de integridade
-- [ ] Checagem com segredo na saída sai mascarada
+- [x] Card verde sai 0 e marca todos PASS
+- [x] Prova que falha registra motivo e incrementa tentativas
+- [x] Diff que altera teste existente vira FAIL de integridade
+- [x] Checagem com segredo na saída sai mascarada

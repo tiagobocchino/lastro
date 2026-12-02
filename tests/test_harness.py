@@ -206,3 +206,80 @@ def test_replanejar_preserva_o_que_nao_mudou(repo: Path):
     c = _plano(repo)
     assert (c[0]["passa"], c[0]["tentativas"]) == (True, 1)  # inalterado: mantém
     assert (c[1]["passa"], c[1]["tentativas"], c[1]["ultimo_motivo"]) == (False, 0, None)  # prova mudou: volta a zero
+
+
+# ---- T03: portão (PASS|FAIL, única fonte de verdade de `passa`) ------------------------------------------------------
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
+
+
+@pytest.fixture
+def repo_portao(repo: Path) -> Path:
+    """Repo com main commitada (um teste existente), card com 2 critérios e branch LST-97."""
+    _escrever(repo, "harness.yaml", "base: main\nportao:\n  checagens:\n    - nome: unitarios\n      cmd: python -c \"print('ok')\"\n")
+    _escrever(repo, "tests/test_existente.py", "def test_a():\n    assert True\n")
+    _escrever(repo, "shared-docs/board/2-em-andamento/LST-97-soma/card.md", """---
+chave: LST-97
+secao: NUC
+---
+
+# Somar
+
+## Critérios de aceite
+
+- [ ] arquivo soma existe · prova: `python -c "import pathlib,sys; sys.exit(0 if pathlib.Path('soma.txt').exists() else 1)"`
+- [ ] sempre passa · prova: `python -c "print('beleza')"`
+""")
+    _git(repo, "checkout", "-q", "-b", "main")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "base")
+    _git(repo, "checkout", "-q", "-b", "LST-97")
+    assert harness(repo, "planejar", "LST-97").returncode == 0
+    return repo
+
+
+def test_portao_falha_registra_motivo_e_tentativa(repo_portao: Path):
+    r = harness(repo_portao, "portao", "LST-97")
+    assert r.returncode == 1
+    assert "PASS unitarios" in r.stdout and "FAIL C01" in r.stdout and "PASS C02" in r.stdout
+    c = _plano(repo_portao)
+    assert (c[0]["passa"], c[0]["tentativas"]) == (False, 1) and c[0]["ultimo_motivo"]
+    assert (c[1]["passa"], c[1]["tentativas"]) == (True, 0)
+    harness(repo_portao, "portao", "LST-97")
+    assert _plano(repo_portao)[0]["tentativas"] == 2  # falha seguida soma
+
+
+def test_portao_verde_sai_zero_e_zera_tentativas(repo_portao: Path):
+    harness(repo_portao, "portao", "LST-97")
+    (repo_portao / "soma.txt").write_text("1", encoding="utf-8")
+    r = harness(repo_portao, "portao", "LST-97")
+    assert r.returncode == 0, r.stdout
+    assert all(x["passa"] and x["tentativas"] == 0 for x in _plano(repo_portao))
+    assert "FAIL" not in r.stdout
+
+
+def test_portao_acusa_teste_existente_alterado(repo_portao: Path):
+    (repo_portao / "soma.txt").write_text("1", encoding="utf-8")
+    (repo_portao / "tests/test_existente.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
+    _escrever(repo_portao, "tests/test_novo.py", "def test_b():\n    assert True\n")  # teste novo pode
+    r = harness(repo_portao, "portao", "LST-97")
+    assert r.returncode == 1
+    assert "FAIL integridade" in r.stdout and "tests/test_existente.py" in r.stdout and "test_novo" not in r.stdout
+    card = repo_portao / "shared-docs/board/2-em-andamento/LST-97-soma/card.md"
+    card.write_text(card.read_text(encoding="utf-8").replace("secao: NUC", "secao: NUC\npode_alterar: [tests/test_existente.py]"), encoding="utf-8")
+    assert harness(repo_portao, "portao", "LST-97").returncode == 0  # o card liberou
+
+
+def test_portao_mascara_segredo_na_saida(repo_portao: Path):
+    _escrever(repo_portao, "harness.yaml", "base: main\nportao:\n  checagens:\n    - nome: vaza\n"
+              "      cmd: python -c \"import sys; print('chave AIzaSyFALSA0123456789abcdefghij token ghp_abcdefghij1234567890'); sys.exit(1)\"\n")
+    r = harness(repo_portao, "portao", "LST-97")
+    texto = r.stdout + (repo_portao / "shared-docs/board/2-em-andamento/LST-97-soma/criterios.json").read_text(encoding="utf-8")
+    assert "FAIL vaza" in r.stdout
+    assert "AIzaSy" not in texto and "ghp_abc" not in texto and "[segredo]" in r.stdout
+
+
+def test_portao_sem_plano_pede_planejar(repo: Path):
+    r = harness(repo, "portao", "LST-99")
+    assert r.returncode == 2 and "planejar" in r.stderr

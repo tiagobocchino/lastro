@@ -1,0 +1,9 @@
+# Harness de desenvolvimento (LST-70, ADR 0013). O portão roda isto e as provas de cada critério do card.
+base: main
+portao:
+  tempo_max_s: 900
+  checagens:
+    - nome: pytest
+      cmd: uv run pytest -q
+    - nome: ruff
+      cmd: uv run ruff check {alterados_py}   # só os .py alterados: api.py tem achados antigos fora do escopo dos cards

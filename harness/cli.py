@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .card import CardNaoEncontrado, abrir
 from .planejar import PlanoRecusado, planejar
+from .portao import SemPlano, portao
 from .rotear import rotear
 
 
@@ -19,6 +20,8 @@ def main(argv: list[str]) -> int:
     r.add_argument("card")
     pl = sub.add_parser("planejar", help="critérios de aceite do card viram criterios.json, cada um com a prova")
     pl.add_argument("card")
+    po = sub.add_parser("portao", help="roda checagens e provas, escreve PASS|FAIL e atualiza criterios.json (sai 0 só com tudo PASS)")
+    po.add_argument("card")
     a = p.parse_args(argv)
     raiz = Path(a.raiz).resolve()
     try:
@@ -26,7 +29,11 @@ def main(argv: list[str]) -> int:
             print(rotear(raiz, a.card).resumo())
         elif a.cmd == "planejar":
             print(planejar(abrir(raiz, a.card)).resumo())
-    except (CardNaoEncontrado, PlanoRecusado) as e:
+        elif a.cmd == "portao":
+            res = portao(raiz, abrir(raiz, a.card))
+            print("\n".join(res.linhas))
+            return 0 if res.ok else 1
+    except (CardNaoEncontrado, PlanoRecusado, SemPlano) as e:
         print(f"erro: {e}", file=sys.stderr)
         return 2
     return 0
