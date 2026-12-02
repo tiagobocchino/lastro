@@ -396,3 +396,7 @@ def test_pergunte_avisa_quando_o_gemini_cai(api_aprovada, monkeypatch, caplog):
     assert "Gemini gratuito" not in r["aviso_modelo"] and "palavras-chave" in r["aviso_modelo"]
     log = caplog.text
     assert "RuntimeError" in log and "has no access" in log and "AIzaSyFALSA" not in log
+    assert "motivo_llm" not in r  # o motivo não vai à tela; vai ao rastro, sem a chave
+    ev = c.get(f"/api/demandas/{did}", headers=rui).json()
+    rastro = [e for e in ev.get("eventos", ev.get("rastro", [])) if e.get("acao") == "pergunte"]
+    assert rastro and "has no access" in str(rastro[-1]) and "AIzaSyFALSA" not in str(rastro[-1])

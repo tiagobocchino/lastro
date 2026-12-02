@@ -174,6 +174,7 @@ class Plano:
     grafico: Literal["numero", "barras", "linha", "pizza"] = "barras"
     titulo: str = ""
     avisos: list[str] = field(default_factory=list)
+    motivo_llm: str | None = None  # por que o modelo caiu (vai ao rastro e ao log, nunca à tela nem com a chave)
 
 
 class PlanoInvalido(ValueError):
@@ -311,10 +312,12 @@ def interpretar(pergunta: str, cat: dict[str, dict[str, Any]], llm: Any | None) 
         logging.getLogger("lastro.rapido").warning("LLM indisponível (%s: %s); usando palavras-chave", type(e).__name__, motivo)
         p = interpretar_simples(pergunta, cat)
         p.avisos.append("O Gemini não respondeu agora; interpretei o pedido por palavras-chave.")
+        p.motivo_llm = f"{type(e).__name__}: {motivo}"
         return p
 
 
 def modelo_gemini(chave: str, modelo: str = MODELO_GEMINI) -> Any:
     from langchain_google_genai import ChatGoogleGenerativeAI
 
-    return ChatGoogleGenerativeAI(model=modelo, google_api_key=chave, temperature=0)
+    # Uma nova tentativa e 20 s de limite: com cota estourada, a biblioteca tentava 6 vezes e o pedido levava 1 minuto.
+    return ChatGoogleGenerativeAI(model=modelo, google_api_key=chave, temperature=0, max_retries=1, timeout=20)

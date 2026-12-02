@@ -1304,8 +1304,9 @@ def pergunte(did: int, dados: Pergunta, s: Annotated[Sessao, Depends(sessao)], p
         r = pg.responder(did, gold, cat, dados.pergunta, proprio.get("chave") or None, proprio.get("modelo") or None)
     except nucleo.PlanoInvalido as e:
         raise HTTPException(400, str(e)) from e
+    motivo = r.pop("motivo_llm", None)  # o motivo da queda do modelo fica no rastro, não na tela
     p.repo.registrar("analista", "pergunte", {"pergunta": dados.pergunta[:300], "titulo": r["titulo"], "interpretado_por": r["origem"],
-                                             "pedido_por": s.email}, did)
+                                             "pedido_por": s.email, **({"motivo_llm": motivo} if motivo else {})}, did)
     return r
 
 

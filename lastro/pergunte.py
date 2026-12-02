@@ -73,6 +73,6 @@ def responder(did: int, gold: Path, cat_demanda: dict, pergunta: str, chave_clie
         q, _ = nucleo.sql(plano)
         return {"titulo": plano.titulo, "grafico": plano.grafico, "por_mes": plano.por_mes, "dimensao": plano.dimensao,
                 "agregacao": plano.agregacao, "colunas": colunas, "linhas": [list(r) for r in linhas], "avisos": plano.avisos,
-                "sql": q, "origem": origem, "aviso_modelo": aviso}
+                "sql": q, "origem": origem, "aviso_modelo": aviso, "motivo_llm": plano.motivo_llm}
     finally:
         con.close()
