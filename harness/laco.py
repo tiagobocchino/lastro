@@ -7,7 +7,7 @@ Cada volta escolhe o primeiro critério sem PASS cujas dependências já passara
 `rota.json`, do critério e do fim de `progresso.md`, chama o construtor (padrão `claude -p`, trocável no
 `harness.yaml`), roda o portão, grava uma linha em `progresso.md` e commita na branch do card, nunca na base.
 
-Para em: tudo PASS (em-qa-pronto, sai 0); ou bloqueado (sai 1) por teto de voltas, falhas seguidas no mesmo
+Para em: tudo PASS e avaliador aprovou (em-qa, sai 0; reprovou devolve critérios e o laço segue); ou bloqueado (sai 1) por teto de voltas, falhas seguidas no mesmo
 critério, volta sem progresso (diff vazio e a mesma falha de antes), integridade violada ou checagens gerais
 vermelhas com todos os critérios em PASS. Bloqueado marca o card (`bloqueado:` no frontmatter + seção) e avisa o Jira.
 Para retomar: resolver o motivo, tirar `bloqueado:` do card e rodar de novo; o progresso continua do disco.
@@ -25,7 +25,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from .card import Card, abrir
+from .avaliar import avaliar, em_qa, pasta_testes
+from .card import Card, abrir, definir_status
 from .planejar import ARQUIVO, planejar
 from .portao import _git, config, mascarar, portao
 from .rotear import rotear
@@ -35,6 +36,8 @@ ESTADO = ("rota.json", ARQUIVO, PROGRESSO)  # escritos pelo próprio harness: n�
 LACO_PADRAO = {"voltas_max": 8, "falhas_max": 3, "paralelo": 3}
 CONSTRUTOR_PADRAO = "claude -p --output-format json --permission-mode acceptEdits"
 CABECALHO = "| hora | volta | critério | agente | resultado | tokens | duração |\n|---|---|---|---|---|---|---|\n"
+COLUNA_BLOQUEADO = "4-bloqueado"
+COLUNA_ANDAMENTO = "2-em-andamento"
 LINHA = re.compile(r"^\| \d{4}-\d\d-\d\d")
 
 
@@ -44,7 +47,7 @@ class LacoRecusado(RuntimeError):
 
 @dataclass
 class Fim:
-    situacao: str  # "em-qa-pronto" | "bloqueado"
+    situacao: str  # "em-qa" | "bloqueado"
     motivo: str
     voltas: int
     avisos: list[str]
@@ -226,6 +229,14 @@ def _remover_worktree(raiz: Path, pasta: Path) -> None:
     subprocess.run(["git", "-C", str(raiz), "worktree", "prune"], capture_output=True, check=False)
 
 
+def _mover(raiz: Path, card: Card, coluna: str) -> Path:
+    destino = raiz / "shared-docs" / "board" / coluna / card.pasta.name
+    if card.pasta != destino:
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        card.pasta.rename(destino)
+    return destino
+
+
 def _bloquear(raiz: Path, card: Card, motivo: str, jira_cmd: str | None) -> list[str]:
     """Board e Jira juntos: frontmatter `bloqueado:` + seção no card; o Jira recebe o rótulo pelo comando configurado."""
     motivo = mascarar(motivo)
@@ -237,7 +248,8 @@ def _bloquear(raiz: Path, card: Card, motivo: str, jira_cmd: str | None) -> list
         fm = re.sub(r"^bloqueado:.*\n", "", fm, flags=re.MULTILINE)
         texto = f"---{fm.rstrip()}\nbloqueado: {valor}\n---{corpo}"
     texto = texto.rstrip() + f"\n\n## Bloqueado pelo harness ({datetime.now():%d/%m %H:%M})\n\n{motivo}\n"
-    arq.write_text(texto, encoding="utf-8")
+    arq.write_text(definir_status(texto, "bloqueado"), encoding="utf-8")
+    _mover(raiz, card, COLUNA_BLOQUEADO)
     if not jira_cmd:
         return ["Jira: pendente (sem `jira.cmd` no harness.yaml); só o board foi marcado"]
     p = subprocess.run(jira_cmd, shell=True, cwd=raiz, capture_output=True, text=True, check=False, timeout=120,
@@ -259,6 +271,10 @@ def laco(raiz: Path, chave: str) -> Fim:
     card = abrir(raiz, chave)
     if card.meta.get("bloqueado"):
         raise LacoRecusado(f"{chave} está bloqueado: {card.meta['bloqueado']}. Resolva e tire `bloqueado:` do card para retomar.")
+    if card.pasta.parent.name in (COLUNA_BLOQUEADO, "0-backlog", "1-a-fazer"):  # desbloqueado ou começando: volta ao andamento
+        destino = _mover(raiz, card, COLUNA_ANDAMENTO)
+        (destino / "card.md").write_text(definir_status((destino / "card.md").read_text(encoding="utf-8"), "em-andamento"), encoding="utf-8")
+        card = abrir(raiz, chave)
     rota = json.loads((card.pasta / "rota.json").read_text(encoding="utf-8")) if (card.pasta / "rota.json").exists() else rotear(raiz, chave).dados
     if not (card.pasta / ARQUIVO).exists():
         planejar(card)
@@ -266,16 +282,30 @@ def laco(raiz: Path, chave: str) -> Fim:
     agente = (rota.get("agente") or {}).get("nome") or "-"
 
     def parar(motivo: str) -> Fim:
+        voltas = _voltas(progresso)
         avisos = _bloquear(raiz, card, motivo, jira_cmd)
         _commitar(raiz, chave, base, f"{chave}: bloqueado pelo harness")
-        return Fim("bloqueado", mascarar(motivo), _voltas(progresso), avisos)
+        return Fim("bloqueado", mascarar(motivo), voltas, avisos)
 
     while True:
         criterios = json.loads((card.pasta / ARQUIVO).read_text(encoding="utf-8"))
         prontos = _prontos(criterios)
         if not prontos:
-            if all(c["passa"] for c in criterios):
-                return Fim("em-qa-pronto", "todos os critérios em PASS no portão", _voltas(progresso), [])
+            if all(c["passa"] for c in criterios):  # portão verde: o avaliador de contexto novo decide
+                aval = avaliar(raiz, card)
+                if aval.erro:
+                    return parar(aval.erro)
+                if not aval.aprovado:
+                    _commitar(raiz, chave, base, f"{chave}: avaliador {aval.motivo}; devolvidos {', '.join(aval.devolvidos)}")
+                    criterios = json.loads((card.pasta / ARQUIVO).read_text(encoding="utf-8"))
+                    cheio = next((c for c in criterios if c.get("devolucoes", 0) >= regras["falhas_max"]), None)
+                    if cheio:
+                        return parar(f"{cheio['id']} devolvido {cheio['devolucoes']} vezes pelo avaliador: {cheio['ultimo_motivo']}")
+                    continue
+                voltas = _voltas(progresso)
+                card, avisos = em_qa(raiz, card, pasta_testes(raiz, chave) / "relatorio.docx", jira_cmd)
+                _commitar(raiz, chave, base, f"{chave}: aprovado pelo avaliador, em-qa")
+                return Fim("em-qa", aval.motivo, voltas, aval.avisos + avisos)
             return parar("nenhum critério pode andar: as dependências que faltam não passam (ciclo ou critério travado)")
         sobra = regras["voltas_max"] - _voltas(progresso)
         if sobra <= 0:

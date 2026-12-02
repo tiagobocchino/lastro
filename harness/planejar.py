@@ -67,6 +67,7 @@ def planejar(card: Card) -> Plano:
     for c in novos:  # mesmo texto e mesma prova: o que o portão já decidiu continua valendo
         a = antigos.get(c["id"])
         if a and a.get("texto") == c["texto"] and a.get("prova") == c["prova"]:
-            c.update(passa=a.get("passa", False), tentativas=a.get("tentativas", 0), ultimo_motivo=a.get("ultimo_motivo"))
+            c.update(passa=a.get("passa", False), tentativas=a.get("tentativas", 0), ultimo_motivo=a.get("ultimo_motivo"),
+                     devolucoes=a.get("devolucoes", 0))
     arq.write_text(json.dumps(novos, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return Plano(card, novos)

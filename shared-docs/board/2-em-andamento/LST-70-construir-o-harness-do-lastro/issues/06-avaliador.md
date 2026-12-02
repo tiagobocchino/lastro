@@ -4,7 +4,7 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** feito (02/12)
 
 - [ ] Avaliador falso que reprova devolve o critério e o laço retoma
 - [ ] Avaliador que aprova gera o .docx, anexa (Jira falso) e põe em-qa

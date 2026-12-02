@@ -39,6 +39,16 @@ class Card:
         return re.sub(r"- \[[ x]\]", " ", texto)
 
 
+def definir_status(texto: str, status: str) -> str:
+    """Troca (ou cria) `status:` no frontmatter do card.md; o status espelha a coluna do board."""
+    if re.search(r"^status:.*$", texto, flags=re.MULTILINE):
+        return re.sub(r"^status:.*$", f"status: {status}", texto, count=1, flags=re.MULTILINE)
+    if texto.startswith("---"):
+        _, fm, corpo = texto.split("---", 2)
+        return f"---{fm.rstrip()}\nstatus: {status}\n---{corpo}"
+    return texto
+
+
 def abrir(raiz: Path, chave: str) -> Card:
     achados = sorted((raiz / "shared-docs" / "board").glob(f"*/{chave}-*/card.md"))
     if not achados:

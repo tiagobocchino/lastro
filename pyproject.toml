@@ -26,7 +26,7 @@ llm = ["langchain-core>=0.3", "langchain-google-genai>=2.0"]  # "Pergunte" dentr
 
 # Instalado sozinho por `uv run` (o harness e o portão usam `uv run pytest`); o Dockerfile usa --no-dev e não leva.
 [dependency-groups]
-dev = ["lastro[dev,rapido,llm]", "ruff>=0.8"]
+dev = ["lastro[dev,rapido,llm]", "ruff>=0.8", "python-docx>=1.1"]
 
 [project.scripts]
 lastro = "lastro.cli:main"

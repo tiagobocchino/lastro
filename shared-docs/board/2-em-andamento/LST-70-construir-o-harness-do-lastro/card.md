@@ -34,3 +34,10 @@ especialista: engenheiro-backend
   - **Juiz final:** depois da rodada, o portão roda de novo na branch.
   - **Limpeza:** o laço não cria nenhuma branch temporária, e os worktrees são removidos ao fim da rodada, mesmo com erro.
   - **Teto:** cada critério rodado conta 1 volta.
+- **T06 feito:** avaliador (`uv run python -m harness avaliar LST-n`, também chamado pelo laço quando o portão dá tudo PASS).
+  - **O que ele recebe:** um `claude -p` novo (trocável em `avaliador.cmd`), com só o card, o relatório anterior e o endereço da aplicação (`aplicacao.url`). Ele escreve `docs/testes/LST-n/relatorio.json`, e o `vinculo` de cada caso aponta os critérios.
+  - **Reprovou:** os critérios ligados ao caso que falhou voltam ao laço com o motivo, e a devolução é contada. Com 3 devoluções o card fica bloqueado.
+  - **Aprovou:** gera o `.docx`, anexa pelo `jira.cmd` (rótulo em-qa) e move o card para `3-em-revisao`.
+  - **Regra:** se o avaliador mexer fora do relatório, o card é bloqueado.
+  - **Coluna de bloqueio:** bloquear agora move o card para `4-bloqueado`. Ao retomar, o laço o devolve a `2-em-andamento`.
+  - **Dependência nova:** `python-docx` entrou no grupo dev.
