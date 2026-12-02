@@ -1,6 +1,7 @@
 """LST-54: relatórios Python rápidos com agente LangChain (LLM falsa no teste; nenhum dado vai para a LLM)."""
 
 import io
+import json
 
 import pandas as pd
 import pytest
@@ -66,6 +67,8 @@ def test_interpretacao_simples_sem_llm(con):
     cat = n.catalogo(con)
     p = n.interpretar_simples("Quanto vendemos por região ao longo dos meses?", cat)
     assert (p.tabela, p.dimensao, p.por_mes, p.grafico) == ("painel_15_quanto_cada_vendedor_vendeu", "projeto_regiao", True, "linha")
+    p = n.interpretar_simples("Quanto cada estado vendeu por mês?", cat)  # "quanto" é valor; "quantos" é contagem (QA do LST-57)
+    assert (p.agregacao, p.medida, p.dimensao, p.por_mes) == ("soma", "valores_produtos", "projeto_estado", True)
     p = n.interpretar_simples("Quantos funcionários por setor?", cat)
     assert (p.tabela, p.agregacao, p.dimensao) == ("painel_18_quantos_funcionarios_ativos", "contagem", "setor_nome")
 
@@ -219,3 +222,29 @@ def test_gemini_fora_do_ar_cai_nas_palavras_chave_com_aviso(con):
     p = n.interpretar("vendas por região", cat, Desligado())
     assert p.dimensao == "projeto_regiao" and any("palavras-chave" in a for a in p.avisos)
     assert n.MODELO_GEMINI == "gemini-flash-latest"
+
+
+def test_os_n_maiores_e_os_n_menores(con):
+    """LST-57 (QA em produção): o título dizia 'Top 5' e o gráfico mostrava 7. O plano agora leva limite e ordem."""
+    from langchain_core.language_models.fake_chat_models import FakeListChatModel
+
+    cat = n.catalogo(con)
+    t = "painel_15_quanto_cada_vendedor_vendeu"
+    p = n.validar(n.Plano(tabela=t, medida="valores_produtos", dimensao="projeto_estado", limite=2), cat)
+    assert n.executar(con, p)[1] == [("SP", 200.0), ("PR", 105.5)]
+    p = n.validar(n.Plano(tabela=t, medida="valores_produtos", dimensao="projeto_estado", limite=2, ordem="asc"), cat)
+    assert n.executar(con, p)[1] == [("PA", 10.0), (None, 25.0)]
+    for ruim in (0, -3, "5; drop", 10**6):  # limite fora da faixa não entra no SQL
+        assert n.validar(n.Plano(tabela=t, medida="valores_produtos", dimensao="projeto_estado", limite=ruim, ordem="x"), cat).limite in (None, 50)
+    assert "drop" not in n.sql(n.validar(n.Plano(tabela=t, medida="valores_produtos", dimensao="projeto_estado", limite="5; drop"), cat))[0]
+    # pelas palavras-chave
+    p = n.interpretar_simples("mostra só os 3 maiores estados em vendas", cat)
+    assert (p.dimensao, p.limite, p.ordem) == ("projeto_estado", 3, "desc")
+    p = n.interpretar_simples("os 2 maiores estados, do maior para o menor", cat)  # "menor" aqui é só a direção da lista
+    assert (p.limite, p.ordem) == (2, "desc")
+    p = n.interpretar_simples("top 2 regiões que menos venderam", cat)
+    assert (p.dimensao, p.limite, p.ordem) == ("projeto_regiao", 2, "asc")
+    # pelo agente
+    llm = FakeListChatModel(responses=[json.dumps({"tabela": t, "medida": "valores_produtos", "dimensao": "projeto_estado", "limite": 2, "ordem": "desc"})])
+    p = n.interpretar_llm("os 2 estados que mais venderam", cat, llm)
+    assert p.limite == 2 and n.executar(con, p)[1] == [("SP", 200.0), ("PR", 105.5)]

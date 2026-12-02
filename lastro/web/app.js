@@ -153,7 +153,8 @@ async function telaInicio() {
     <div id="cockpit" aria-busy="true"><div class="bloco esqueleto" style="height:120px"></div><div class="bloco esqueleto" style="height:180px;margin-top:12px"></div></div>`;
   let d;
   try { d = await (await api("/api/inicio")).json(); }
-  catch (err) { $("#cockpit").innerHTML = `<p class="erro-msg" role="alert">Não consegui carregar o início: ${esc(err.message)}</p><button class="btn sec" id="b-ini">tentar de novo</button>`; $("#b-ini").onclick = telaInicio; return; }
+  catch (err) { if (!$("#cockpit")) return; $("#cockpit").innerHTML = `<p class="erro-msg" role="alert">Não consegui carregar o início: ${esc(err.message)}</p><button class="btn sec" id="b-ini">tentar de novo</button>`; $("#b-ini").onclick = telaInicio; return; }
+  if (!$("#cockpit")) return;  // a pessoa já foi para outra tela enquanto o início carregava (servidor lento)
   const feitos = d.passos.filter((x) => x.feito).length;
   const passos = d.passos.length && feitos < d.passos.length ? `<section class="bloco passos-ini" aria-labelledby="t-passos">
       <div class="linha-tit"><h2 id="t-passos">Primeiros passos</h2><span class="quem">${feitos} de ${d.passos.length}</span></div>
@@ -800,11 +801,29 @@ function graficoPergunta(r) {
     return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${esc(r.titulo)}" style="width:100%;height:220px;border-bottom:1px solid var(--linha)"><polyline points="${pts}" fill="none" stroke="var(--ouro)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
       <div class="quem" style="display:flex;justify-content:space-between"><span>${esc(r.linhas[0][0])}</span><span>máx. ${num(maior)}</span><span>${esc(r.linhas[r.linhas.length - 1][0])}</span></div>`;
   }
+  if (r.por_mes && r.colunas.length === 3) return seriesPorMes(r, vals);
   if (r.colunas.length === 2) {
     const maior = Math.max(...vals.map(Math.abs)) || 1, tot = vals.reduce((a, v) => a + v, 0);
     return `<div style="display:grid;gap:6px">${r.linhas.slice(0, 15).map((l, i) => `<div style="display:grid;grid-template-columns:minmax(80px,30%) 1fr auto;gap:8px;align-items:center;font-size:13px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l[0])}">${esc(l[0] ?? "(vazio)")}</span><div class="barra" style="width:${(100 * Math.abs(vals[i]) / maior).toFixed(1)}%"></div><b class="n" style="font:500 12px var(--f-dado)">${num(vals[i])}${r.agregacao !== "media" && tot ? ` <span class="quem">${(100 * vals[i] / tot).toFixed(1).replace(".", ",")}%</span>` : ""}</b></div>`).join("")}</div>${r.linhas.length > 15 ? `<p class="quem">Mostrando 15 de ${r.linhas.length}; todos na tabela abaixo.</p>` : ""}`;
   }
   return "";
+}
+
+// Mês × dimensão (ex.: estado por mês): uma linha por série, as 5 maiores no total; o resto fica na tabela.
+const CORES_SERIE = ["var(--ouro)", "var(--bronze)", "var(--prata)", "var(--tinta)", "var(--quieta)"], TRACO_SERIE = ["", "", "", "", "4 3"];
+function seriesPorMes(r, vals) {
+  const meses = [...new Set(r.linhas.map((l) => l[0]))].sort(), tot = new Map();
+  r.linhas.forEach((l, i) => tot.set(l[1], (tot.get(l[1]) || 0) + vals[i]));
+  const series = [...tot.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k);
+  const maior = Math.max(...vals, 0) || 1, n = Math.max(meses.length - 1, 1);
+  const linhas = series.map((s, j) => {
+    const pts = meses.map((m, i) => { const l = r.linhas.findIndex((x) => x[0] === m && x[1] === s); return `${(100 * i / n).toFixed(2)},${(100 - 92 * (l < 0 ? 0 : vals[l]) / maior).toFixed(2)}`; }).join(" ");
+    return `<polyline points="${pts}" fill="none" stroke="${CORES_SERIE[j]}" stroke-width="2"${TRACO_SERIE[j] ? ` stroke-dasharray="${TRACO_SERIE[j]}"` : ""} vector-effect="non-scaling-stroke"/>`;
+  }).join("");
+  const legenda = series.map((s, j) => `<span style="display:inline-flex;align-items:center;gap:6px"><i style="width:14px;height:0;border-top:3px ${TRACO_SERIE[j] ? "dashed" : "solid"} ${CORES_SERIE[j]};display:inline-block"></i>${esc(s ?? "(vazio)")}</span>`).join("");
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${esc(r.titulo)}: ${series.length} séries" style="width:100%;height:220px;border-bottom:1px solid var(--linha)">${linhas}</svg>
+    <div class="quem" style="display:flex;justify-content:space-between"><span>${esc(meses[0])}</span><span>máx. ${num(maior)}</span><span>${esc(meses[meses.length - 1])}</span></div>
+    <div class="quem" style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px">${legenda}</div>${tot.size > 5 ? `<p class="quem">As 5 maiores de ${tot.size}; todas na tabela abaixo.</p>` : ""}`;
 }
 
 function ligarPergunte(did) {

@@ -173,12 +173,17 @@ class Plano:
     filtro_valor: str | None = None
     grafico: Literal["numero", "barras", "linha", "pizza"] = "barras"
     titulo: str = ""
+    limite: int | None = None  # "os 5 maiores": só os N primeiros pela ordem (não vale para série por mês)
+    ordem: Literal["desc", "asc"] = "desc"
     avisos: list[str] = field(default_factory=list)
     motivo_llm: str | None = None  # por que o modelo caiu (vai ao rastro e ao log, nunca à tela nem com a chave)
 
 
 class PlanoInvalido(ValueError):
     pass
+
+
+LIMITE_MAX = 50
 
 
 def validar(p: Plano, cat: dict[str, dict[str, Any]]) -> Plano:
@@ -204,6 +209,12 @@ def validar(p: Plano, cat: dict[str, dict[str, Any]]) -> Plano:
         raise PlanoInvalido("esta tabela não tem data por mês")
     if p.grafico not in GRAFICOS:
         p.grafico = "barras"
+    if p.ordem not in ("desc", "asc"):
+        p.ordem = "desc"
+    try:  # o limite entra no SQL como número: qualquer outra coisa sai
+        p.limite = min(int(p.limite), LIMITE_MAX) if p.limite is not None and not isinstance(p.limite, bool) and int(p.limite) > 0 else None
+    except (TypeError, ValueError):
+        p.limite = None
     if p.grafico == "linha" and not p.por_mes:
         p.por_mes = "ano_mes" in c["dimensoes"]
     if not p.titulo:
@@ -227,7 +238,9 @@ def sql(p: Plano) -> tuple[str, list[Any]]:
         params.append(str(p.filtro_valor))
     if grupos:
         q += f" GROUP BY {', '.join(str(i + 1) for i in range(len(grupos)))}"
-        q += " ORDER BY 1" if p.por_mes else f" ORDER BY {len(grupos) + 1} DESC"
+        q += " ORDER BY 1" if p.por_mes else f" ORDER BY {len(grupos) + 1} {p.ordem.upper()}"
+        if p.limite and not p.por_mes:
+            q += f" LIMIT {int(p.limite)}"
     verificar(q)
     return q, params
 
@@ -243,7 +256,8 @@ def executar(con: duckdb.DuckDBPyConnection, p: Plano) -> tuple[list[str], list[
 INSTRUCOES = """Você transforma um pedido de análise em português num plano JSON para um gráfico.
 Responda SÓ com um objeto JSON com as chaves: tabela, agregacao ("soma" | "media" | "contagem"), medida (coluna numérica ou null),
 dimensao (coluna ou null), por_mes (true/false), filtro_coluna (coluna ou null), filtro_valor (texto ou null),
-grafico ("numero" | "barras" | "linha" | "pizza"), titulo (texto curto em português).
+grafico ("numero" | "barras" | "linha" | "pizza"), titulo (texto curto em português),
+limite (número inteiro só quando o pedido limitar, como "os 5 maiores"; senão null), ordem ("desc" para maiores, "asc" para menores).
 Use só tabelas e colunas do catálogo abaixo. Se o pedido detalhar além das dimensões permitidas, escolha a mais próxima permitida.
 Catálogo (só nomes; você não recebe dados):
 {catalogo}"""
@@ -279,6 +293,7 @@ def interpretar_simples(pergunta: str, cat: dict[str, dict[str, Any]]) -> Plano:
             break
     c = cat[tabela]
     dims = {"regiao": next((d for d in c["dimensoes"] if d.endswith("_regiao")), None),
+            "regioe": next((d for d in c["dimensoes"] if d.endswith("_regiao")), None),
             "estado": next((d for d in c["dimensoes"] if d.endswith("_estado")), None), "uf": next((d for d in c["dimensoes"] if d.endswith("_estado")), None),
             "empresa": "company" if "company" in c["dimensoes"] else None, "setor": "setor_nome" if "setor_nome" in c["dimensoes"] else None,
             "status": "status_nome" if "status_nome" in c["dimensoes"] else None}
@@ -286,11 +301,13 @@ def interpretar_simples(pergunta: str, cat: dict[str, dict[str, Any]]) -> Plano:
     if not dimensao:  # demanda do portal (LST-57): qualquer dimensão do modelo, pelo nome ("por vendedor", "por segmento")
         dimensao = next((d for d in c["dimensoes"] if d != "ano_mes" and _sem_acento(nome(d)).split()[0][:6] in q), None)
     por_mes = bool(re.search(r"\b(mes|mensal|evolu|tempo|ao longo)", q)) and "ano_mes" in c["dimensoes"]
-    contagem = bool(re.search(r"\b(quant|numero de|qtd)", q)) or not c["medidas"]
+    contagem = bool(re.search(r"\b(quantos|quantas|quantidade|numero de|qtd)", q)) or not c["medidas"]
     medida = None if contagem else next((m for m in c["medidas"] if _sem_acento(nome(m)) in q), c["medidas"][0])
     grafico = "linha" if por_mes else ("barras" if dimensao else "numero")
+    n_ = re.search(r"\b(\d{1,2})\b", q) if re.search(r"\b(maior|menor|top|melhor|pior|mais|menos|primeir)", q) else None
     return validar(Plano(tabela=tabela, agregacao="contagem" if contagem else ("media" if "media" in q else "soma"), medida=medida,
-                         dimensao=dimensao, por_mes=por_mes, grafico=grafico), cat)
+                         dimensao=dimensao, por_mes=por_mes, grafico=grafico, limite=int(n_.group(1)) if n_ else None,
+                         ordem="asc" if re.search(r"\b(menor|menos|pior)", q) and not re.search(r"\b(maior|mais|melhor)", q) else "desc"), cat)
 
 
 # "gemini-flash-latest" acompanha o Flash atual do Google: o "gemini-2.0-flash" fixo foi desligado e quebrou o app (26/11).
