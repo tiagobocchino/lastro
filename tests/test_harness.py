@@ -306,6 +306,17 @@ if modo == "acerta" or (modo == "depois" and pathlib.Path(sys.argv[2]).exists())
 elif modo == "falha":
     with open("rascunho.txt", "a", encoding="utf-8") as f:
         f.write("tentei " + crit + "\n")
+elif modo == "dorme":
+    import time
+    with open(sys.argv[2], "a", encoding="utf-8") as f:
+        f.write(f"{crit} inicio {time.time()}\n")
+    time.sleep(1.5)
+    pathlib.Path(crit.lower() + ".txt").write_text("ok", encoding="utf-8")
+    with open(sys.argv[2], "a", encoding="utf-8") as f:
+        f.write(f"{crit} fim {time.time()}\n")
+elif modo == "so-c01":
+    nome = "c01.txt" if crit == "C01" else "lixo-" + crit.lower() + ".txt"
+    pathlib.Path(nome).write_text("x", encoding="utf-8")
 elif modo == "mexe-teste":
     pathlib.Path("tests/test_existente.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
 print(json.dumps({"usage": {"input_tokens": 100, "output_tokens": 20}}))
@@ -445,3 +456,70 @@ def test_laco_recusa_trocar_de_branch_com_alteracao_pendente(repo_laco):
     (repo / "solto.txt").write_text("x", encoding="utf-8")
     r = harness(repo, "laco", "LST-96")
     assert r.returncode == 2 and "não commitadas" in r.stderr
+
+
+# ---- T05: paralelismo em worktrees soltos ---------------------------------------------------------------------------
+
+def _card_independente(repo: Path, deps: dict[int, str] | None = None, n: int = 2) -> None:
+    deps = deps or {}
+    criterios = "\n".join(f"- [ ] arquivo c0{i} · prova: {_prova_arquivo(f'c0{i}.txt')}" + (f" · depende: {deps[i]}" if i in deps else "")
+                          for i in range(1, n + 1))
+    _escrever(repo, "shared-docs/board/2-em-andamento/LST-96-arquivos/card.md",
+              f"---\nchave: LST-96\nsecao: NUC\n---\n\n# Arquivos independentes\n\n## Critérios de aceite\n\n{criterios}\n")
+
+
+def _intervalos(log: Path) -> dict[str, tuple[float, float]]:
+    marcas: dict[str, dict[str, float]] = {}
+    for linha in log.read_text(encoding="utf-8").splitlines():
+        crit, quando, t = linha.split()
+        marcas.setdefault(crit, {})[quando] = float(t)
+    return {c: (m["inicio"], m["fim"]) for c, m in marcas.items()}
+
+
+def _sem_sobras(repo: Path) -> None:
+    lista = subprocess.run(["git", "-C", str(repo), "worktree", "list"], capture_output=True, text=True, check=True).stdout
+    assert len(lista.strip().splitlines()) == 1, lista
+    branches = subprocess.run(["git", "-C", str(repo), "branch", "--format=%(refname:short)"], capture_output=True, text=True, check=True).stdout
+    assert sorted(branches.split()) == ["LST-96", "main"]  # nenhuma branch temporária criada
+
+
+def test_paralelo_dois_criterios_independentes_rodam_juntos_e_entram(repo_laco, tmp_path: Path):
+    repo, configurar = repo_laco
+    _card_independente(repo)
+    configurar(f'dorme "{tmp_path / "tempos.log"}"')
+    r = harness(repo, "laco", "LST-96")
+    assert r.returncode == 0, r.stdout + r.stderr
+    t = _intervalos(tmp_path / "tempos.log")
+    assert t["C01"][0] < t["C02"][1] and t["C02"][0] < t["C01"][1]  # os intervalos se cruzam: rodaram ao mesmo tempo
+    arquivos = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "--name-only", "LST-96"], capture_output=True, text=True, check=True).stdout
+    assert "c01.txt" in arquivos and "c02.txt" in arquivos
+    assert len(_progresso(repo)) == 2 and all("PASS" in l for l in _progresso(repo))
+    _sem_sobras(repo)
+
+
+def test_paralelo_criterio_que_falha_no_worktree_nao_entra(repo_laco):
+    repo, configurar = repo_laco
+    _card_independente(repo)
+    configurar("so-c01")
+    harness(repo, "laco", "LST-96")
+    linhas = _progresso(repo)
+    assert [l.split("|")[3].strip() for l in linhas[:2]] == ["C01", "C02"]
+    assert "PASS" in linhas[0] and "FAIL" in linhas[1]
+    rodada = subprocess.run(["git", "-C", str(repo), "log", "--format=%H %s", "main..LST-96"], capture_output=True, text=True, check=True).stdout
+    commit = next(l.split()[0] for l in rodada.splitlines() if "C01, C02" in l)
+    arquivos = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "--name-only", commit], capture_output=True, text=True, check=True).stdout
+    assert "c01.txt" in arquivos and "lixo-c02.txt" not in arquivos  # só o que passou no portão do worktree entrou
+    assert "junta C01" in rodada and "junta C02" not in rodada
+    _sem_sobras(repo)
+
+
+def test_paralelo_criterio_com_dependencia_espera(repo_laco, tmp_path: Path):
+    repo, configurar = repo_laco
+    _card_independente(repo, deps={3: "C01"}, n=3)
+    configurar(f'dorme "{tmp_path / "tempos.log"}"')
+    r = harness(repo, "laco", "LST-96")
+    assert r.returncode == 0, r.stdout + r.stderr
+    t = _intervalos(tmp_path / "tempos.log")
+    assert t["C03"][0] >= t["C01"][1]  # C03 só começa depois de C01 terminar
+    assert t["C01"][0] < t["C02"][1] and t["C02"][0] < t["C01"][1]
+    _sem_sobras(repo)

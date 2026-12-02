@@ -28,3 +28,9 @@ especialista: engenheiro-backend
   - **O que faz:** cria ou retoma a branch `LST-n`. Cada volta pega um critério, chama o construtor (`claude -p`, trocável em `construtor.cmd`), roda o portão, grava `progresso.md` e commita na branch, nunca na `main`.
   - **Quando para:** com tudo PASS (sai 0, em-qa-pronto); com 8 voltas; com 3 FAIL seguidos; numa volta sem progresso; quando a integridade é violada; ou quando as checagens gerais falham com tudo em PASS.
   - **Bloqueado:** grava `bloqueado:` e uma seção no card. O Jira recebe aviso pelo `jira.cmd`; sem esse comando, aparece "Jira pendente", e a ligação real fica para o T08.
+- **T05 feito:** paralelismo no laço.
+  - **Como roda:** critérios sem dependência pendente rodam juntos, até 3 (`laco.paralelo` no `harness.yaml`). Cada um roda num worktree solto (`--detach`) dentro de `.git/harness-worktrees/`.
+  - **O que entra na branch:** só o critério que passou no portão do worktree entra na branch do card, por merge. Um conflito não entra e conta como FAIL.
+  - **Juiz final:** depois da rodada, o portão roda de novo na branch.
+  - **Limpeza:** o laço não cria nenhuma branch temporária, e os worktrees são removidos ao fim da rodada, mesmo com erro.
+  - **Teto:** cada critério rodado conta 1 volta.

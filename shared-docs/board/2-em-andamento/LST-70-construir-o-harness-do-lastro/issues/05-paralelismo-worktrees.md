@@ -4,7 +4,7 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** feito (02/12)
 
 - [ ] Dois critérios independentes rodam em paralelo (prova pelo registro de tempo) e ambos entram quando passam
 - [ ] Critério que falha no worktree não entra na branch

@@ -1,4 +1,7 @@
-"""Laço do card (T04): uma volta por critério, construtor de contexto novo, portão como juiz, branch `LST-n`.
+"""Laço do card (T04 e T05): uma volta por critério, construtor de contexto novo, portão como juiz, branch `LST-n`.
+
+Critérios independentes (dependências já em PASS) rodam juntos, até `laco.paralelo` (padrão 3), cada um num
+worktree solto em `.git/harness-worktrees/`; só o que passou no portão de lá entra na branch do card (merge).
 
 Cada volta escolhe o primeiro critério sem PASS cujas dependências já passaram, monta o prompt a partir de
 `rota.json`, do critério e do fim de `progresso.md`, chama o construtor (padrão `claude -p`, trocável no
@@ -17,6 +20,7 @@ import os
 import re
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -28,7 +32,7 @@ from .rotear import rotear
 
 PROGRESSO = "progresso.md"
 ESTADO = ("rota.json", ARQUIVO, PROGRESSO)  # escritos pelo próprio harness: não contam como diff do construtor
-LACO_PADRAO = {"voltas_max": 8, "falhas_max": 3}
+LACO_PADRAO = {"voltas_max": 8, "falhas_max": 3, "paralelo": 3}
 CONSTRUTOR_PADRAO = "claude -p --output-format json --permission-mode acceptEdits"
 CABECALHO = "| hora | volta | critério | agente | resultado | tokens | duração |\n|---|---|---|---|---|---|---|\n"
 LINHA = re.compile(r"^\| \d{4}-\d\d-\d\d")
@@ -99,9 +103,10 @@ def _registrar(arq: Path, card: Card, **campos: str) -> None:
         f.write(linha)
 
 
-def _proximo(criterios: list[dict]) -> dict | None:
+def _prontos(criterios: list[dict]) -> list[dict]:
+    """Critérios sem PASS cujas dependências já passaram, na ordem do card: podem rodar juntos."""
     passados = {c["id"] for c in criterios if c["passa"]}
-    return next((c for c in criterios if not c["passa"] and set(c.get("depende_de", [])) <= passados), None)
+    return [c for c in criterios if not c["passa"] and set(c.get("depende_de", [])) <= passados]
 
 
 def _prompt(card: Card, rota: dict, crit: dict, progresso: Path) -> str:
@@ -141,6 +146,84 @@ def _construir(raiz: Path, cmd: str, prompt: str, env: dict, tempo: int) -> str:
     except subprocess.TimeoutExpired:
         return ""
     return p.stdout
+
+
+def _env(card: Card, crit: dict, volta: int) -> dict:
+    return {"HARNESS_CARD": card.chave, "HARNESS_CRITERIO": crit["id"], "HARNESS_VOLTA": str(volta)}
+
+
+def _volta_local(raiz: Path, card: Card, rota: dict, crit: dict, progresso: Path, construtor: str, tempo: int) -> dict:
+    """Um critério só: o construtor trabalha direto no checkout da branch do card."""
+    inicio = time.monotonic()
+    saida = _construir(raiz, construtor, _prompt(card, rota, crit, progresso), _env(card, crit, _voltas(progresso) + 1), tempo)
+    mudou = bool(_sujos(raiz))
+    res = portao(raiz, card)
+    return {"crit": crit, "res": res, "mudou": mudou, "tokens": _tokens(saida), "duracao": f"{time.monotonic() - inicio:.0f}s"}
+
+
+def _no_worktree(raiz: Path, pasta: Path, card: Card, rota: dict, crit: dict, progresso: Path, construtor: str,
+                 tempo: int, volta: int) -> dict:
+    """Constrói e julga um critério num worktree solto (sem branch). Devolve o commit só se passou no portão de lá."""
+    inicio = time.monotonic()
+    sub = subprocess.run(["git", "-C", str(raiz), "worktree", "add", "-q", "--detach", str(pasta), "HEAD"],
+                         capture_output=True, text=True, check=False)
+    if sub.returncode != 0:
+        return {"crit": crit, "mudou": False, "tokens": "-", "duracao": "0s", "entrou": False,
+                "motivo": f"worktree não abriu: {sub.stderr.strip()[-160:]}"}
+    rel = card.pasta.relative_to(raiz)
+    for nome in ("rota.json", ARQUIVO):  # estado do harness não é versionado: o worktree recebe uma cópia
+        if (card.pasta / nome).exists():
+            (pasta / rel / nome).write_text((card.pasta / nome).read_text(encoding="utf-8"), encoding="utf-8")
+    saida = _construir(pasta, construtor, _prompt(card, rota, crit, progresso), _env(card, crit, volta), tempo)
+    mudou = bool(_sujos(pasta))
+    res = portao(pasta, abrir(pasta, card.chave))
+    meu = next(c for c in json.loads((pasta / rel / ARQUIVO).read_text(encoding="utf-8")) if c["id"] == crit["id"])
+    gerais = [l for l in res.linhas if not re.match(r"^(PASS|FAIL) C\d+:", l)]
+    volta_dict = {"crit": crit, "mudou": mudou, "tokens": _tokens(saida), "duracao": f"{time.monotonic() - inicio:.0f}s",
+                  "violada": next((l for l in gerais if l.startswith("FAIL integridade")), None)}
+    if not (meu["passa"] and all(l.startswith("PASS") for l in gerais)):
+        return {**volta_dict, "entrou": False, "motivo": next((l for l in res.linhas if l.startswith("FAIL")), "")}
+    subprocess.run(["git", "-C", str(pasta), "add", "-A"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(pasta), "reset", "-q", "--", *[str(rel / n) for n in ESTADO]], check=False, capture_output=True)
+    subprocess.run(["git", "-C", str(pasta), "-c", "user.name=harness", "-c", "user.email=harness@lastro.local",
+                    "commit", "-q", "-m", f"{card.chave} {crit['id']} (worktree)"], check=False, capture_output=True)
+    return {**volta_dict, "commit": _git(pasta, "rev-parse", "HEAD").strip()}
+
+
+def _rodada_paralela(raiz: Path, card: Card, rota: dict, lote: list[dict], progresso: Path, construtor: str, tempo: int) -> list[dict]:
+    """Até `paralelo` critérios ao mesmo tempo, cada um no seu worktree; só o que passou lá entra na branch do card."""
+    casa = Path(_git(raiz, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()) / "harness-worktrees"
+    pastas = {c["id"]: casa / f"{card.chave}-{c['id']}" for c in lote}
+    for pasta in pastas.values():  # sobra de uma rodada interrompida
+        _remover_worktree(raiz, pasta)
+    primeira = _voltas(progresso) + 1
+    try:
+        with ThreadPoolExecutor(max_workers=len(lote)) as ex:
+            futuros = [ex.submit(_no_worktree, raiz, pastas[c["id"]], card, rota, c, progresso, construtor, tempo, primeira + i)
+                       for i, c in enumerate(lote)]
+            voltas = [f.result() for f in futuros]
+    finally:
+        for pasta in pastas.values():
+            _remover_worktree(raiz, pasta)
+    for v in voltas:  # um por vez, na ordem do card; conflito não entra
+        if not v.get("commit"):
+            v.setdefault("entrou", False)
+            continue
+        m = subprocess.run(["git", "-C", str(raiz), "-c", "user.name=harness", "-c", "user.email=harness@lastro.local",
+                            "merge", "-q", "--no-ff", "-m", f"{card.chave}: junta {v['crit']['id']} do worktree", v["commit"]],
+                           capture_output=True, text=True, check=False)
+        v["entrou"] = m.returncode == 0
+        if not v["entrou"]:
+            subprocess.run(["git", "-C", str(raiz), "merge", "--abort"], capture_output=True, check=False)
+            v["motivo"] = f"conflito ao juntar na branch do card: {(m.stdout + m.stderr).strip()[-160:]}"
+    return voltas
+
+
+def _remover_worktree(raiz: Path, pasta: Path) -> None:
+    """Só a pasta temporária que o próprio laço criou dentro de .git/; nenhuma branch é criada nem apagada."""
+    if pasta.exists():
+        subprocess.run(["git", "-C", str(raiz), "worktree", "remove", "--force", str(pasta)], capture_output=True, check=False)
+    subprocess.run(["git", "-C", str(raiz), "worktree", "prune"], capture_output=True, check=False)
 
 
 def _bloquear(raiz: Path, card: Card, motivo: str, jira_cmd: str | None) -> list[str]:
@@ -189,36 +272,44 @@ def laco(raiz: Path, chave: str) -> Fim:
 
     while True:
         criterios = json.loads((card.pasta / ARQUIVO).read_text(encoding="utf-8"))
-        crit = _proximo(criterios)
-        if crit is None:
+        prontos = _prontos(criterios)
+        if not prontos:
             if all(c["passa"] for c in criterios):
                 return Fim("em-qa-pronto", "todos os critérios em PASS no portão", _voltas(progresso), [])
             return parar("nenhum critério pode andar: as dependências que faltam não passam (ciclo ou critério travado)")
-        volta = _voltas(progresso) + 1
-        if volta > regras["voltas_max"]:
-            return parar(f"teto de {regras['voltas_max']} voltas atingido; falta {crit['id']}: {crit['texto']}")
-
-        antes = crit.get("ultimo_motivo")
-        inicio = time.monotonic()
-        saida = _construir(raiz, construtor, _prompt(card, rota, crit, progresso),
-                           {"HARNESS_CARD": chave, "HARNESS_CRITERIO": crit["id"], "HARNESS_VOLTA": str(volta)}, tempo)
-        mudou = bool(_sujos(raiz))
-        res = portao(raiz, card)
-        depois = next(c for c in json.loads((card.pasta / ARQUIVO).read_text(encoding="utf-8")) if c["id"] == crit["id"])
+        sobra = regras["voltas_max"] - _voltas(progresso)
+        if sobra <= 0:
+            return parar(f"teto de {regras['voltas_max']} voltas atingido; falta {prontos[0]['id']}: {prontos[0]['texto']}")
+        lote = prontos[:min(int(regras["paralelo"]), sobra)]
+        antes = {c["id"]: c.get("ultimo_motivo") for c in lote}
+        if len(lote) == 1:
+            voltas = [_volta_local(raiz, card, rota, lote[0], progresso, construtor, tempo)]
+        else:
+            voltas = _rodada_paralela(raiz, card, rota, lote, progresso, construtor, tempo)
+        res = portao(raiz, card) if len(lote) > 1 else voltas[0]["res"]  # na branch do card, o portão é o juiz final
+        criterios = json.loads((card.pasta / ARQUIVO).read_text(encoding="utf-8"))
         gerais = [l for l in res.linhas if not re.match(r"^(PASS|FAIL) C\d+:", l)]
         gerais_ok = all(l.startswith("PASS") for l in gerais)
-        passou = depois["passa"] and gerais_ok
-        _registrar(progresso, card, hora=f"{datetime.now():%Y-%m-%d %H:%M}", volta=str(volta), criterio=crit["id"], agente=agente,
-                   resultado="PASS" if passou else f"FAIL: {next((l for l in res.linhas if l.startswith('FAIL')), '')[:160]}",
-                   tokens=_tokens(saida), duracao=f"{time.monotonic() - inicio:.0f}s")
-        _commitar(raiz, chave, base, f"{chave} volta {volta} {crit['id']}: {'PASS' if passou else 'FAIL'}")
+        for v in voltas:
+            depois = next(c for c in criterios if c["id"] == v["crit"]["id"])
+            v["passou"] = depois["passa"] and gerais_ok and v.get("entrou", True)
+            motivo = v.get("motivo") or next((l for l in res.linhas if l.startswith("FAIL")), "")
+            _registrar(progresso, card, hora=f"{datetime.now():%Y-%m-%d %H:%M:%S}", volta=str(_voltas(progresso) + 1),
+                       criterio=v["crit"]["id"], agente=agente, resultado="PASS" if v["passou"] else f"FAIL: {motivo[:160]}",
+                       tokens=v["tokens"], duracao=v["duracao"])
+        ids = ", ".join(v["crit"]["id"] for v in voltas)
+        _commitar(raiz, chave, base, f"{chave} volta {_voltas(progresso)} {ids}: {'PASS' if all(v['passou'] for v in voltas) else 'FAIL'}")
 
-        violada = next((l for l in gerais if l.startswith("FAIL integridade")), None)
+        violada = next((l for l in gerais if l.startswith("FAIL integridade")), None) or next(
+            (v["violada"] for v in voltas if v.get("violada")), None)
         if violada:
             return parar(f"construtor mexeu no que julga a mudança ({violada.split(': ', 1)[1]})")
-        if depois["tentativas"] >= regras["falhas_max"]:
-            return parar(f"{crit['id']} falhou {depois['tentativas']} vezes seguidas: {depois['ultimo_motivo']}")
-        if not depois["passa"] and not mudou and antes is not None and depois["ultimo_motivo"] == antes:
-            return parar(f"volta sem progresso em {crit['id']}: nada mudou e a falha é a mesma ({antes})")
-        if depois["passa"] and not gerais_ok and all(c["passa"] for c in json.loads((card.pasta / ARQUIVO).read_text(encoding="utf-8"))):
+        estourou = next((c for c in criterios if c["id"] in antes and c["tentativas"] >= regras["falhas_max"]), None)
+        if estourou:
+            return parar(f"{estourou['id']} falhou {estourou['tentativas']} vezes seguidas: {estourou['ultimo_motivo']}")
+        parados = [c for c in criterios if c["id"] in antes and not c["passa"] and antes[c["id"]] is not None
+                   and c["ultimo_motivo"] == antes[c["id"]] and not next(v for v in voltas if v["crit"]["id"] == c["id"])["mudou"]]
+        if parados and len(parados) == len(voltas):
+            return parar(f"volta sem progresso em {', '.join(c['id'] for c in parados)}: nada mudou e a falha é a mesma ({parados[0]['ultimo_motivo']})")
+        if not gerais_ok and all(c["passa"] for c in criterios):
             return parar(f"todos os critérios passam, mas as checagens gerais falham: {'; '.join(l for l in gerais if l.startswith('FAIL'))}")
