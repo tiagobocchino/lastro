@@ -19,3 +19,12 @@ especialista: engenheiro-backend
 - [ ] Laço headless com contexto novo por volta, teto de voltas e escalada após 3 FAIL seguidos
 - [ ] Avaliador qa-secao de contexto novo gera o relatório padrão e anexa ao Jira
 - [ ] Um card piloto rodado pelo laço até em-qa, com relatório
+
+## Andamento (02/12)
+
+- **T01 a T03 feitos:** `rotear`, `planejar` e `portao`.
+  - O portão respeita `depende:`: um critério cuja dependência não passou fica "aguarda Cnn", sem contar tentativa.
+- **T04 feito:** `uv run python -m harness laco LST-n`.
+  - **O que faz:** cria ou retoma a branch `LST-n`. Cada volta pega um critério, chama o construtor (`claude -p`, trocável em `construtor.cmd`), roda o portão, grava `progresso.md` e commita na branch, nunca na `main`.
+  - **Quando para:** com tudo PASS (sai 0, em-qa-pronto); com 8 voltas; com 3 FAIL seguidos; numa volta sem progresso; quando a integridade é violada; ou quando as checagens gerais falham com tudo em PASS.
+  - **Bloqueado:** grava `bloqueado:` e uma seção no card. O Jira recebe aviso pelo `jira.cmd`; sem esse comando, aparece "Jira pendente", e a ligação real fica para o T08.

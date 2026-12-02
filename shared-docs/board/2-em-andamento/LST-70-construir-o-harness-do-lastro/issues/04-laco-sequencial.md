@@ -4,7 +4,7 @@
 
 **Blocked by:** 01, 03
 
-**Status:** ready-for-agent
+**Status:** feito (02/12)
 
 - [ ] Construtor falso que acerta leva o card a tudo PASS
 - [ ] Construtor que falha sempre para em 3 FAIL com bloqueado no Jira falso e no board

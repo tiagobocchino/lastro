@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from .card import CardNaoEncontrado, abrir
+from .laco import LacoRecusado, laco
 from .planejar import PlanoRecusado, planejar
 from .portao import SemPlano, portao
 from .rotear import rotear
@@ -22,6 +23,8 @@ def main(argv: list[str]) -> int:
     pl.add_argument("card")
     po = sub.add_parser("portao", help="roda checagens e provas, escreve PASS|FAIL e atualiza criterios.json (sai 0 só com tudo PASS)")
     po.add_argument("card")
+    la = sub.add_parser("laco", help="voltas de construtor + portão na branch LST-n até tudo PASS ou bloqueado (sai 0 em-qa-pronto, 1 bloqueado)")
+    la.add_argument("card")
     a = p.parse_args(argv)
     raiz = Path(a.raiz).resolve()
     try:
@@ -33,7 +36,11 @@ def main(argv: list[str]) -> int:
             res = portao(raiz, abrir(raiz, a.card))
             print("\n".join(res.linhas))
             return 0 if res.ok else 1
-    except (CardNaoEncontrado, PlanoRecusado, SemPlano) as e:
+        elif a.cmd == "laco":
+            fim = laco(raiz, a.card)
+            print(fim.resumo())
+            return 0 if fim.situacao == "em-qa-pronto" else 1
+    except (CardNaoEncontrado, PlanoRecusado, SemPlano, LacoRecusado) as e:
         print(f"erro: {e}", file=sys.stderr)
         return 2
     return 0

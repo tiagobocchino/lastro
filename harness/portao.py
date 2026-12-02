@@ -75,6 +75,17 @@ def _rodar(raiz: Path, cmd: str, tempo: int) -> tuple[bool, str]:
     return p.returncode == 0, mascarar(saida[-300:] or f"saída {p.returncode}")
 
 
+def _ordem(criterios: list[dict]) -> list[dict]:
+    """Dependências antes de quem depende; num ciclo, quem sobra vai na ordem do card (e fica aguardando)."""
+    feitos: list[dict] = []
+    resto = list(criterios)
+    while resto:
+        prontos = [c for c in resto if all(d in {f["id"] for f in feitos} for d in c.get("depende_de", []))] or resto[:1]
+        feitos += prontos
+        resto = [c for c in resto if c not in prontos]
+    return feitos
+
+
 def portao(raiz: Path, card: Card) -> Resultado:
     arq = card.pasta / ARQUIVO
     if not arq.exists():
@@ -102,11 +113,18 @@ def portao(raiz: Path, card: Card) -> Resultado:
         res.registrar(passou, chk["nome"], motivo)
 
     criterios = json.loads(arq.read_text(encoding="utf-8"))
-    for c in criterios:
+    for c in _ordem(criterios):
+        pendentes = [d for d in c.get("depende_de", []) if not next(x for x in criterios if x["id"] == d)["passa"]]
+        if pendentes:  # sem rodar e sem contar tentativa: a falha é de quem ele espera
+            c["passa"] = False
+            c["ultimo_motivo"] = f"aguarda {', '.join(pendentes)}"
+            res.registrar(False, c["id"], c["ultimo_motivo"])
+            continue
         passou, motivo = _rodar(raiz, c["prova"], tempo)
         c["passa"] = passou
         c["tentativas"] = 0 if passou else c.get("tentativas", 0) + 1
         c["ultimo_motivo"] = None if passou else motivo
         res.registrar(passou, c["id"], motivo if not passou else c["texto"])
+    res.linhas[-len(criterios):] = sorted(res.linhas[-len(criterios):], key=lambda l: l.split()[1])
     arq.write_text(json.dumps(criterios, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return res

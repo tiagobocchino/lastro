@@ -283,3 +283,165 @@ def test_portao_mascara_segredo_na_saida(repo_portao: Path):
 def test_portao_sem_plano_pede_planejar(repo: Path):
     r = harness(repo, "portao", "LST-99")
     assert r.returncode == 2 and "planejar" in r.stderr
+
+
+def test_portao_criterio_dependente_aguarda_sem_contar_tentativa(repo_portao: Path):
+    card = repo_portao / "shared-docs/board/2-em-andamento/LST-97-soma/card.md"
+    card.write_text(card.read_text(encoding="utf-8").replace("- [ ] sempre passa", "- [ ] sempre passa · depende: C01")
+                    .replace("print('beleza')\"`", "print('beleza')\"` · depende: C01"), encoding="utf-8")
+    assert harness(repo_portao, "planejar", "LST-97").returncode == 0
+    r = harness(repo_portao, "portao", "LST-97")
+    assert "FAIL C02: aguarda C01" in r.stdout
+    assert (_plano(repo_portao)[1]["passa"], _plano(repo_portao)[1]["tentativas"]) == (False, 0)
+
+
+# ---- T04: laço (construtor de contexto novo + portão, branch LST-n, paradas) ---------------------------------------
+
+CONSTRUTOR_FALSO = r'''
+import json, os, pathlib, sys
+modo, crit = sys.argv[1], os.environ["HARNESS_CRITERIO"]
+sys.stdin.read()
+if modo == "acerta" or (modo == "depois" and pathlib.Path(sys.argv[2]).exists()):
+    pathlib.Path(crit.lower() + ".txt").write_text("ok", encoding="utf-8")
+elif modo == "falha":
+    with open("rascunho.txt", "a", encoding="utf-8") as f:
+        f.write("tentei " + crit + "\n")
+elif modo == "mexe-teste":
+    pathlib.Path("tests/test_existente.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
+print(json.dumps({"usage": {"input_tokens": 100, "output_tokens": 20}}))
+'''
+JIRA_FALSO = r'''
+import os, sys
+with open(sys.argv[1], "a", encoding="utf-8") as f:
+    f.write(os.environ["HARNESS_CARD"] + " " + os.environ["HARNESS_ACAO"] + " " + sys.stdin.read() + "\n")
+'''
+
+
+def _prova_arquivo(nome: str) -> str:
+    return f"`python -c \"import pathlib,sys; sys.exit(0 if pathlib.Path('{nome}').exists() else 1)\"`"
+
+
+@pytest.fixture
+def repo_laco(repo: Path, tmp_path: Path):
+    """Main commitada com um teste existente e o card LST-96 (C02 depende de C01). Devolve (repo, configurar)."""
+    falsos = tmp_path / "falsos"
+    _escrever(falsos, "construtor.py", CONSTRUTOR_FALSO)
+    _escrever(falsos, "jira.py", JIRA_FALSO)
+    _escrever(repo, "tests/test_existente.py", "def test_a():\n    assert True\n")
+    criterios = "\n".join(f"- [ ] arquivo c0{i} existe · prova: {_prova_arquivo(f'c0{i}.txt')}" + (" · depende: C01" if i == 2 else "")
+                          for i in (1, 2))
+    _escrever(repo, "shared-docs/board/2-em-andamento/LST-96-arquivos/card.md",
+              f"---\nchave: LST-96\nsecao: NUC\nespecialista: engenheiro-backend\n---\n\n# Criar arquivos\n\n## Critérios de aceite\n\n{criterios}\n")
+
+    def configurar(modo: str, extra: str = "", com_jira: bool = True) -> None:
+        cmd = f'"{sys.executable}" "{falsos / "construtor.py"}" {modo}'
+        jira = f'jira:\n  cmd: \'"{sys.executable}" "{falsos / "jira.py"}" "{tmp_path / "jira.log"}"\'\n' if com_jira else ""
+        _escrever(repo, "harness.yaml", "base: main\nportao:\n  checagens:\n    - nome: unitarios\n      cmd: python -c \"print('ok')\"\n"
+                  f"construtor:\n  cmd: '{cmd}'\n{jira}{extra}")
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-q", "-m", "base")
+
+    _git(repo, "checkout", "-q", "-b", "main")
+    return repo, configurar
+
+
+def _cabeca(repo: Path, ref: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), "rev-parse", ref], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def _progresso(repo: Path, chave: str = "LST-96") -> list[str]:
+    arq = next((repo / "shared-docs/board").glob(f"*/{chave}-*")) / "progresso.md"
+    return [l for l in arq.read_text(encoding="utf-8").splitlines() if l.startswith("| 20")]
+
+
+def test_laco_construtor_que_acerta_leva_a_tudo_pass_na_branch(repo_laco, tmp_path: Path):
+    repo, configurar = repo_laco
+    configurar("acerta")
+    main_antes = _cabeca(repo, "main")
+    r = harness(repo, "laco", "LST-96")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "EM-QA-PRONTO" in r.stdout
+    assert _cabeca(repo, "main") == main_antes  # nada na main
+    assert subprocess.run(["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True, check=True).stdout.strip() == "LST-96"
+    linhas = _progresso(repo)
+    assert [l.split("|")[3].strip() for l in linhas] == ["C01", "C02"]  # um critério por volta, dependência primeiro
+    assert all("PASS" in l and "engenheiro-backend" in l and "120" in l for l in linhas)  # agente da rota e tokens
+    log = subprocess.run(["git", "-C", str(repo), "log", "--format=%s", "main..LST-96"], capture_output=True, text=True, check=True).stdout
+    assert "LST-96 volta 1 C01: PASS" in log and "LST-96 volta 2 C02: PASS" in log
+    assert not (tmp_path / "jira.log").exists()
+
+
+def test_laco_falha_sempre_para_em_3_e_bloqueia_jira_e_board(repo_laco, tmp_path: Path):
+    repo, configurar = repo_laco
+    configurar("falha")
+    main_antes = _cabeca(repo, "main")
+    r = harness(repo, "laco", "LST-96")
+    assert r.returncode == 1 and "BLOQUEADO" in r.stdout and "C01 falhou 3 vezes" in r.stdout
+    assert len(_progresso(repo)) == 3
+    card = (repo / "shared-docs/board/2-em-andamento/LST-96-arquivos/card.md").read_text(encoding="utf-8")
+    assert "bloqueado:" in card and "## Bloqueado pelo harness" in card
+    assert "LST-96 bloqueado" in (tmp_path / "jira.log").read_text(encoding="utf-8")
+    assert _cabeca(repo, "main") == main_antes
+    r = harness(repo, "laco", "LST-96")  # bloqueado não roda de novo sozinho
+    assert r.returncode == 2 and "bloqueado" in r.stderr
+
+
+def test_laco_sem_jira_configurado_avisa_e_marca_o_board(repo_laco):
+    repo, configurar = repo_laco
+    configurar("falha", com_jira=False)
+    r = harness(repo, "laco", "LST-96")
+    assert r.returncode == 1 and "Jira: pendente" in r.stdout
+
+
+def test_laco_volta_sem_progresso_para_antes_do_limite(repo_laco):
+    repo, configurar = repo_laco
+    configurar("parado")
+    r = harness(repo, "laco", "LST-96")
+    assert r.returncode == 1 and "sem progresso em C01" in r.stdout
+    assert len(_progresso(repo)) == 2  # a 1ª falha não tem com o que comparar; a 2ª repete sem diff
+
+
+def test_laco_respeita_o_teto_de_voltas(repo_laco):
+    repo, configurar = repo_laco
+    criterios = "\n".join(f"- [ ] arquivo c{i:02d} · prova: {_prova_arquivo(f'c{i:02d}.txt')}" for i in range(1, 10))
+    _escrever(repo, "shared-docs/board/2-em-andamento/LST-96-arquivos/card.md",
+              f"---\nchave: LST-96\nsecao: NUC\n---\n\n# Nove arquivos\n\n## Critérios de aceite\n\n{criterios}\n")
+    configurar("acerta")
+    r = harness(repo, "laco", "LST-96")
+    assert r.returncode == 1 and "teto de 8 voltas" in r.stdout and "C09" in r.stdout
+    assert len(_progresso(repo)) == 8
+
+
+def test_laco_retoma_do_progresso_em_disco(repo_laco, tmp_path: Path):
+    repo, configurar = repo_laco
+    liberado = tmp_path / "liberado"
+    configurar(f'depois "{liberado}"')
+    (repo / "c01.txt").write_text("ok", encoding="utf-8")  # C01 já resolvido na main
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "c01")
+    r = harness(repo, "laco", "LST-96")
+    assert r.returncode == 1 and "sem progresso em C02" in r.stdout
+    assert [l.split("|")[3].strip() for l in _progresso(repo)] == ["C01", "C02"]  # o portão da volta 1 já avaliou C02
+    liberado.write_text("1", encoding="utf-8")
+    card = repo / "shared-docs/board/2-em-andamento/LST-96-arquivos/card.md"
+    card.write_text(card.read_text(encoding="utf-8").replace("bloqueado:", "desbloqueado_em:"), encoding="utf-8")
+    r = harness(repo, "laco", "LST-96")
+    assert r.returncode == 0, r.stdout + r.stderr
+    linhas = _progresso(repo)
+    assert [l.split("|")[2].strip() for l in linhas] == ["1", "2", "3"]  # continua a contagem
+    assert linhas[-1].split("|")[3].strip() == "C02" and "PASS" in linhas[-1]  # C01 não volta
+
+
+def test_laco_construtor_que_mexe_em_teste_e_bloqueado(repo_laco):
+    repo, configurar = repo_laco
+    configurar("mexe-teste")
+    r = harness(repo, "laco", "LST-96")
+    assert r.returncode == 1 and "mexeu no que julga" in r.stdout and "tests/test_existente.py" in r.stdout
+
+
+def test_laco_recusa_trocar_de_branch_com_alteracao_pendente(repo_laco):
+    repo, configurar = repo_laco
+    configurar("acerta")
+    (repo / "solto.txt").write_text("x", encoding="utf-8")
+    r = harness(repo, "laco", "LST-96")
+    assert r.returncode == 2 and "não commitadas" in r.stderr
