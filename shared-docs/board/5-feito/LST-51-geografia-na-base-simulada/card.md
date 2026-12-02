@@ -6,9 +6,9 @@ status: feito
 especialista: engenheiro-de-dados
 ---
 
-# Geografia (estado e região) na base GIMI simulada
+# Geografia (estado e região) na base simulada
 
-**Plano:** `docs/planos/relatorios-gimi-teste.md`.
+**Plano:** `docs/planos/relatorios-empresa-exemplo.md`.
 
 ## Critérios de aceite
 

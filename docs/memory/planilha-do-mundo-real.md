@@ -7,7 +7,7 @@ description: "Planilha real quebra o Explorador (aspas no nome da coluna), escon
 
 **Regra:** toda planilha que entra no sandbox passa por `_renomear_colunas` e `_converter_moeda` (`lastro/conectores.py`). O Explorador marca como `identificador` o inteiro quase único com nome de número (`Nº`, `N º E`, `Cód`, `ID`). O painel (`paineis.catalogo`) compara nomes com `construtores.ident`, nunca com `_slug`.
 
-**Why:** a primeira planilha real do Tiago (`processos_gbl.xlsx`, 25/11/2026) teve três falhas em sequência:
+**Why:** a primeira planilha real do Tiago (uma planilha de processos, 25/11/2026) teve três falhas em sequência:
 - `N º "E"` quebrou o SQL com "zero-length delimited identifier";
 - o valor estava em `Previsão` como texto `R$ 526530`;
 - o painel somou o número do processo. O `_slug` transforma "º" em "o" (`n_o_e`), e o gold chama a coluna de `n_e`.

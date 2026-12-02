@@ -8,7 +8,7 @@ especialista: engenheiro-frontend
 
 # Relatórios Looker Studio por modelo + link (Linking API)
 
-**Plano:** `docs/planos/relatorios-gimi-teste.md`. **Depende de:** LST-51.
+**Plano:** `docs/planos/relatorios-empresa-exemplo.md`. **Depende de:** LST-51.
 
 ## Critérios de aceite
 
@@ -18,7 +18,7 @@ especialista: engenheiro-frontend
 
 ## Andamento (30/11)
 
-- **Roteiro:** `docs/looker/roteiro-modelos.md`, gerado de `lastro/looker.py` (um teste garante que o documento acompanha o código). São quatro modelos sobre as colunas reais da gimi simulada:
+- **Roteiro:** `docs/looker/roteiro-modelos.md`, gerado de `lastro/looker.py` (um teste garante que o documento acompanha o código). São quatro modelos sobre as colunas reais da base simulada:
   - Vendas por vendedor;
   - Funil de orçamentos;
   - Vendas por produto;

@@ -8,7 +8,7 @@ especialista: engenheiro-de-dados
 
 # Relatórios Power BI de entrega (gimi-teste)
 
-**Plano:** `docs/planos/relatorios-gimi-teste.md`. **Depende de:** LST-51.
+**Plano:** `docs/planos/relatorios-empresa-exemplo.md`. **Depende de:** LST-51.
 
 ## Critérios de aceite
 

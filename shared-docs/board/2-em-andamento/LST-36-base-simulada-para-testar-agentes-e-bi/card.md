@@ -6,21 +6,21 @@ status: em-andamento
 especialista: tiago
 ---
 
-# Base simulada no padrão GIMI (vendas, orçamentos e RH) para testar os agentes e conectar Power BI e Data Studio
+# Base simulada (vendas, orçamentos e RH) para testar os agentes e conectar Power BI e Data Studio
 
 **Responsáveis:** Tiago (contas e conexões) e Claude (base, agentes e painéis).
 **Fecha:** o LST-34 (PBIP aberto no Power BI) e confirma o LST-33 com um BI real.
 
-**Por quê:** ainda não há bases de clientes conectadas. Para medir a potência dos agentes, vamos montar aqui uma base **sintética**, no mesmo formato bruto que recebemos da GIMI (antes do tratamento), com as nossas regras de vendas, orçamentos e RH. Depois, usar os agentes para construir os painéis de teste no Power BI e no Data Studio.
+**Por quê:** ainda não há bases de clientes conectadas. Para medir a potência dos agentes, vamos montar aqui uma base **sintética**, no formato bruto da API IApp (antes do tratamento), com as nossas regras de vendas, orçamentos e RH. Depois, usar os agentes para construir os painéis de teste no Power BI e no Data Studio.
 
-**Regra de ouro:** nenhum dado real da GIMI. Nomes, CNPJs, valores e contratos são gerados. Copiamos só o **formato** e as **regras**, lidos da estrutura do repositório `engenhadev-iapp-powerbi-etl`.
+**Regra de ouro:** nenhum dado real de cliente. Nomes, CNPJs, valores e contratos são gerados. Copiamos só o **formato** e as **regras**, lidos da estrutura do repositório `engenhadev-iapp-powerbi-etl`.
 
 ## Fase 1 · Base simulada (Claude)
 
-- [x] Gerador reprodutível (com semente) no formato bruto da API IApp, com as mesmas entidades do bruto da GIMI: contratos (com produtos aninhados), tarefas, funcionários, usuários, clientes, vendedores e grupos
-- [x] 4 empresas (gimi, gbl, gpb, filial), pelo menos 2 anos de histórico, com sazonalidade e volume parecido com o real
+- [x] Gerador reprodutível (com semente) no formato bruto da API IApp, com as mesmas entidades do bruto de um cliente real: contratos (com produtos aninhados), tarefas, funcionários, usuários, clientes, vendedores e grupos
+- [x] 4 empresas (alfa, beta, gama e delta), pelo menos 2 anos de histórico, com sazonalidade e volume parecido com o real
 - [x] Sujeiras que as regras tratam: registros de teste, contrato com valor 0, datas antes do corte 2024-01-01, vendedor com sufixo " - (id)" e "_", classe entre parênteses no grupo, duplicados, nulos e campos aninhados
-- [x] Gabarito de vendas e carteira: tipo de venda GIMI × representante, vendedor limpo e classe
+- [x] Gabarito de vendas e carteira: tipo de venda INTERNO × representante, vendedor limpo e classe
 - [x] Gabarito de orçamentos: funil orçado → aprovado ou perdido, e orçado × vendido
 - [x] Gabarito de produtos: classificação por prefixo de SKU
 - [x] Gabarito de RH: quadro, admissões, desligamentos e vendedor ativo
@@ -49,22 +49,22 @@ Gabarito × agentes sem diferença inexplicada, PBIP aberto no Power BI Desktop 
 
 ## Evidências (25/11/2026)
 
-- **Fase 1:** `lastro/simulados/gimi.py` e `lastro simular-gimi`. Semente 36 com 3000 contratos por empresa roda em 0,8 s. A IApp simulada serve a mesma base (`SaasSimulado(dados_base=...)`). Testes em `tests/test_gimi_simulada.py`. Commit 55ec064.
-- **Fase 2:** `lastro/simulados/avaliacao.py`, relatório em `docs/testes/gimi-agentes.md`. As **8 de 8 checagens batem** com o gabarito:
+- **Fase 1:** `lastro/simulados/vendas.py` e `lastro simular-vendas`. Semente 36 com 3000 contratos por empresa roda em 0,8 s. A IApp simulada serve a mesma base (`SaasSimulado(dados_base=...)`). Testes em `tests/test_base_simulada.py`. Commit 55ec064.
+- **Fase 2:** `lastro/simulados/avaliacao.py`, relatório em `docs/testes/agentes-base-simulada.md`. As **8 de 8 checagens batem** com o gabarito:
   - vendido 211.290.267,16;
   - funil 3790 / 2380 / 2109 / 1243;
   - orçado 532.781.125,76;
   - itens;
   - RH por setor.
 
-  Teste em `tests/test_avaliacao_gimi.py`. Commit b6886dc.
+  Teste em `tests/test_avaliacao_simulada.py`. Commit b6886dc.
 - **Achados (próximos cards):**
   1. coluna derivada por regra no grill (nome limpo do vendedor, tipo de venda, classe, categoria por SKU);
   2. "NAO DEFINIDO" no agrupamento (8,17 mi sem vendedor somem da tabela);
   3. contagem como medida explícita;
   4. "ativos" virando dimensão;
   5. a regra real `diego_vaz` → "Diego" perde o sobrenome (confirmar com o cliente).
-- **Corrigido no caminho:** `count(*)` duplicado sem medida. A primeira planilha real do Tiago (`processos_gbl.xlsx`) não lia por três motivos, já corrigidos (commit 78949d5, nota `docs/memory/planilha-do-mundo-real.md`):
+- **Corrigido no caminho:** `count(*)` duplicado sem medida. A primeira planilha real do Tiago (uma planilha de processos) não lia por três motivos, já corrigidos (commit 78949d5, nota `docs/memory/planilha-do-mundo-real.md`):
   - aspas no nome da coluna;
   - valor em texto `R$ …`;
   - painel somando o nº do processo.

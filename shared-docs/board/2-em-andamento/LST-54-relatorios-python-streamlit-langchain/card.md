@@ -8,7 +8,7 @@ especialista: engenheiro-backend
 
 # Relatórios Python rápidos: Streamlit + agente LangChain
 
-**Plano:** `docs/planos/relatorios-gimi-teste.md`. **Depende de:** LST-51.
+**Plano:** `docs/planos/relatorios-empresa-exemplo.md`. **Depende de:** LST-51.
 
 ## Critérios de aceite
 
