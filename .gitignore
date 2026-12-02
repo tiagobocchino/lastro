@@ -11,3 +11,7 @@ worktrees/
 
 # Streamlit: só o config.toml é versionado
 .streamlit/secrets.toml
+
+# Estado local do harness (LST-70): cada máquina gera o seu
+shared-docs/board/**/rota.json
+shared-docs/board/**/criterios.json

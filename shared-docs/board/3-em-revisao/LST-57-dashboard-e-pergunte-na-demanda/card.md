@@ -32,12 +32,12 @@ especialista: engenheiro-frontend
 
 ## Critérios de aceite
 
-- [x] Cada usuário vê só as demandas da própria empresa (tenant), inclusive no dashboard e no "Pergunte".
-- [x] Demanda em revisão: revisor e admin veem a prévia marcada; o demandante não vê o dashboard antes da aprovação.
-- [x] Os números do dashboard conferem com a resposta auditada da demanda.
-- [x] O "Pergunte" nunca manda linhas de dados ao provedor de LLM; o SQL é montado e validado pelo Lastro.
-- [x] O portal mostra o aviso de limites (chave do Lastro) e o aviso de padrão não garantido (chave do cliente).
-- [x] QA em 375 px e 1440 px, sem rolagem horizontal.
+- [x] Cada usuário vê só as demandas da própria empresa (tenant), inclusive no dashboard e no "Pergunte". · prova: `uv run pytest -q tests/test_paineis.py -k "dashboard_na_demanda or pergunte_na_demanda"`
+- [x] Demanda em revisão: revisor e admin veem a prévia marcada; o demandante não vê o dashboard antes da aprovação. · prova: `uv run pytest -q tests/test_paineis.py -k dashboard_na_demanda`
+- [x] Os números do dashboard conferem com a resposta auditada da demanda. · prova: `uv run pytest -q tests/test_paineis.py -k "dashboard_na_demanda or cartoes_e_filtros"`
+- [x] O "Pergunte" nunca manda linhas de dados ao provedor de LLM; o SQL é montado e validado pelo Lastro. · prova: `uv run pytest -q tests/test_paineis.py tests/test_rapido.py -k "pergunte_na_demanda or agente_langchain"`
+- [x] O portal mostra o aviso de limites (chave do Lastro) e o aviso de padrão não garantido (chave do cliente). · prova: `uv run pytest -q tests/test_paineis.py -k pergunte_na_demanda`
+- [x] QA em 375 px e 1440 px, sem rolagem horizontal. · prova: `uv run python scripts/prova_qa.py LST-57 375 1440` · depende: C01, C02, C03, C04, C05
 
 ## Andamento (26/11)
 
