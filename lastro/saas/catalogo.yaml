@@ -62,8 +62,14 @@ omie:
   entidades:
     clientes: {caminho: /geral/clientes/, call: ListarClientes, registros: clientes_cadastro}
     vendedores: {caminho: /geral/vendedores/, call: ListarVendedores, registros: cadastro}
+    # LST-69: contas a receber e a pagar pela documentação oficial (app.omie.com.br/api/v1/financas/, lida em 02/12/2026);
+    # a validar contra a API real no primeiro cliente.
+    contas_receber: {caminho: /financas/contareceber/, call: ListarContasReceber, registros: conta_receber_cadastro}
+    contas_pagar: {caminho: /financas/contapagar/, call: ListarContasPagar, registros: conta_pagar_cadastro}
   armadilhas:
     - "Erro vem com HTTP 200 e faultstring no corpo."
+    - "Contas (financas): datas em dd/mm/aaaa; a listagem não traz a data da baixa, só status_titulo (RECEBIDO, PAGO, CANCELADO, EM ABERTO, ATRASADO, A VENCER, VENCE HOJE, PAGTO PARCIAL)."
+    - "Contas rateadas em várias categorias vêm com codigo_categoria vazio e o rateio no array categorias."
     - "O nome do array muda por endpoint (clientes_cadastro × cadastro)."
     - "Teto de 100 por página mesmo pedindo mais."
     - "Campos aninhados (enderecoEntrega, info) viram colunas com prefixo na silver."

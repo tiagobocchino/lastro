@@ -1185,3 +1185,52 @@ def test_rls_tarefas_dono_e_outra_empresa(dois_tokens, banco_pg):
     outro = como(o, "admin")
     assert outro.execute("SELECT count(*) AS n FROM tarefas").fetchone()["n"] == 0
     assert outro.execute("SELECT abertas FROM tarefas_uso()").fetchone()["abertas"] == 0
+
+
+def test_financeiro_mesma_interface_nos_dois_bancos(banco):
+    from lastro import financeiro as fin
+
+    b, a, o = banco
+    adm, ges = b.financeiro(a, f"adm@{a}", "admin"), b.financeiro(a, f"ges@{a}", "gestor")
+    cats = {c["nome"]: c["id"] for c in adm.aplicar_plano("servicos")}
+    adm.salvar_config({"saldo_inicial": 100, "saldo_data": "2026-01-01"})
+    ids = ges.criar({"tipo": "receber", "descricao": "Contrato", "vencimento": "2026-02-10", "valor": 300, "categoria_id": cats["Serviços prestados"],
+                     "repeticao": "parcelas", "parcelas": 3})
+    ges.baixar(ids[0], "2026-02-11", 310)
+    assert ges.uso() == 3 and b.repo(a, f"adm@{a}", "admin").uso_cota()["fin_lancamentos_mes"] == 3
+    contas = ges.contas()
+    assert [c["categoria"] for c in contas] == ["Serviços prestados"] * 3 and contas[0]["valor_pago"] == 310
+    assert fin.saldo_realizado(contas, adm.config(), "2026-12-31") == 410
+    adm.fechar("2026-02", fin.retrato(contas, adm.config(), "2026-02"))
+    with pytest.raises(fin.MesFechado):
+        ges.estornar(ids[0])
+    assert adm.fechamentos()[0]["retrato"]["dre"]["resultado"] == 310
+    with pytest.raises(PermissionError):
+        b.financeiro(a, f"op@{a}", "operador").contas()
+    assert b.financeiro(o, f"adm@{o}", "admin").contas() == [] and b.financeiro(o, f"adm@{o}", "admin").uso() == 0
+
+
+def test_rls_financeiro_papeis_e_outra_empresa(dois_tokens, banco_pg):
+    import psycopg
+
+    a, o, como = dois_tokens
+    banco_pg.financeiro(a, f"adm@{a}", "admin").criar({"tipo": "pagar", "descricao": "Aluguel", "vencimento": "2999-01-01", "valor": 10})
+    op = como(a, "operador", f"op@{a}")
+    assert op.execute("SELECT count(*) AS n FROM fin_contas").fetchone()["n"] == 0  # operador não vê o Financeiro
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        op.execute("INSERT INTO fin_contas (tenant_id, tipo, descricao, vencimento, valor, situacao, criado_por, criado_em) "
+                   "VALUES (%s,'pagar','x','2999-01-01',1,'aberta','op',0)", (a,))
+    op.rollback()
+    ges = como(a, "gestor", f"ges@{a}")
+    assert ges.execute("SELECT count(*) AS n FROM fin_contas").fetchone()["n"] == 1
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # categoria e fechamento são do admin
+        ges.execute("INSERT INTO fin_categorias (tenant_id, nome, grupo_dre) VALUES (%s,'x','despesas')", (a,))
+    ges.rollback()
+    ges.execute("SET ROLE authenticated")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # ninguém apaga conta
+        ges.execute("DELETE FROM fin_contas")
+    ges.rollback()
+    ges.execute("SET ROLE authenticated")
+    assert ges.execute("SELECT n FROM fin_uso()").fetchone()["n"] == 1
+    outro = como(o, "admin")
+    assert outro.execute("SELECT count(*) AS n FROM fin_contas").fetchone()["n"] == 0

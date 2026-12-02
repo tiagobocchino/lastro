@@ -249,3 +249,11 @@ def test_ploomes_odata_skip_top_e_user_key():
     sem_chave = Leitor("ploomes", {"user_key": "invalida"}, cliente=httpx.Client(transport=Simulador("ploomes", n=5).transporte()))
     with pytest.raises(Credencial):
         sem_chave.extrair("negocios")
+
+
+def test_omie_contas_a_pagar_e_receber_pelo_simulador():
+    """LST-69: as entidades de contas do Omie (doc oficial) saem pelo motor, com o array de cada chamada."""
+    for ent, total in (("contas_receber", 230), ("contas_pagar", 105)):
+        sim = Simulador("omie", n=total)
+        ext = leitor("omie", sim).extrair(ent)
+        assert len(ext.registros) == total and sim.tentativas_escrita == 0

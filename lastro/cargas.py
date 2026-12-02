@@ -157,10 +157,13 @@ def executar(banco: Any, cofre: Any, cfg: Any, carga: dict, agora: float | None 
     repo.registrar("agendador", "executou_carga", {k: v for k, v in resultado.items() if k != "tenant"})
     if resultado.get("status") == "ok":  # LST-64: os indicadores que usam esta fonte acompanham a carga
         try:
-            from . import indicadores
+            from . import financeiro_fonte, indicadores
             from .servico import Plataforma
 
             resultado["indicadores"] = indicadores.atualizar_empresa(Plataforma(cfg, repo), carga["fonte_id"])
+            # LST-69: no modo ERP, o Financeiro acompanha a carga do conector
+            if financeiro_fonte.depois_da_carga(banco, cfg, carga["tenant_id"], carga["fonte_id"]):
+                resultado["financeiro"] = True
         except Exception as e:  # noqa: BLE001  (a carga valeu; o indicador aparece com aviso na próxima)
             resultado["aviso"] = (resultado.get("aviso", "") + f" Indicadores não recalcularam: {type(e).__name__}.").strip()
     if espelho:

@@ -2193,3 +2193,365 @@ def tarefas_situacao(tid: int, dados: dict[str, Any], s: Annotated[Sessao, Depen
     out = _tarefa_faz(lambda: r.mudar_situacao(tid, str(dados.get("situacao") or "")))
     p.repo.registrar(s.email, "situacao_tarefa", {"id": tid, "situacao": dados.get("situacao"), **out})
     return {"tarefa": r.tarefa(tid), **out}
+
+
+# ---- Financeiro (LST-69) ------------------------------------------------------------------
+
+def _fin(s: Sessao, p: Plataforma, acao: str = "ver"):  # noqa: ANN202  (FinanceiroRepo)
+    _modulo(s, p, "financeiro", acao)
+    return banco.financeiro(s.tenant, s.email, s.papel)
+
+
+def _fin_erro(e: Exception) -> HTTPException:
+    from . import financeiro as fin
+
+    if isinstance(e, fin.FinanceiroCotaEsgotada):
+        return HTTPException(429, str(e))
+    if isinstance(e, fin.FinanceiroNaoEncontrado):
+        return HTTPException(404, str(e))
+    if isinstance(e, (fin.MesFechado, fin.SoLeitura)):
+        return HTTPException(409, str(e))
+    if isinstance(e, PermissionError):
+        return HTTPException(403, str(e))
+    return HTTPException(400, str(e))
+
+
+def _fin_faz(s: Sessao, p: Plataforma, f: Any, acao: str = "gerenciar", evento: str | None = None, detalhe: dict | None = None,
+             lancamento: bool = False) -> Any:
+    """Roda uma escrita do Financeiro, traduz o erro, registra no rastro e atualiza o instantâneo (fonte e indicadores).
+    `lancamento`: mexe em contas, o que o modo ERP (só leitura) não permite."""
+    from . import financeiro as fin
+
+    r = _fin(s, p, acao)
+    try:
+        if lancamento and r.config()["origem"] == "erp":
+            raise fin.SoLeitura("no modo ERP as contas vêm do conector, só para leitura; lance e dê baixa no ERP")
+        out = f(r)
+    except (fin.FinanceiroInvalido, fin.FinanceiroCotaEsgotada, fin.FinanceiroNaoEncontrado, PermissionError) as e:
+        raise _fin_erro(e) from e
+    if evento:
+        p.repo.registrar(s.email, evento, (detalhe or {}) | ({"ids": out} if isinstance(out, list) else {}))
+    _fin_publicar(s.tenant)
+    return out
+
+
+def _fin_publicar(tenant: str) -> None:
+    from . import financeiro_fonte
+
+    try:
+        financeiro_fonte.publicar(banco, cfg, tenant)
+    except Exception as e:  # noqa: BLE001  (o lançamento valeu; o instantâneo sai na próxima mudança)
+        log.error("financeiro: falha ao publicar o instantâneo de %s: %s", tenant, type(e).__name__)
+
+
+def _fin_dados(s: Sessao, r: Any) -> dict:
+    from . import financeiro_fonte
+
+    return financeiro_fonte.carregar(banco, cfg, s.tenant, r)
+
+
+@app.get("/api/financeiro")
+def fin_inicio(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    from datetime import date, timedelta
+
+    from . import financeiro as fin
+
+    r = _fin(s, p)
+    d = _fin_dados(s, r)
+    contas, conf = d["contas"], d["config"]
+    hoje = date.today()  # noqa: DTZ011  (data local do servidor, como o CRM)
+    h, semana = hoje.isoformat(), (hoje + timedelta(days=6)).isoformat()
+    abertas = [c for c in contas if c["situacao"] == "aberta"]
+    return {"config": conf, "origem": d["origem"], "avisos": d["avisos"], "uso": r.uso(), "cota": fin.COTA_MES,
+            "pode_configurar": modulos.MODULOS["financeiro"].pode(s.papel, "configurar"), "hoje": h,
+            "categorias": r.categorias(todas=True), "grupos": {g: {"nome": v[0], "tipos": list(v[2])} for g, v in fin.GRUPOS.items()},
+            "tipos": fin.TIPOS, "situacoes": fin.SITUACOES, "modelos": {k: {"nome": v[0], "categorias": v[1]} for k, v in fin.MODELOS.items()},
+            "max_parcelas": fin.MAX_PARCELAS, "meses_fechados": sorted(r.meses_fechados()),
+            "resumo": {"saldo_hoje": fin.saldo_realizado([c for c in contas if c["situacao"] != "cancelada"], conf, h),
+                       "saldo_30_dias": fin.saldo_projetado(contas, conf, 30, hoje),
+                       "receber_vencido": round(sum(float(c["valor"]) for c in abertas if c["tipo"] == "receber" and c["vencimento"] < h), 2),
+                       "pagar_semana": round(sum(float(c["valor"]) for c in abertas if c["tipo"] == "pagar" and c["vencimento"] <= semana), 2),
+                       "receber_semana": round(sum(float(c["valor"]) for c in abertas if c["tipo"] == "receber" and h <= c["vencimento"] <= semana), 2)}}
+
+
+@app.get("/api/financeiro/contas")
+def fin_contas(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)], tipo: str = "", filtro: str = "abertas",
+               mes: str = "", busca: str = "") -> dict:
+    from datetime import date
+
+    r = _fin(s, p)
+    h = date.today().isoformat()  # noqa: DTZ011  (idem)
+    conds = {"abertas": lambda c: c["situacao"] == "aberta", "vencidas": lambda c: c["situacao"] == "aberta" and c["vencimento"] < h,
+             "quitadas": lambda c: c["situacao"] == "quitada", "canceladas": lambda c: c["situacao"] == "cancelada", "todas": lambda c: True}
+    if filtro not in conds or tipo not in ("", "pagar", "receber"):
+        raise HTTPException(400, "filtro desconhecido")
+    b = busca.strip().lower()[:80]
+    lista = [c for c in _fin_dados(s, r)["contas"] if conds[filtro](c) and (not tipo or c["tipo"] == tipo) and (not mes or c["vencimento"][:7] == mes)
+             and (not b or b in f"{c.get('descricao') or ''} {c.get('parceiro') or ''} {c.get('categoria') or ''}".lower())]
+    if filtro == "quitadas":
+        lista.sort(key=lambda c: c.get("pago_em") or "", reverse=True)
+    return {"contas": lista[:500], "total": len(lista), "soma": round(sum(float(c["valor"]) for c in lista), 2), "hoje": h}
+
+
+@app.post("/api/financeiro/contas")
+def fin_criar(dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    ids = _fin_faz(s, p, lambda r: r.criar(dados), evento="fin_lancou", detalhe={"tipo": dados.get("tipo"), "repeticao": dados.get("repeticao") or ""},
+                   lancamento=True)
+    return {"ids": ids}
+
+
+@app.put("/api/financeiro/contas/{cid}")
+def fin_mudar(cid: int, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    _fin_faz(s, p, lambda r: r.atualizar(cid, dados), evento="fin_mudou_conta", detalhe={"id": cid}, lancamento=True)
+    return _fin(s, p).conta(cid)
+
+
+@app.post("/api/financeiro/contas/{cid}/baixa")
+def fin_baixa(cid: int, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    _fin_faz(s, p, lambda r: r.baixar(cid, dados.get("pago_em"), dados.get("valor_pago")), evento="fin_baixou", detalhe={"id": cid}, lancamento=True)
+    return _fin(s, p).conta(cid)
+
+
+@app.post("/api/financeiro/contas/{cid}/estorno")
+def fin_estorno(cid: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    _fin_faz(s, p, lambda r: r.estornar(cid), evento="fin_estornou", detalhe={"id": cid}, lancamento=True)
+    return _fin(s, p).conta(cid)
+
+
+@app.post("/api/financeiro/contas/{cid}/cancelar")
+def fin_cancelar(cid: int, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    n = _fin_faz(s, p, lambda r: r.cancelar(cid, bool(dados.get("serie"))), evento="fin_cancelou", detalhe={"id": cid, "serie": bool(dados.get("serie"))},
+                 lancamento=True)
+    return {"canceladas": n}
+
+
+@app.get("/api/financeiro/fluxo")
+def fin_fluxo(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)], periodo: str = "mes") -> dict:
+    from . import financeiro as fin
+
+    d = _fin_dados(s, _fin(s, p))
+    try:
+        return fin.fluxo(d["contas"], d["config"], periodo)
+    except fin.FinanceiroInvalido as e:
+        raise HTTPException(400, str(e)) from e
+
+
+def _mes_ou_atual(mes: str) -> str:
+    from datetime import date
+
+    from . import financeiro as fin
+
+    try:
+        return fin._mes_valido(mes) if mes else date.today().isoformat()[:7]  # noqa: DTZ011  (idem)
+    except fin.FinanceiroInvalido as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.get("/api/financeiro/dre")
+def fin_dre(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)], mes: str = "") -> dict:
+    from . import financeiro as fin
+
+    m = _mes_ou_atual(mes)
+    d = _fin_dados(s, _fin(s, p))
+    return fin.dre(d["contas"], m) | {"anterior": fin.dre(d["contas"], fin.mes_anterior(m))["resultado"]}
+
+
+@app.get("/api/financeiro/fechamento")
+def fin_fechamento(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)], mes: str = "") -> dict:
+    """O mês fechado mostra o retrato guardado; o aberto, o retrato de agora. Os dois contra o mês anterior."""
+    from . import financeiro as fin
+
+    m = _mes_ou_atual(mes)
+    r = _fin(s, p)
+    d = _fin_dados(s, r)
+    guardados = {f["mes"]: f for f in r.fechamentos()}
+    def retrato(x: str) -> dict:
+        return guardados[x]["retrato"] if x in guardados else fin.retrato(d["contas"], d["config"], x)
+    atual, ant = retrato(m), retrato(fin.mes_anterior(m))
+    f = guardados.get(m)
+    return {"mes": m, "fechado": bool(f), "fechado_por": f and f["fechado_por"], "fechado_em": f and f["fechado_em"], "retrato": atual,
+            "comparacao": fin.comparar(atual, ant), "pendencias": [] if f else fin.pendencias(d["contas"], m),
+            "pode_fechar": modulos.MODULOS["financeiro"].pode(s.papel, "configurar")}
+
+
+@app.post("/api/financeiro/fechamento/{mes}")
+def fin_fechar(mes: str, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    from . import financeiro as fin
+
+    m = _mes_ou_atual(mes)
+    r = _fin(s, p, "configurar")
+    d = _fin_dados(s, r)
+    ret = fin.retrato(d["contas"], d["config"], m)
+    _fin_faz(s, p, lambda r: r.fechar(m, ret), "configurar", "fin_fechou_mes", {"mes": m, "resultado": ret["dre"]["resultado"],
+                                                                                 "pendencias": ret["pendencias"]})
+    return fin_fechamento(s, p, m)
+
+
+@app.post("/api/financeiro/fechamento/{mes}/reabrir")
+def fin_reabrir(mes: str, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    m = _mes_ou_atual(mes)
+    motivo = " ".join(str(dados.get("motivo") or "").split())[:300]
+    if not motivo:
+        raise HTTPException(400, "diga o motivo da reabertura: ele fica no rastro")
+    _fin_faz(s, p, lambda r: r.reabrir(m), "configurar", "fin_reabriu_mes", {"mes": m, "motivo": motivo})
+    return fin_fechamento(s, p, m)
+
+
+@app.put("/api/financeiro/config")
+def fin_config(dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    campos = {k: dados[k] for k in ("saldo_inicial", "saldo_data", "origem", "erp") if k in dados}
+    if "erp" in campos:
+        _fin_erp_valido(p, campos["erp"])
+    _fin_faz(s, p, lambda r: r.salvar_config(campos), "configurar", "fin_mudou_config",
+             {k: v for k, v in campos.items() if k != "erp"} | ({"erp_fontes": [f.get("id") for f in campos["erp"].get("fontes", [])]} if campos.get("erp") else {}))
+    return _fin(s, p).config()
+
+
+def _fin_erp_valido(p: Plataforma, erp: Any) -> None:
+    from . import financeiro as fin
+
+    if not isinstance(erp, dict) or not isinstance(erp.get("fontes", []), list) or len(erp.get("fontes", [])) > 4:
+        raise HTTPException(400, "configuração do ERP inválida")
+    ids = {f["id"] for f in p.repo.fontes()}
+    for f in erp.get("fontes", []):
+        if not isinstance(f, dict) or int(f.get("id") or 0) not in ids or f.get("tipo") not in ("receber", "pagar", "coluna"):
+            raise HTTPException(400, "escolha uma fonte existente e diga se ela traz contas a receber, a pagar ou as duas")
+        faltam = [x for x in fin.OBRIGATORIOS_ERP + (("tipo",) if f["tipo"] == "coluna" else ()) if not (f.get("mapa") or {}).get(x)]
+        if faltam:
+            raise HTTPException(400, "escolha a coluna de " + " e ".join(faltam))
+
+
+@app.get("/api/financeiro/erp")
+def fin_erp_fontes(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """Fontes que podem trazer as contas do ERP (as cargas de conector e planilhas cadastradas), menos os instantâneos."""
+    from .banco import FONTES_CRM
+
+    _fin(s, p, "configurar")
+    cargas = {c["fonte_id"]: c for c in p.repo.cargas()}
+    return {"fontes": [{"id": f["id"], "nome": f["nome"], "tipo": f["tipo"], "saas": (cargas.get(f["id"]) or {}).get("saas"),
+                        "entidade": (cargas.get(f["id"]) or {}).get("entidade")} for f in p.repo.fontes() if f["nome"] not in FONTES_CRM]}
+
+
+@app.get("/api/financeiro/erp/{fid}")
+def fin_erp_fonte(fid: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """Colunas da fonte, o mapeamento proposto e os valores da situação, para o admin confirmar."""
+    from . import financeiro as fin
+
+    _fin(s, p, "configurar")
+    fontes = p.repo.fontes([fid])
+    if not fontes:
+        raise HTTPException(404, "fonte não encontrada")
+    try:
+        cols, linhas = fin.ler_fonte(fontes[0], p.pasta / "financeiro" / "erp", limite=5000)
+    except Exception as e:
+        raise HTTPException(400, "não consegui ler esta fonte; confira se a carga do conector já rodou") from e
+    mapa = fin.propor_mapa_erp(cols)
+    valores = sorted({ln.get(mapa["situacao"]) for ln in linhas if ln.get(mapa["situacao"]) is not None})[:30] if mapa.get("situacao") else []
+    tipo = "coluna" if mapa.get("tipo") else ("pagar" if "pagar" in fontes[0]["nome"] else "receber" if "receber" in fontes[0]["nome"] else "")
+    return {"colunas": cols, "mapa": mapa, "papeis": list(fin.PAPEIS_ERP), "obrigatorios": list(fin.OBRIGATORIOS_ERP), "tipo": tipo,
+            "valores_situacao": valores, "situacoes": fin.propor_situacoes(valores), "linhas": len(linhas)}
+
+
+@app.post("/api/financeiro/plano")
+def fin_plano(dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
+    escolha = str(dados.get("escolha") or "")
+    return _fin_faz(s, p, lambda r: r.aplicar_plano(escolha), "configurar", "fin_escolheu_plano", {"escolha": escolha})
+
+
+@app.post("/api/financeiro/categorias")
+def fin_categoria(dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
+    _fin_faz(s, p, lambda r: r.salvar_categoria(dados), "configurar", "fin_mudou_categoria", {"nome": dados.get("nome")})
+    return _fin(s, p).categorias(todas=True)
+
+
+def _planilha_fin(p: Plataforma, s: Sessao, token: str) -> Path:
+    nome = Path(token).name
+    arq = p.pasta / "financeiro" / "importar" / nome
+    if not re.fullmatch(rf"[0-9a-f]{{16}}_{_dono_planilha(s)}\.(csv|xlsx)", nome) or not arq.exists():
+        raise HTTPException(404, "envie a planilha de novo")
+    return arq
+
+
+@app.post("/api/financeiro/importar/previa")
+async def fin_importar_previa(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)], arquivo: UploadFile = File(...)) -> dict:
+    """Sobe a planilha de contas, propõe o mapeamento e mostra o que vai acontecer. Nada é gravado aqui."""
+    import secrets
+
+    from . import crm
+    from . import financeiro as fin
+
+    r = _fin(s, p, "gerenciar")
+    if r.config()["origem"] == "erp":
+        raise HTTPException(409, "no modo ERP as contas vêm do conector; a importação de planilha fica desligada")
+    suf = Path(arquivo.filename or "").suffix.lower()
+    if suf not in (".csv", ".xlsx"):
+        raise HTTPException(400, "use CSV ou Excel (.xlsx)")
+    conteudo = await arquivo.read(5 * 1024 * 1024 + 1)
+    if len(conteudo) > 5 * 1024 * 1024:
+        raise HTTPException(413, "planilha acima de 5 MB")
+    destino = p.pasta / "financeiro" / "importar" / f"{secrets.token_hex(8)}_{_dono_planilha(s)}{suf}"
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_bytes(conteudo)
+    try:
+        colunas, linhas = crm.ler_planilha(destino)
+        mapa = fin.propor_mapa_planilha(colunas)
+        try:
+            prev = fin.previa_planilha(r, linhas, mapa)
+        except fin.FinanceiroInvalido as e:  # falta escolher coluna: a tela mostra o mapeamento
+            prev = {"falta": str(e)}
+    except Exception as e:  # planilha ilegível
+        destino.unlink(missing_ok=True)
+        raise HTTPException(400, "não consegui ler a planilha; confira se é CSV ou Excel") from e
+    return {"token": destino.name, "colunas": colunas, "mapa": mapa, "alvos": fin.ALVOS_PLANILHA, "previa": _sem_validos(prev)}
+
+
+@app.post("/api/financeiro/importar/{token}/previa")
+def fin_reprevia(token: str, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    from . import crm
+    from . import financeiro as fin
+
+    r = _fin(s, p, "gerenciar")
+    _, linhas = crm.ler_planilha(_planilha_fin(p, s, token))
+    try:
+        return _sem_validos(fin.previa_planilha(r, linhas, dict(dados.get("mapa") or {}))) or {}
+    except fin.FinanceiroInvalido as e:
+        return {"falta": str(e)}
+
+
+@app.post("/api/financeiro/importar/{token}")
+def fin_importar(token: str, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    from . import crm
+    from . import financeiro as fin
+
+    arq = _planilha_fin(p, s, token)
+    _, linhas = crm.ler_planilha(arq)
+    out = _fin_faz(s, p, lambda r: fin.importar_planilha(r, linhas, dict(dados.get("mapa") or {})), lancamento=True)
+    arq.unlink(missing_ok=True)
+    p.repo.registrar(s.email, "fin_importou_contas", {"criadas": out["criadas"], "fora_da_cota": out["fora_da_cota"], "erros": out["n_erros"]})
+    return out
+
+
+@app.get("/api/financeiro/indicadores")
+def fin_prontos(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    from . import financeiro_fonte
+
+    _modulo(s, p, "indicadores", "ver")
+    _fin(s, p)
+    return {"prontos": financeiro_fonte.prontos(p.repo), "pode_ativar": modulos.MODULOS["indicadores"].pode(s.papel, "gerenciar")}
+
+
+@app.post("/api/financeiro/indicadores/{chave}")
+def fin_ativar(chave: str, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """Ativa com um clique um dos 4 indicadores prontos do Financeiro (conta na cota de indicadores)."""
+    from . import financeiro_fonte
+
+    _modulo(s, p, "indicadores", "gerenciar")
+    _fin(s, p)
+    try:
+        iid = financeiro_fonte.ativar(banco, cfg, s.tenant, p.repo, chave, s.email)
+    except modulos.CotaEsgotada as e:
+        raise HTTPException(429, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    p.repo.registrar(s.email, "ativou_indicador_financeiro", {"indicador": iid, "pronto": chave})
+    return {"id": iid, "prontos": financeiro_fonte.prontos(p.repo)}

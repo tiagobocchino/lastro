@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS tenant_modulos (
   atualizado_em REAL NOT NULL, atualizado_por TEXT NOT NULL, PRIMARY KEY (tenant_id, modulo));
 CREATE TABLE IF NOT EXISTS indicadores (
   id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), nome TEXT NOT NULL, demanda_id INTEGER,
-  origem TEXT NOT NULL DEFAULT 'analise' CHECK (origem IN ('analise','modelo','livre','crm')), fonte_id INTEGER, medida TEXT NOT NULL, periodo TEXT NOT NULL CHECK (periodo IN ('mes','total')), meta REAL,
+  origem TEXT NOT NULL DEFAULT 'analise' CHECK (origem IN ('analise','modelo','livre','crm','financeiro')), fonte_id INTEGER, medida TEXT NOT NULL, periodo TEXT NOT NULL CHECK (periodo IN ('mes','total')), meta REAL,
   sentido TEXT NOT NULL DEFAULT 'maior' CHECK (sentido IN ('maior','menor')), ativo INTEGER NOT NULL DEFAULT 1,
   criado_por TEXT NOT NULL, criado_em REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS indicador_valores (
@@ -95,6 +95,21 @@ CREATE TABLE IF NOT EXISTS tarefas (
   origem_id INTEGER, origem_rotulo TEXT, recorrencia TEXT CHECK (recorrencia IN ('semanal','mensal')),
   criado_por TEXT NOT NULL, criado_em REAL NOT NULL, concluida_em REAL);
 CREATE INDEX IF NOT EXISTS tarefas_resp ON tarefas (tenant_id, responsavel, situacao, prazo);
+CREATE TABLE IF NOT EXISTS fin_config (
+  tenant_id TEXT PRIMARY KEY REFERENCES tenants(id), saldo_inicial REAL NOT NULL DEFAULT 0, saldo_data TEXT,
+  origem TEXT NOT NULL DEFAULT 'lastro' CHECK (origem IN ('lastro','erp')), erp TEXT, plano TEXT, atualizado_em REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS fin_categorias (
+  id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), nome TEXT NOT NULL,
+  grupo_dre TEXT NOT NULL CHECK (grupo_dre IN ('receita_bruta','impostos','custos','despesas','financeiras')), ativa INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS fin_contas (
+  id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), tipo TEXT NOT NULL CHECK (tipo IN ('pagar','receber')),
+  descricao TEXT NOT NULL, parceiro TEXT, categoria_id INTEGER REFERENCES fin_categorias(id), vencimento TEXT NOT NULL, valor REAL NOT NULL,
+  situacao TEXT NOT NULL CHECK (situacao IN ('aberta','quitada','cancelada')), pago_em TEXT, valor_pago REAL, grupo TEXT, parcela TEXT,
+  criado_por TEXT NOT NULL, criado_em REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS fin_contas_venc ON fin_contas (tenant_id, vencimento);
+CREATE TABLE IF NOT EXISTS fin_fechamentos (
+  tenant_id TEXT NOT NULL REFERENCES tenants(id), mes TEXT NOT NULL, retrato TEXT NOT NULL, fechado INTEGER NOT NULL DEFAULT 1,
+  fechado_por TEXT NOT NULL, fechado_em REAL NOT NULL, PRIMARY KEY (tenant_id, mes));
 CREATE TABLE IF NOT EXISTS erros_api (
   id INTEGER PRIMARY KEY, em REAL NOT NULL, metodo TEXT NOT NULL, rota TEXT NOT NULL, status INTEGER NOT NULL, mensagem TEXT);
 CREATE TABLE IF NOT EXISTS metricas_api (
@@ -102,8 +117,8 @@ CREATE TABLE IF NOT EXISTS metricas_api (
   erros_5xx INTEGER NOT NULL DEFAULT 0, latencia_ms INTEGER NOT NULL DEFAULT 0);
 """
 
-FONTES_CRM = ("crm_oportunidades", "crm_clientes")  # instantâneos do CRM (LST-67): não gastam a cota de fontes
-FONTES_CRM_SQL = "('crm_oportunidades','crm_clientes')"
+FONTES_CRM = ("crm_oportunidades", "crm_clientes", "fin_contas")  # instantâneos do CRM e do Financeiro (LST-67 e 69): fora da cota de fontes
+FONTES_CRM_SQL = "('crm_oportunidades','crm_clientes','fin_contas')"
 
 SQL_METRICA = (  # uma linha por hora (LST-26); o mesmo SQL serve ao SQLite e ao Postgres
     "INSERT INTO {t} (hora, requisicoes, erros_4xx, erros_5xx, latencia_ms) VALUES ({h}, 1, {p}, {p}, {p}) "
@@ -147,8 +162,8 @@ def conectar(caminho: Path) -> sqlite3.Connection:
         con.commit()
     ind = {r["name"]: r for r in con.execute("PRAGMA table_info(indicadores)")}
     sql_ind = con.execute("SELECT sql FROM sqlite_master WHERE name='indicadores'").fetchone()[0]
-    if "origem" not in ind or ind["demanda_id"]["notnull"] or "'crm'" not in sql_ind:
-        extra = ", origem, fonte_id" if "origem" in ind else ""  # do LST-65 para o LST-67 (origem 'crm'): mantém origem e fonte
+    if "origem" not in ind or ind["demanda_id"]["notnull"] or "'financeiro'" not in sql_ind:
+        extra = ", origem, fonte_id" if "origem" in ind else ""  # do LST-65 em diante (origens 'crm' e 'financeiro'): mantém origem e fonte
         # Banco local criado no LST-64: demanda_id era obrigatório e não havia origem nem fonte (LST-65). O SQLite não
         # muda NOT NULL com ALTER: refaz a tabela com o esquema novo e copia as linhas (ids mantidos, histórico intacto).
         con.executescript(f"""
@@ -337,8 +352,9 @@ class Repo:
         cli = self.con.execute("SELECT count(*) FROM crm_clientes WHERE tenant_id=?", (self.tenant,)).fetchone()[0]
         ops = self.con.execute("SELECT count(*) FROM crm_oportunidades WHERE tenant_id=? AND status='aberta'", (self.tenant,)).fetchone()[0]
         tar = self.con.execute("SELECT count(*) FROM tarefas WHERE tenant_id=? AND situacao IN ('a_fazer','fazendo')", (self.tenant,)).fetchone()[0]
+        fin = self.con.execute("SELECT count(*) FROM fin_contas WHERE tenant_id=? AND criado_em >= ?", (self.tenant, inicio)).fetchone()[0]
         return {"analises_mes": int(analises), "fontes": int(fontes), "indicadores": int(ind), "crm_clientes": int(cli), "crm_oportunidades": int(ops),
-                "tarefas_abertas": int(tar)}
+                "tarefas_abertas": int(tar), "fin_lancamentos_mes": int(fin)}
 
     # ---- indicadores (LST-64) ---------------------------------------------------------------
     def indicadores(self) -> list[dict]:
@@ -569,6 +585,17 @@ class BancoSqlite:
             return rows
 
         return TarefasRepo(executar, tenant, email, papel)
+
+    def financeiro(self, tenant: str, email: str, papel: str):  # noqa: ANN201  (FinanceiroRepo; import tardio)
+        from .financeiro import FinanceiroRepo
+
+        def executar(sql: str, params: tuple) -> list[dict]:
+            cur = self.con.execute(sql.replace("%s", "?"), params)
+            rows = [dict(r) for r in cur.fetchall()] if cur.description else []
+            self.con.commit()
+            return rows
+
+        return FinanceiroRepo(executar, tenant, email, papel)
 
     def fechar(self) -> None:
         self.con.close()

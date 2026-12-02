@@ -132,7 +132,7 @@ def recalcular_livre(fonte: dict, pasta: Path, ind: dict) -> dict:
 def atualizar(plat: Any, ind: dict) -> dict:
     """Recalcula um indicador e grava o snapshot no histórico. Erro de cálculo também vira linha (com o aviso)."""
     try:
-        if ind.get("origem") in ("livre", "crm"):  # direto sobre a fonte (livre: LST-65; pronto do CRM: LST-67)
+        if ind.get("origem") in ("livre", "crm", "financeiro"):  # direto sobre a fonte (livre: LST-65; prontos do CRM e do Financeiro: LST-67 e 69)
             fontes = plat.repo.fontes([ind["fonte_id"]])
             if not fontes:
                 raise IndicadorInvalido("a fonte deste indicador não existe mais")
@@ -153,7 +153,7 @@ def atualizar_empresa(plat: Any, fonte_id: int | None = None) -> int:
     """Depois de uma carga: recalcula os indicadores da empresa que usam a fonte carregada (ou todos)."""
     feitos = 0
     for ind in plat.repo.indicadores():
-        if ind.get("origem") in ("livre", "crm"):
+        if ind.get("origem") in ("livre", "crm", "financeiro"):
             usa = fonte_id is None or ind.get("fonte_id") == fonte_id
         else:
             d = plat.repo.demanda(ind["demanda_id"])

@@ -77,7 +77,7 @@ const ICONES = {
   mais: '<path d="M12 5v14M5 12h14"/>',
 };
 const icone = (n, cls = "ic") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n] || ""}</svg>`;
-const CURTOS = { configuracoes: "Ajustes", crm: "CRM" };  // rótulo da barra inferior do celular
+const CURTOS = { configuracoes: "Ajustes", crm: "CRM", financeiro: "Finanças" };  // rótulo da barra inferior do celular
 const itemMenu = (m, atual = "") => `<a href="#${esc(m.id)}" data-rota="${esc(m.id)}"${m.id === atual ? ' aria-current="page"' : ""}>${icone(m.icone)}<span class="longo">${esc(m.nome)}</span><span class="curto">${esc(CURTOS[m.id] || m.nome)}</span></a>`;
 const pode = (modulo, acao) => Boolean(me?.modulos?.[modulo]?.includes(acao));
 const ROTAS = {
@@ -88,6 +88,7 @@ const ROTAS = {
   indicadores: { lado: false, f: (alvo) => telaIndicadores(alvo) },
   crm: { lado: false, f: (sub) => telaCRM(sub) },
   tarefas: { lado: false, f: (arg) => telaTarefas(arg) },
+  financeiro: { lado: false, f: (sub) => telaFinanceiro(sub) },
   configuracoes: { lado: true, f: (sub) => telaConfig(sub) },
   conta: { lado: false, f: () => telaMinhaConta() },
 };
@@ -1487,4 +1488,305 @@ async function telaTarefas(arg) {
   }));
   $("#b-fechar-tar").onclick = () => $("#d-tar").close();
   if (acao) $("#t-tit")?.focus();
+}
+
+// ---- Financeiro (LST-69) ---------------------------------------------------------------------------------
+const SUBFIN = { resumo: "Resumo", contas: "Contas", dre: "DRE", fechamento: "Fechamento", importar: "Importar", ajustes: "Ajustes" };
+let finCfg = null;
+const mesAnterior = (m) => { const a = +m.slice(0, 4), n = +m.slice(5, 7); return n === 1 ? `${a - 1}-12` : `${a}-${String(n - 1).padStart(2, "0")}`; };
+const mesBR = (m) => m ? `${m.slice(5, 7)}/${m.slice(0, 4)}` : "";
+const sinalReais = (v) => v == null ? "—" : `${v < 0 ? "− " : ""}${reais(Math.abs(v))}`;
+const tipoConta = (c) => c.tipo === "receber" ? "a receber" : "a pagar";
+const situacaoConta = (c, hoje) => c.situacao === "quitada" ? (c.tipo === "receber" ? "recebida" : "paga") : c.situacao === "cancelada" ? "cancelada" : c.vencimento < hoje ? "vencida" : "em aberto";
+
+async function telaFinanceiro(sub = "resumo") {
+  let arg = null;
+  if (typeof sub === "string" && sub.includes(":")) { [sub, arg] = sub.split(":"); }
+  if (!SUBFIN[sub]) sub = "resumo";
+  try { finCfg = await (await api("/api/financeiro")).json(); }
+  catch (err) { $("#painel").innerHTML = `<h1>Financeiro</h1><p class="erro-msg" role="alert">${esc(err.message)}</p>`; return; }
+  const erp = finCfg.origem === "erp";
+  const abas = Object.entries(SUBFIN).filter(([k]) => (k !== "ajustes" || finCfg.pode_configurar) && (k !== "importar" || !erp));
+  $("#painel").innerHTML = `<div class="crm-topo"><h1>Financeiro</h1><p class="quem cota-crm">${erp ? "Modo ERP: contas lidas do conector, só leitura" : `${finCfg.uso} de ${finCfg.cota} lançamentos neste mês na cota grátis`}</p></div>
+    <nav class="abas-crm" aria-label="Financeiro">${abas.map(([k, v]) => `<button class="aba-crm" data-fin="${k}"${k === sub ? ' aria-current="page"' : ""}>${esc(v)}</button>`).join("")}</nav>
+    ${finCfg.avisos.map((a) => `<p class="aviso" role="alert">${esc(a)}</p>`).join("")}<p id="fin-msg" role="status" class="ok"></p><div id="fin"></div>`;
+  document.querySelectorAll("[data-fin]").forEach((b) => (b.onclick = () => ir("financeiro", b.dataset.fin)));
+  await ({ resumo: finResumo, contas: () => finContas(arg || undefined), dre: () => finDRE(arg), fechamento: () => finFechamento(arg), importar: finImportar, ajustes: finAjustes })[sub]();
+}
+function finAviso(texto, erro = false) { const m = $("#fin-msg"); if (!m) return; m.className = erro ? "erro-msg" : "ok"; m.textContent = texto; }
+
+function finEscolhaPlano() {  // grill de 02/12: explicamos o modelo e perguntamos se a empresa quer usá-lo
+  if (finCfg.config.plano) return "";
+  if (!finCfg.pode_configurar) return `<div class="vazio pequeno">${icone("cifrao", "ic-g")}<p class="quem">O admin ainda não escolheu como organizar as categorias. Dá para lançar contas sem categoria e classificar depois.</p></div>`;
+  const grupos = finCfg.grupos;
+  const modelo = (id, m) => `<details class="bloco"><summary><b>Modelo ${esc(m.nome)}</b> <span class="quem">${m.categorias.length} categorias</span></summary>
+      <ul class="lista-looker">${Object.keys(grupos).map((g) => { const cs = m.categorias.filter(([, gg]) => gg === g); return cs.length ? `<li><b>${esc(grupos[g].nome)}:</b> ${cs.map(([n]) => esc(n)).join(", ")}</li>` : ""; }).join("")}</ul>
+      <button class="btn" data-plano="${id}">usar o modelo ${esc(m.nome.toLowerCase())}</button></details>`;
+  return `<section class="bloco" id="plano"><h2 style="margin:0">Como você quer organizar as categorias?</h2>
+    <p class="quem">Cada conta pode ter uma categoria, e cada categoria cai num grupo da DRE (receita bruta, impostos, custos, despesas ou resultado financeiro). É isso que monta a DRE do mês. Um modelo já traz as categorias mais comuns e você ajusta depois; em branco, você cria as suas.</p>
+    ${Object.entries(finCfg.modelos).map(([id, m]) => modelo(id, m)).join("")}
+    <div class="linha-btn"><button class="btn sec" data-plano="branco">começar em branco</button></div></section>`;
+}
+function ligarPlano() {
+  document.querySelectorAll("[data-plano]").forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    try { await api("/api/financeiro/plano", { method: "POST", json: { escolha: b.dataset.plano } }); await telaFinanceiro("ajustes"); finAviso(b.dataset.plano === "branco" ? "Lista em branco: crie as categorias abaixo." : "Modelo aplicado: ajuste as categorias abaixo."); }
+    catch (err) { finAviso(err.message, true); b.disabled = false; }
+  }));
+}
+
+async function finResumo() {
+  const f = await (await api("/api/financeiro/fluxo?periodo=mes")).json();
+  if (!$("#fin")) return;  // a pessoa saiu do Financeiro enquanto carregava
+  const r = finCfg.resumo;
+  const num = (rot, v, sub, link) => `<a class="numero-ini" href="#financeiro" data-ir-fin="${link}"><span class="quem">${rot}</span><b>${sinalReais(v)}</b><span class="quem">${sub}</span></a>`;
+  $("#fin").innerHTML = `${finEscolhaPlano()}<div class="numeros-ini">
+      ${num("Saldo de hoje", r.saldo_hoje, finCfg.config.saldo_data ? `desde o saldo inicial de ${dataBR(finCfg.config.saldo_data)}` : "saldo inicial + o que já entrou e saiu", "resumo")}
+      ${num("Saldo projetado em 30 dias", r.saldo_30_dias, "com o que vence até lá", "resumo")}
+      ${num("A receber vencido", r.receber_vencido, "em aberto, já passou do vencimento", "contas:vencidas")}
+      ${num("A pagar nos próximos 7 dias", r.pagar_semana, `e ${reais(r.receber_semana)} a receber`, "contas:abertas")}</div>
+    <h2>Fluxo de caixa</h2><section class="bloco" id="fluxo">${tabelaFluxo(f)}</section>`;
+  ligarPlano();
+  ligarFluxo();
+  document.querySelectorAll("[data-ir-fin]").forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); ir("financeiro", a.dataset.irFin); }));
+}
+function tabelaFluxo(f) {
+  const max = Math.max(1, ...f.linhas.map((l) => Math.abs(l.saldo)));
+  return `<div class="linha-btn" role="group" aria-label="período do fluxo"><button class="btn sec" data-fluxo="mes" aria-pressed="${f.periodo === "mes"}">por mês</button><button class="btn sec" data-fluxo="semana" aria-pressed="${f.periodo === "semana"}">por semana</button></div>
+    <p class="quem">Realizado pelo dia do pagamento; previsto pelo vencimento. O que venceu e segue em aberto entra no período de hoje.</p>
+    <div class="tabela" tabindex="0" role="region" aria-label="fluxo de caixa"><table class="fluxo"><caption class="sr">Fluxo de caixa ${f.periodo === "mes" ? "por mês" : "por semana"}</caption>
+      <thead><tr><th scope="col">${f.periodo === "mes" ? "Mês" : "Semana de"}</th><th scope="col" class="n">Entradas</th><th scope="col" class="n">Saídas</th><th scope="col" class="n">Saldo</th><th scope="col"><span class="sr">barra do saldo</span></th></tr></thead>
+      <tbody>${f.linhas.map((l) => { const ent = l.entradas_realizadas + l.entradas_previstas, sai = l.saidas_realizadas + l.saidas_previstas, prev = l.entradas_previstas + l.saidas_previstas > 0;
+        return `<tr class="${l.atual ? "atual" : ""}${l.passado ? " passado" : ""}"><th scope="row">${esc(l.rotulo)}${l.atual ? " <small class=\"selo\">agora</small>" : ""}</th>
+          <td class="n">${reais(ent)}${prev ? `<br><small class="quem">${reais(l.entradas_previstas)} previsto</small>` : ""}</td><td class="n">${reais(sai)}${prev ? `<br><small class="quem">${reais(l.saidas_previstas)} previsto</small>` : ""}</td>
+          <td class="n${l.saldo < 0 ? " erro" : ""}">${sinalReais(l.saldo)}</td><td class="barra-cel"><div class="barra${l.saldo < 0 ? " neg" : ""}${l.passado ? "" : " prev"}" style="width:${Math.round(Math.abs(l.saldo) / max * 100)}%"></div></td></tr>`; }).join("")}</tbody></table></div>`;
+}
+function ligarFluxo() {
+  document.querySelectorAll("[data-fluxo]").forEach((b) => (b.onclick = async () => {
+    try { $("#fluxo").innerHTML = tabelaFluxo(await (await api(`/api/financeiro/fluxo?periodo=${b.dataset.fluxo}`)).json()); ligarFluxo(); }
+    catch (err) { finAviso(err.message, true); }
+  }));
+}
+
+const FILTROS_FIN = { abertas: "Em aberto", vencidas: "Vencidas", quitadas: "Pagas e recebidas", canceladas: "Canceladas", todas: "Todas" };
+function opcoesCategoria(tipo, atual) {
+  const ok = finCfg.categorias.filter((c) => (c.ativa || c.id === atual) && finCfg.grupos[c.grupo_dre].tipos.includes(tipo));
+  return `<option value="">sem categoria</option>${Object.keys(finCfg.grupos).map((g) => { const cs = ok.filter((c) => c.grupo_dre === g); return cs.length ? `<optgroup label="${esc(finCfg.grupos[g].nome)}">${cs.map((c) => `<option value="${c.id}"${c.id === atual ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</optgroup>` : ""; }).join("")}`;
+}
+function formConta(c = {}, pre = "c", nova = true) {
+  const tipo = c.tipo || "pagar";
+  return `<fieldset class="larga tipo-conta"><legend>Tipo</legend><label><input type="radio" name="${pre}-tipo" value="pagar"${tipo === "pagar" ? " checked" : ""}> a pagar</label><label><input type="radio" name="${pre}-tipo" value="receber"${tipo === "receber" ? " checked" : ""}> a receber</label></fieldset>
+    <label for="${pre}-desc">Descrição<input id="${pre}-desc" required maxlength="200" value="${esc(c.descricao)}" placeholder="ex.: Aluguel da loja"></label>
+    <label for="${pre}-parc">Cliente ou fornecedor <small>(opcional)</small><input id="${pre}-parc" maxlength="120" value="${esc(c.parceiro)}"></label>
+    <label for="${pre}-venc">Vencimento<input id="${pre}-venc" type="date" required value="${esc(c.vencimento)}"></label>
+    <label for="${pre}-val">Valor (R$)<input id="${pre}-val" type="number" step="0.01" min="0.01" inputmode="decimal" required value="${c.valor ?? ""}"></label>
+    <label for="${pre}-cat">Categoria<select id="${pre}-cat">${opcoesCategoria(tipo, c.categoria_id)}</select></label>
+    ${nova ? `<label for="${pre}-rep">Repete<select id="${pre}-rep"><option value="">não repete</option><option value="mensal">todo mês (gera 12 meses)</option><option value="parcelas">parcelado</option></select></label>
+      <label for="${pre}-np" class="so-parcelas" hidden>Parcelas<input id="${pre}-np" type="number" min="2" max="${finCfg.max_parcelas}" value="2"></label>` : ""}`;
+}
+function ligarFormConta(pre) {
+  document.querySelectorAll(`[name="${pre}-tipo"]`).forEach((r) => (r.onchange = () => { $(`#${pre}-cat`).innerHTML = opcoesCategoria(r.value); }));
+  const rep = $(`#${pre}-rep`);
+  if (rep) rep.onchange = () => { $(`#${pre}-np`).closest("label").hidden = rep.value !== "parcelas"; };
+}
+const dadosConta = (pre) => ({ tipo: document.querySelector(`[name="${pre}-tipo"]:checked`).value, descricao: $(`#${pre}-desc`).value, parceiro: $(`#${pre}-parc`).value,
+  vencimento: $(`#${pre}-venc`).value, valor: $(`#${pre}-val`).value, categoria_id: Number($(`#${pre}-cat`).value) || null,
+  repeticao: $(`#${pre}-rep`)?.value || "", parcelas: Number($(`#${pre}-np`)?.value) || 0 });
+
+async function finContas(filtro = "abertas", tipo = "", busca = "") {
+  if (!FILTROS_FIN[filtro]) filtro = "abertas";
+  const erp = finCfg.origem === "erp";
+  const q = new URLSearchParams({ filtro, tipo, busca });
+  const d = await (await api(`/api/financeiro/contas?${q}`)).json();
+  if (!$("#fin")) return;
+  const hoje = d.hoje, fechados = new Set(finCfg.meses_fechados);
+  const item = (c) => {
+    const st = situacaoConta(c, hoje), trava = fechados.has(c.vencimento.slice(0, 7)) || (c.pago_em && fechados.has(c.pago_em.slice(0, 7)));
+    const acoes = erp || trava ? (trava ? `<small class="selo">mês fechado</small>` : "") : c.situacao === "aberta"
+      ? `<button class="btn" data-baixa="${c.id}">${c.tipo === "receber" ? "recebi" : "paguei"}</button><button class="btn sec" data-editar-c="${c.id}" aria-label="editar ${esc(c.descricao)}">editar</button>`
+      : `<button class="btn sec" data-estorno="${c.id}">${c.situacao === "quitada" ? "desfazer baixa" : "reabrir"}</button>`;
+    return `<li class="tarefa conta-fin ${c.tipo}${st === "vencida" ? " vencida" : ""}${c.situacao !== "aberta" ? " fechada" : ""}"><div class="tarefa-txt">
+        <b>${esc(c.descricao)}${c.parcela ? ` <span class="quem">(${esc(c.parcela)})</span>` : ""}</b>
+        <span class="quem">${tipoConta(c)} · ${st === "vencida" ? `<b class="venceu">vencida em ${dataBR(c.vencimento)}</b>` : `vence ${dataBR(c.vencimento)}`}${c.parceiro ? ` · ${esc(c.parceiro)}` : ""} · ${esc(c.categoria || "sem categoria")}</span>
+        ${c.situacao === "quitada" ? `<span class="quem">${c.tipo === "receber" ? "recebida" : "paga"} em ${dataBR(c.pago_em)}${c.valor_pago != null && c.valor_pago !== c.valor ? ` por ${reais(c.valor_pago)}` : ""}</span>` : ""}</div>
+      <div class="tarefa-acoes"><b class="valor-conta ${c.tipo}">${c.tipo === "receber" ? "+" : "−"} ${reais(c.valor)}</b>${acoes}</div></li>`;
+  };
+  const nova = erp ? "" : `<details class="bloco novo-ind" id="nova-conta"${d.total || filtro !== "abertas" ? "" : " open"}><summary><b>${icone("mais")} nova conta</b> <span class="quem">${finCfg.uso} de ${finCfg.cota} lançamentos neste mês</span></summary>
+      <form id="f-conta" class="duas-col" style="align-items:end;margin-top:12px">${formConta({}, "c")}<button class="btn" type="submit">lançar</button></form></details>`;
+  $("#fin").innerHTML = `${nova}<form id="f-filtro-fin" class="filtros-fin" role="search"><label for="ff-sit">Situação<select id="ff-sit">${Object.entries(FILTROS_FIN).map(([k, v]) => `<option value="${k}"${k === filtro ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+      <label for="ff-tipo">Tipo<select id="ff-tipo"><option value="">pagar e receber</option><option value="pagar"${tipo === "pagar" ? " selected" : ""}>a pagar</option><option value="receber"${tipo === "receber" ? " selected" : ""}>a receber</option></select></label>
+      <label for="ff-busca">Buscar<input id="ff-busca" type="search" value="${esc(busca)}" placeholder="descrição, parceiro ou categoria"></label><button class="btn sec" type="submit">filtrar</button></form>
+    <p class="quem" aria-live="polite">${plural(d.total, "conta", "contas")} · ${reais(d.soma)}${d.total > d.contas.length ? ` · mostrando as ${d.contas.length} primeiras` : ""}</p>
+    ${d.contas.length ? `<ul class="lista-tarefas">${d.contas.map(item).join("")}</ul>` : `<p class="quem">Nenhuma conta neste filtro.</p>`}
+    <dialog id="d-baixa" aria-labelledby="t-baixa"><form id="f-baixa" class="duas-col"><h2 id="t-baixa" class="larga">Dar baixa</h2><p class="quem larga" id="baixa-txt"></p>
+      <label for="b-data">Data do pagamento<input id="b-data" type="date" required></label><label for="b-valor">Valor pago (R$)<input id="b-valor" type="number" step="0.01" min="0.01" inputmode="decimal" required></label>
+      <p class="quem larga">Se pagou com juros ou desconto, mude o valor: a diferença aparece na conta.</p>
+      <div class="linha-btn larga"><button class="btn" type="submit">confirmar a baixa</button><button class="btn sec" type="button" data-fechar-d>cancelar</button></div></form></dialog>
+    <dialog id="d-conta" aria-labelledby="t-dconta"><form id="f-edit-c" class="duas-col"><h2 id="t-dconta" class="larga">Editar conta</h2><div id="edit-conta" class="duas-col larga"></div>
+      <div class="linha-btn larga"><button class="btn" type="submit">guardar</button><button class="btn sec" type="button" id="b-cancelar-c">cancelar a conta</button><button class="btn sec" type="button" data-fechar-d>fechar</button></div></form></dialog>`;
+  const recarregar = (msg) => finContas(filtro, tipo, busca).then(() => msg && finAviso(msg));
+  if ($("#f-conta")) { ligarFormConta("c");
+    $("#f-conta").onsubmit = async (ev) => { ev.preventDefault(); const b = ev.submitter; if (b) b.disabled = true;
+      try { const r = await (await api("/api/financeiro/contas", { method: "POST", json: dadosConta("c") })).json(); finCfg.uso += r.ids.length; await recarregar(r.ids.length > 1 ? `${r.ids.length} contas lançadas.` : "Conta lançada."); }
+      catch (err) { finAviso(err.message, true); if (b) b.disabled = false; } }; }
+  $("#f-filtro-fin").onsubmit = (ev) => { ev.preventDefault(); finContas($("#ff-sit").value, $("#ff-tipo").value, $("#ff-busca").value); };
+  document.querySelectorAll("[data-fechar-d]").forEach((b) => (b.onclick = () => b.closest("dialog").close()));
+  document.querySelectorAll("[data-baixa]").forEach((b) => (b.onclick = () => {
+    const c = d.contas.find((x) => x.id === Number(b.dataset.baixa));
+    $("#baixa-txt").textContent = `${c.descricao} · ${tipoConta(c)} · ${reais(c.valor)} · vence ${dataBR(c.vencimento)}`;
+    $("#b-data").value = hoje; $("#b-valor").value = c.valor; $("#d-baixa").showModal(); $("#b-data").focus();
+    $("#f-baixa").onsubmit = async (ev) => { ev.preventDefault();
+      try { await api(`/api/financeiro/contas/${c.id}/baixa`, { method: "POST", json: { pago_em: $("#b-data").value, valor_pago: $("#b-valor").value } }); $("#d-baixa").close(); await recarregar(`Baixa feita: ${c.descricao}.`); }
+      catch (err) { $("#d-baixa").close(); finAviso(err.message, true); } };
+  }));
+  document.querySelectorAll("[data-estorno]").forEach((b) => (b.onclick = async () => {
+    if (b.dataset.confirmar !== "1") { b.dataset.confirmar = "1"; b.textContent = "confirmar"; return; }
+    try { await api(`/api/financeiro/contas/${b.dataset.estorno}/estorno`, { method: "POST" }); await recarregar("A conta voltou a ficar em aberto."); } catch (err) { finAviso(err.message, true); }
+  }));
+  document.querySelectorAll("[data-editar-c]").forEach((b) => (b.onclick = () => {
+    const c = d.contas.find((x) => x.id === Number(b.dataset.editarC));
+    $("#edit-conta").innerHTML = formConta(c, "e", false); ligarFormConta("e"); $("#d-conta").showModal(); $("#e-desc").focus();
+    $("#b-cancelar-c").textContent = "cancelar a conta"; delete $("#b-cancelar-c").dataset.confirmar;
+    $("#f-edit-c").onsubmit = async (ev) => { ev.preventDefault();
+      try { await api(`/api/financeiro/contas/${c.id}`, { method: "PUT", json: dadosConta("e") }); $("#d-conta").close(); await recarregar("Conta guardada."); }
+      catch (err) { $("#d-conta").close(); finAviso(err.message, true); } };
+    $("#b-cancelar-c").onclick = async () => {
+      const bc = $("#b-cancelar-c");
+      if (bc.dataset.confirmar !== "1") { bc.dataset.confirmar = "1"; bc.textContent = c.parcela ? "confirmar (esta e as seguintes)" : "confirmar o cancelamento"; return; }
+      try { const r = await (await api(`/api/financeiro/contas/${c.id}/cancelar`, { method: "POST", json: { serie: !!c.parcela } })).json(); $("#d-conta").close(); await recarregar(`${plural(r.canceladas, "conta cancelada", "contas canceladas")}.`); }
+      catch (err) { $("#d-conta").close(); finAviso(err.message, true); }
+    };
+  }));
+}
+
+function seletorMes(id, mes) {
+  return `<label for="${id}" class="mes-fin">Mês<input id="${id}" type="month" value="${esc(mes)}" required></label>`;
+}
+
+async function finDRE(mes) {
+  const d = await (await api(`/api/financeiro/dre${mes ? `?mes=${mes}` : ""}`)).json();
+  if (!$("#fin")) return;
+  const sub = (nome, v, forte) => `<tr class="subtotal${forte ? " forte" : ""}"><th scope="row">${esc(nome)}</th><td class="n${v < 0 ? " erro" : ""}">${sinalReais(v)}</td></tr>`;
+  const grupo = (g, menos) => `<tr class="grupo-dre"><th scope="row">${menos ? "(−) " : ""}${esc(g.nome)}</th><td class="n">${sinalReais(g.total)}</td></tr>
+    ${g.categorias.map((c) => `<tr class="cat-dre"><th scope="row">${esc(c.nome)}</th><td class="n">${sinalReais(c.total)}</td></tr>`).join("")}`;
+  const G = Object.fromEntries(d.grupos.map((g) => [g.grupo, g]));
+  $("#fin").innerHTML = `<section class="bloco"><form id="f-mes-dre" class="filtros-fin">${seletorMes("dre-mes", d.mes)}<button class="btn sec" type="submit">ver</button></form>
+    <p class="quem">DRE gerencial por competência (o mês do vencimento): contas pagas pelo valor pago, em aberto pelo valor previsto. Canceladas ficam de fora.</p>
+    <div class="tabela" tabindex="0" role="region" aria-label="DRE do mês"><table class="dre"><caption class="sr">DRE de ${mesBR(d.mes)}</caption><thead><tr><th scope="col">${mesBR(d.mes)}</th><th scope="col" class="n">Valor</th></tr></thead><tbody>
+      ${grupo(G.receita_bruta)}${grupo(G.impostos, true)}${sub("Receita líquida", d.receita_liquida)}${grupo(G.custos, true)}${sub("Lucro bruto", d.lucro_bruto)}
+      ${grupo(G.despesas, true)}${sub("Resultado operacional", d.resultado_operacional)}${grupo(G.financeiras)}${sub("Resultado do mês", d.resultado, true)}</tbody></table></div>
+    <p class="quem">Margem: ${d.margem == null ? "—" : `${(d.margem * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`} · Mês anterior: ${sinalReais(d.anterior)}</p></section>`;
+  $("#f-mes-dre").onsubmit = (ev) => { ev.preventDefault(); finDRE($("#dre-mes").value); };
+}
+
+async function finFechamento(mes) {
+  const f = await (await api(`/api/financeiro/fechamento${mes ? `?mes=${mes}` : ""}`)).json();
+  if (!$("#fin")) return;
+  const r = f.retrato, cx = r.caixa;
+  const pct = (v) => v == null ? "—" : `${v > 0 ? "+" : ""}${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+  $("#fin").innerHTML = `<section class="bloco"><form id="f-mes-fech" class="filtros-fin">${seletorMes("fech-mes", f.mes)}<button class="btn sec" type="submit">ver</button></form>
+    ${f.fechado ? `<p class="ligada">${icone("check")}<span><b>Mês fechado</b> por ${esc(f.fechado_por)} em ${new Date(f.fechado_em * 1000).toLocaleDateString("pt-BR")}. Lançamentos e baixas deste mês estão travados; o que aparece é o retrato guardado no fechamento.</span></p>`
+      : `<p class="quem">Fechar o mês guarda o retrato (DRE e caixa) e trava lançamentos e baixas dele. O admin pode reabrir, e isso fica no rastro.</p>`}
+    <h2>Caixa de ${mesBR(f.mes)}</h2><div class="numeros"><div><span class="quem">Saldo no início</span><b>${sinalReais(cx.saldo_inicio)}</b></div><div><span class="quem">Entrou</span><b>${reais(cx.entradas)}</b></div>
+      <div><span class="quem">Saiu</span><b>${reais(cx.saidas)}</b></div><div><span class="quem">Saldo no fim</span><b>${sinalReais(cx.saldo_fim)}</b></div></div>
+    <h2>Contra ${mesBR(mesAnterior(f.mes))}</h2>
+    <div class="tabela" tabindex="0" role="region" aria-label="comparação com o mês anterior"><table><caption class="sr">Comparação com o mês anterior</caption><thead><tr><th scope="col">Linha</th><th scope="col" class="n">Este mês</th><th scope="col" class="n">Anterior</th><th scope="col" class="n">Variação</th></tr></thead>
+      <tbody>${f.comparacao.map((x) => `<tr><th scope="row">${esc(x.nome)}</th><td class="n">${sinalReais(x.atual)}</td><td class="n">${sinalReais(x.anterior)}</td><td class="n">${pct(x.variacao)}</td></tr>`).join("")}</tbody></table></div>
+    ${f.fechado ? "" : `<h2>Pendências</h2>${f.pendencias.length ? `<p class="quem">Dá para fechar com pendências; elas ficam registradas no retrato.</p><ul class="lista-simples">${f.pendencias.map((p) => `<li><span><b>${esc(p.descricao || "")}</b><br><span class="quem">${p.tipo === "receber" ? "a receber" : "a pagar"} · ${reais(p.valor)} · vence ${dataBR(p.vencimento)}</span></span><small class="selo">${esc(p.motivos.join(" · "))}</small></li>`).join("")}</ul>` : `<p class="tudo-em-dia">${icone("check")}Nada pendente neste mês.</p>`}`}
+    ${f.pode_fechar ? (f.fechado ? `<form id="f-reabrir" class="duas-col" style="align-items:end"><label for="reab-mot">Motivo da reabertura<input id="reab-mot" required maxlength="300" placeholder="ex.: faltou lançar a nota da energia"></label><button class="btn sec" type="submit">reabrir o mês</button></form>`
+      : `<div class="linha-btn"><button class="btn" id="b-fechar-mes">fechar ${mesBR(f.mes)}</button></div>`) : (f.fechado ? "" : `<p class="quem">Só o admin fecha o mês.</p>`)}</section>`;
+  $("#f-mes-fech").onsubmit = (ev) => { ev.preventDefault(); finFechamento($("#fech-mes").value); };
+  if ($("#b-fechar-mes")) $("#b-fechar-mes").onclick = async () => {
+    const b = $("#b-fechar-mes");
+    if (b.dataset.confirmar !== "1") { b.dataset.confirmar = "1"; b.textContent = `confirmar: fechar ${mesBR(f.mes)}${f.pendencias.length ? ` com ${plural(f.pendencias.length, "pendência", "pendências")}` : ""}`; return; }
+    b.disabled = true;
+    try { await api(`/api/financeiro/fechamento/${f.mes}`, { method: "POST" }); await telaFinanceiro(`fechamento:${f.mes}`); finAviso(`${mesBR(f.mes)} fechado.`); } catch (err) { finAviso(err.message, true); b.disabled = false; }
+  };
+  if ($("#f-reabrir")) $("#f-reabrir").onsubmit = async (ev) => { ev.preventDefault();
+    try { await api(`/api/financeiro/fechamento/${f.mes}/reabrir`, { method: "POST", json: { motivo: $("#reab-mot").value } }); await telaFinanceiro(`fechamento:${f.mes}`); finAviso(`${mesBR(f.mes)} reaberto; o motivo ficou no rastro.`); }
+    catch (err) { finAviso(err.message, true); } };
+}
+
+async function finImportar() {
+  $("#fin").innerHTML = `<section class="bloco"><h2 style="margin:0">Importar contas de uma planilha</h2>
+    <p class="quem">CSV ou Excel, uma linha por conta, com tipo (pagar ou receber), descrição, vencimento e valor. Se a planilha tiver a data do pagamento, a conta entra já paga. A categoria precisa ter o mesmo nome de uma das suas. Nada é gravado antes de você confirmar.</p>
+    <form id="f-imp-fin"><label class="arquivo" for="impf-arq"><input id="impf-arq" class="so-leitor" type="file" accept=".csv,.xlsx" required><span class="btn sec" aria-hidden="true">escolher planilha</span><span id="impf-nome" class="quem">nenhuma planilha escolhida</span></label><div class="linha-btn"><button class="btn" type="submit">ler a planilha</button></div></form></section><div id="impf"></div>`;
+  $("#impf-arq").onchange = () => { $("#impf-nome").textContent = $("#impf-arq").files[0]?.name || "nenhuma planilha escolhida"; };
+  $("#f-imp-fin").onsubmit = async (ev) => {
+    ev.preventDefault(); const b = ev.submitter; if (b) b.disabled = true;
+    const fd = new FormData(); fd.append("arquivo", $("#impf-arq").files[0]);
+    try { previaFin(await (await api("/api/financeiro/importar/previa", { method: "POST", body: fd })).json()); }
+    catch (err) { finAviso(err.message, true); } finally { if (b) b.disabled = false; }
+  };
+}
+function previaFin(r) {
+  const resumo = (p) => !p || p.falta ? `<p class="erro-msg">${esc(p?.falta || "Escolha as colunas.")}</p>` : `<ul class="resumo-imp">
+      <li><b>${p.linhas}</b> ${p.linhas === 1 ? "linha" : "linhas"}</li><li><b>${p.cabem}</b> ${p.cabem === 1 ? "entra" : "entram"}${p.validos > p.cabem ? ` <span class="erro-msg">(${p.validos - p.cabem} não cabem na cota do mês)</span>` : ""}</li>
+      <li><b>${p.n_erros}</b> com erro ${p.n_erros === 1 ? "fica" : "ficam"} de fora</li></ul>
+      ${p.erros.length ? `<details><summary>ver os erros</summary><ul>${p.erros.map((e) => `<li>linha ${e.linha}: ${esc(e.erro)}</li>`).join("")}</ul></details>` : ""}
+      ${p.amostra.length ? `<p class="quem">Primeiras que entram: ${p.amostra.map((x) => `${esc(x.descricao)} (${reais(x.valor)})`).join(", ")}</p>` : ""}`;
+  const pode = (p) => !!(p && !p.falta && p.cabem);
+  $("#impf").innerHTML = `<section class="bloco"><h2 style="margin:0">Cada coluna vira o quê?</h2><div class="duas-col">${r.colunas.map((col, i) => `<label for="mapf-${i}">${esc(col)}<select id="mapf-${i}" data-colf="${esc(col)}"><option value="">não importar</option>
+      ${Object.entries(r.alvos).map(([k, v]) => `<option value="${esc(k)}"${r.mapa[col] === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`).join("")}</div>
+    <div id="impf-resumo" aria-live="polite">${resumo(r.previa)}</div><button class="btn" id="b-importar-fin"${pode(r.previa) ? "" : " disabled"}>importar ${pode(r.previa) ? r.previa.cabem : 0} contas</button></section>`;
+  const mapa = () => Object.fromEntries([...document.querySelectorAll("[data-colf]")].filter((s) => s.value).map((s) => [s.dataset.colf, s.value]));
+  document.querySelectorAll("[data-colf]").forEach((s) => (s.onchange = async () => {
+    try { const p = await (await api(`/api/financeiro/importar/${r.token}/previa`, { method: "POST", json: { mapa: mapa() } })).json(); $("#impf-resumo").innerHTML = resumo(p); $("#b-importar-fin").disabled = !pode(p); $("#b-importar-fin").textContent = `importar ${pode(p) ? p.cabem : 0} contas`; }
+    catch (err) { $("#impf-resumo").innerHTML = `<p class="erro-msg">${esc(err.message)}</p>`; $("#b-importar-fin").disabled = true; }
+  }));
+  $("#b-importar-fin").onclick = async () => {
+    $("#b-importar-fin").disabled = true;
+    try { const o = await (await api(`/api/financeiro/importar/${r.token}`, { method: "POST", json: { mapa: mapa() } })).json(); await telaFinanceiro("contas:todas");
+      finAviso(`${plural(o.criadas, "conta importada", "contas importadas")}${o.n_erros ? `; ${plural(o.n_erros, "linha com erro ficou", "linhas com erro ficaram")} de fora` : ""}${o.fora_da_cota ? `; ${o.fora_da_cota} não couberam na cota do mês` : ""}.`); }
+    catch (err) { finAviso(err.message, true); $("#b-importar-fin").disabled = false; }
+  };
+}
+
+async function finAjustes() {
+  const [pr, fontes] = await Promise.all([api("/api/financeiro/indicadores").then((r) => r.json()).catch(() => ({ prontos: [] })), api("/api/financeiro/erp").then((r) => r.json()).catch(() => ({ fontes: [] }))]);
+  if (!$("#fin")) return;
+  const cfgF = finCfg.config, erpAtual = (cfgF.erp.fontes || [])[0];
+  const grupos = finCfg.grupos;
+  $("#fin").innerHTML = `${finEscolhaPlano()}
+    ${pr.pode_ativar ? `<h2>Indicadores prontos</h2><section class="bloco"><p class="quem">Um clique e o número aparece em Indicadores, recalculado a cada mudança no Financeiro. Cada um conta na cota de indicadores. O Financeiro também aparece como fonte (fin_contas) em Análises.</p>
+      <ul class="lista-simples">${pr.prontos.map((p) => `<li><span><b>${esc(p.nome)}</b><br><span class="quem">${esc(p.descricao)}</span></span>${p.ativo ? `<small class="selo">ativo</small>` : `<button class="btn sec" data-pronto-fin="${p.chave}">ativar</button>`}</li>`).join("")}</ul></section>` : ""}
+    <h2>Saldo inicial</h2><section class="bloco"><form id="f-saldo" class="duas-col" style="align-items:end"><label for="s-val">Saldo do caixa (R$)<input id="s-val" type="number" step="0.01" inputmode="decimal" value="${cfgF.saldo_inicial}"></label>
+      <label for="s-data">Na data de<input id="s-data" type="date" value="${esc(cfgF.saldo_data)}"></label><p class="quem larga">Um caixa só, sem conciliação bancária: o saldo de hoje é este valor mais o que entrou e menos o que saiu desde a data.</p><button class="btn" type="submit">guardar o saldo</button></form></section>
+    <h2>De onde vêm as contas</h2><section class="bloco"><fieldset class="tipo-conta"><legend class="sr">Origem das contas</legend><label><input type="radio" name="origem" value="lastro"${finCfg.origem === "lastro" ? " checked" : ""}> lançadas aqui no Lastro</label><label><input type="radio" name="origem" value="erp"${finCfg.origem === "erp" ? " checked" : ""}> lidas do ERP (Bling, Conta Azul, Omie), só leitura</label></fieldset>
+      <div id="erp-cfg"${finCfg.origem === "erp" ? "" : " hidden"}><p class="quem">Escolha a fonte do conector com as contas (a carga de contas a receber ou a pagar). Para ter as duas, ligue a segunda depois. Fluxo, DRE e fechamento usam a última carga.</p>
+        <label for="erp-fonte">Fonte<select id="erp-fonte"><option value="">escolha</option>${fontes.fontes.map((f) => `<option value="${f.id}"${erpAtual && erpAtual.id === f.id ? " selected" : ""}>${esc(f.nome)}${f.saas ? ` (${esc(f.saas)})` : ""}</option>`).join("")}</select></label>
+        ${fontes.fontes.length ? "" : `<p class="quem">Nenhuma fonte ainda: conecte o ERP em Conectores e rode a carga de contas.</p>`}<div id="erp-mapa"></div></div>
+      <div class="linha-btn" id="b-lastro-wrap"${finCfg.origem === "lastro" ? "" : " hidden"}>${finCfg.origem === "erp" ? `<button class="btn" id="b-voltar-lastro">voltar a lançar no Lastro</button>` : ""}</div></section>
+    <h2>Categorias</h2><section class="bloco">${finCfg.categorias.length ? `<ul class="lista-simples">${finCfg.categorias.map((c) => `<li><span${c.ativa ? "" : ' class="quem"'}><b>${esc(c.nome)}</b>${c.ativa ? "" : " (desligada)"}<br><span class="quem">${esc(grupos[c.grupo_dre].nome)}</span></span><button class="btn sec" data-cat="${c.id}">${c.ativa ? "desligar" : "religar"}</button></li>`).join("")}</ul>` : `<p class="quem">Nenhuma categoria ainda.</p>`}
+      <form id="f-cat" class="duas-col" style="align-items:end"><label for="cat-nome">Nova categoria<input id="cat-nome" required maxlength="80" placeholder="ex.: Consultoria"></label>
+        <label for="cat-grupo">Grupo da DRE<select id="cat-grupo">${Object.entries(grupos).map(([k, g]) => `<option value="${k}">${esc(g.nome)}</option>`).join("")}</select></label><button class="btn sec" type="submit">criar categoria</button></form></section>`;
+  ligarPlano();
+  const enviar = async (fn, ok, rota = "ajustes") => { try { await fn(); await telaFinanceiro(rota); finAviso(ok); } catch (err) { finAviso(err.message, true); } };
+  document.querySelectorAll("[data-pronto-fin]").forEach((b) => (b.onclick = () => { b.disabled = true; enviar(() => api(`/api/financeiro/indicadores/${b.dataset.prontoFin}`, { method: "POST" }), "Indicador ativado: veja em Indicadores."); }));
+  $("#f-saldo").onsubmit = (ev) => { ev.preventDefault(); enviar(() => api("/api/financeiro/config", { method: "PUT", json: { saldo_inicial: $("#s-val").value || 0, saldo_data: $("#s-data").value || null } }), "Saldo guardado."); };
+  document.querySelectorAll("[name=origem]").forEach((r) => (r.onchange = () => { $("#erp-cfg").hidden = r.value !== "erp"; $("#b-lastro-wrap").hidden = r.value !== "lastro"; }));
+  if ($("#b-voltar-lastro")) $("#b-voltar-lastro").onclick = () => enviar(() => api("/api/financeiro/config", { method: "PUT", json: { origem: "lastro" } }), "As contas voltaram a ser lançadas no Lastro.");
+  const PAPEIS = { id: "identificador", tipo: "tipo (pagar/receber)", vencimento: "vencimento", valor: "valor", situacao: "situação", pago_em: "data do pagamento", valor_pago: "valor pago", parceiro: "cliente ou fornecedor", categoria: "categoria", descricao: "descrição" };
+  const mostrarMapa = async (fid, atual) => {
+    if (!fid) { $("#erp-mapa").innerHTML = ""; return; }
+    let m; try { m = await (await api(`/api/financeiro/erp/${fid}`)).json(); } catch (err) { $("#erp-mapa").innerHTML = `<p class="erro-msg">${esc(err.message)}</p>`; return; }
+    const mapa = atual?.mapa || m.mapa, tipo = atual?.tipo || m.tipo, sits = atual?.situacoes || m.situacoes;
+    $("#erp-mapa").innerHTML = `<p class="quem">${plural(m.linhas, "linha", "linhas")} na última carga. Confira qual coluna é o quê; vencimento e valor são obrigatórios.</p>
+      <label for="erp-tipo">Esta fonte traz<select id="erp-tipo"><option value="receber"${tipo === "receber" ? " selected" : ""}>contas a receber</option><option value="pagar"${tipo === "pagar" ? " selected" : ""}>contas a pagar</option><option value="coluna"${tipo === "coluna" ? " selected" : ""}>as duas (uma coluna diz o tipo)</option></select></label>
+      <div class="duas-col">${m.papeis.map((p) => `<label for="erp-p-${p}">${esc(PAPEIS[p] || p)}<select id="erp-p-${p}" data-papel="${p}"><option value="">${m.obrigatorios.includes(p) ? "escolha" : "não usar"}</option>${m.colunas.map((c) => `<option value="${esc(c)}"${mapa[p] === c ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>`).join("")}</div>
+      ${m.valores_situacao.length ? `<fieldset class="sits-erp"><legend>Quais situações do ERP contam como paga (ou recebida) e como cancelada? O resto fica em aberto.</legend>
+        ${m.valores_situacao.map((v, i) => `<div class="sit-erp"><span>${esc(v)}</span><label for="sit-${i}"><span class="sr">${esc(v)} é</span><select id="sit-${i}" data-sitv="${esc(v)}"><option value="">em aberto</option><option value="quitada"${(sits.quitada || []).includes(v) ? " selected" : ""}>paga ou recebida</option><option value="cancelada"${(sits.cancelada || []).includes(v) ? " selected" : ""}>cancelada</option></select></label></div>`).join("")}</fieldset>` : ""}
+      <p class="quem">Sem coluna de data do pagamento (o Omie não lista essa data), a conta paga entra no caixa pelo dia do vencimento.</p>
+      <button class="btn" id="b-erp">ler as contas do ERP</button>`;
+    $("#b-erp").onclick = () => {
+      const mp = Object.fromEntries([...document.querySelectorAll("[data-papel]")].filter((s) => s.value).map((s) => [s.dataset.papel, s.value]));
+      const st = { quitada: [], cancelada: [] }; document.querySelectorAll("[data-sitv]").forEach((s) => { if (s.value) st[s.value].push(s.dataset.sitv); });
+      enviar(() => api("/api/financeiro/config", { method: "PUT", json: { origem: "erp", erp: { fontes: [{ id: Number(fid), tipo: $("#erp-tipo").value, mapa: mp, situacoes: st }] } } }), "Modo ERP ligado: as contas agora vêm do conector.", "resumo");
+    };
+  };
+  $("#erp-fonte").onchange = () => mostrarMapa($("#erp-fonte").value);
+  if (erpAtual) mostrarMapa(erpAtual.id, erpAtual);
+  document.querySelectorAll("[data-cat]").forEach((b) => (b.onclick = () => { const c = finCfg.categorias.find((x) => x.id === Number(b.dataset.cat));
+    enviar(() => api("/api/financeiro/categorias", { method: "POST", json: { id: c.id, nome: c.nome, grupo_dre: c.grupo_dre, ativa: !c.ativa } }), "Categoria guardada."); }));
+  $("#f-cat").onsubmit = (ev) => { ev.preventDefault(); enviar(() => api("/api/financeiro/categorias", { method: "POST", json: { nome: $("#cat-nome").value, grupo_dre: $("#cat-grupo").value } }), "Categoria criada."); };
 }

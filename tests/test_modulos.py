@@ -10,12 +10,19 @@ from lastro import modulos
 from lastro.config import RAIZ
 
 
-def test_padrao_mantem_o_que_ja_existia_e_em_breve_nunca_liga():
+def _em_breve(monkeypatch, mid: str) -> None:
+    """Desde o LST-69 nenhum módulo do catálogo está "em breve": o teste marca um de mentira."""
+    monkeypatch.setitem(modulos.MODULOS, mid, dataclasses.replace(modulos.MODULOS[mid], estado="em_breve"))
+
+
+def test_padrao_mantem_o_que_ja_existia_e_em_breve_nunca_liga(monkeypatch):
     lig = modulos.ligados({})
     assert lig["analises"] and lig["conectores"] and lig["bi"] and lig["inicio"] and lig["configuracoes"]
     assert lig["indicadores"]  # LST-64: disponível e ligado por padrão
-    assert not any(lig[m] for m in ("crm", "tarefas", "financeiro"))  # CRM (LST-67) e Tarefas (LST-68) existem, mas começam desligados
-    assert modulos.ligados({"financeiro": True})["financeiro"] is False and modulos.ligados({"inicio": False})["inicio"] is True
+    assert not any(lig[m] for m in ("crm", "tarefas", "financeiro"))  # CRM, Tarefas e Financeiro (LST-67 a 69) começam desligados
+    assert modulos.ligados({"financeiro": True})["financeiro"] is True and modulos.ligados({"inicio": False})["inicio"] is True
+    _em_breve(monkeypatch, "financeiro")
+    assert modulos.ligados({"financeiro": True})["financeiro"] is False
     assert modulos.ligados({"crm": True})["crm"] is True and modulos.ligados({"tarefas": True})["tarefas"] is True
     assert modulos.ligados({"bi": False})["bi"] is False
 
@@ -74,12 +81,12 @@ def test_me_devolve_empresa_papel_e_o_menu(portal):
     assert set(c.get("/api/me", headers=cab("leitor@acme")).json()["modulos"]) == {"inicio", "analises", "indicadores"}
 
 
-def test_admin_liga_e_desliga_modulo_e_a_api_respeita(portal):
+def test_admin_liga_e_desliga_modulo_e_a_api_respeita(portal, monkeypatch):
     _, c, cab = portal
     adm, ges = cab("admin@acme"), cab("gestor@acme")
     assert c.get("/api/modulos", headers=ges).status_code == 403  # só admin vê Configurações
     cat = {m["id"]: m for m in c.get("/api/modulos", headers=adm).json()["modulos"]}
-    assert cat["analises"]["ligado"] and cat["indicadores"]["ligado"] and cat["financeiro"]["estado"] == "em_breve" and not cat["tarefas"]["ligado"] and not cat["crm"]["ligado"] and cat["conectores"]["cotas"][0]["usado"] == 0
+    assert cat["analises"]["ligado"] and cat["indicadores"]["ligado"] and cat["financeiro"]["estado"] == "disponivel" and not cat["financeiro"]["ligado"] and not cat["tarefas"]["ligado"] and not cat["crm"]["ligado"] and cat["conectores"]["cotas"][0]["usado"] == 0
     fid = _csv(c, adm).json()["id"]
     assert c.put("/api/modulos/analises", headers=ges, json={"ligado": False}).status_code == 403
     assert c.put("/api/modulos/analises", headers=adm, json={"ligado": False}).status_code == 200
@@ -89,6 +96,7 @@ def test_admin_liga_e_desliga_modulo_e_a_api_respeita(portal):
     c.put("/api/modulos/analises", headers=adm, json={"ligado": True})
     assert c.post("/api/demandas", headers=ges, json={"pergunta": "Quanto cada vendedor vendeu?", "fontes": [fid]}).status_code == 200
     assert c.put("/api/modulos/inicio", headers=adm, json={"ligado": False}).status_code == 409  # essencial
+    _em_breve(monkeypatch, "financeiro")
     assert c.put("/api/modulos/financeiro", headers=adm, json={"ligado": True}).status_code == 409  # em breve
     assert c.put("/api/modulos/nada", headers=adm, json={"ligado": True}).status_code == 404
     # a escolha de uma empresa não vaza para a outra
