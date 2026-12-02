@@ -296,6 +296,8 @@ def interpretar_simples(pergunta: str, cat: dict[str, dict[str, Any]]) -> Plano:
 # "gemini-flash-latest" acompanha o Flash atual do Google: o "gemini-2.0-flash" fixo foi desligado e quebrou o app (26/11).
 # Para fixar uma versão, use o segredo GEMINI_MODELO no Streamlit.
 MODELO_GEMINI = "gemini-flash-latest"
+# Reserva quando o principal está sobrecarregado (503 "high demand", visto em produção no LST-57).
+MODELO_GEMINI_RESERVA = "gemini-flash-lite-latest"
 
 
 def interpretar(pergunta: str, cat: dict[str, dict[str, Any]], llm: Any | None) -> Plano:
@@ -319,5 +321,8 @@ def interpretar(pergunta: str, cat: dict[str, dict[str, Any]], llm: Any | None) 
 def modelo_gemini(chave: str, modelo: str = MODELO_GEMINI) -> Any:
     from langchain_google_genai import ChatGoogleGenerativeAI
 
-    # Uma nova tentativa e 20 s de limite: com cota estourada, a biblioteca tentava 6 vezes e o pedido levava 1 minuto.
-    return ChatGoogleGenerativeAI(model=modelo, google_api_key=chave, temperature=0, max_retries=1, timeout=20)
+    # Sem repetir no principal e 20 s de limite: com cota estourada, a biblioteca tentava 6 vezes e o pedido levava 1 minuto.
+    # Se o principal falhar (503 de alta demanda, cota), tenta uma vez o modelo reserva antes das palavras-chave.
+    reserva = MODELO_GEMINI if modelo == MODELO_GEMINI_RESERVA else MODELO_GEMINI_RESERVA
+    principal = ChatGoogleGenerativeAI(model=modelo, google_api_key=chave, temperature=0, max_retries=0, timeout=20)
+    return principal.with_fallbacks([ChatGoogleGenerativeAI(model=reserva, google_api_key=chave, temperature=0, max_retries=1, timeout=20)])

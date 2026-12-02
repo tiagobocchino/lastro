@@ -400,3 +400,15 @@ def test_pergunte_avisa_quando_o_gemini_cai(api_aprovada, monkeypatch, caplog):
     ev = c.get(f"/api/demandas/{did}", headers=rui).json()
     rastro = [e for e in ev.get("eventos", ev.get("rastro", [])) if e.get("acao") == "pergunte"]
     assert rastro and "has no access" in str(rastro[-1]) and "AIzaSyFALSA" not in str(rastro[-1])
+
+
+def test_gemini_sobrecarregado_tenta_o_modelo_reserva():
+    """LST-57: em produção o gemini-flash-latest devolvia 503 (alta demanda); antes de cair nas palavras-chave, tenta o reserva."""
+    from lastro.rapido import nucleo
+
+    m = nucleo.modelo_gemini("chave-falsa")
+    assert m.runnable.model == nucleo.MODELO_GEMINI
+    assert [f.model for f in m.fallbacks] == [nucleo.MODELO_GEMINI_RESERVA]
+    assert nucleo.MODELO_GEMINI_RESERVA != nucleo.MODELO_GEMINI
+    # o reserva não repete o principal mesmo quando o modelo vem de fora
+    assert [f.model for f in nucleo.modelo_gemini("chave-falsa", nucleo.MODELO_GEMINI_RESERVA).fallbacks] == [nucleo.MODELO_GEMINI]
