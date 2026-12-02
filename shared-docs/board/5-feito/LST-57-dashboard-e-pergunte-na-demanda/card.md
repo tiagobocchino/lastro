@@ -2,7 +2,7 @@
 chave: LST-57
 jira: https://adelecrm.atlassian.net/browse/LST-57
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-frontend
 ---
 
@@ -62,3 +62,8 @@ especialista: engenheiro-frontend
 ## QA rodada 2 (02/12)
 
 Relatório `docs/testes/LST-57/relatorio.docx`, anexado ao Jira. Gemini validado em produção (rastro `interpretado_por = lastro`); a queda era 429/503 do modelo principal, agora com modelo reserva (de3f778). Corrigidos com teste os achados do Playwright em produção (4407043): top N e ordem, gráfico por mês com dimensão, Início sem erro ao sair cedo, "quanto" × "quantos". Usuário temporário qa@lastro.dev trancado (senha descartada, login 401), a pedido do Tiago, para o LST-73. Pendente: aprovação do Tiago.
+
+## Fechamento (02/12)
+
+- Aprovado pelo Tiago em 02/12/2026; Jira em Feito, rótulo NUC.
+- Critérios com prova executável; `uv run python -m harness portao LST-57` deu PASS em C01 a C06.
