@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** feito (02/12)
 
-- [ ] `rotear LST-n` grava `rota.json` e imprime o resumo; card de exemplo de portal escolhe engenheiro-frontend e a nota do portal
-- [ ] Card sem nota correspondente gera aviso de lacuna
-- [ ] Mesma entrada, mesma rota (determinístico); nenhum segredo no arquivo
-- [ ] ADR novo registrado e citado no índice de ADRs
-- [ ] Teste pela linha de comando num repositório temporário
+- [x] `rotear LST-n` grava `rota.json` e imprime o resumo; card de exemplo de portal escolhe engenheiro-frontend e a nota do portal
+- [x] Card sem nota correspondente gera aviso de lacuna
+- [x] Mesma entrada, mesma rota (determinístico); nenhum segredo no arquivo
+- [x] ADR novo registrado (docs/adr/0013; não há índice de ADRs além da própria pasta)
+- [x] Teste pela linha de comando num repositório temporário
