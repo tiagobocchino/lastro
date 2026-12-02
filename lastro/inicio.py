@@ -32,9 +32,10 @@ def montar(demandas: list[dict], cargas: list[dict], uso: dict[str, int], escolh
     aprovadas = [d for d in demandas if d["status"] == "aprovada"]
     numeros = [n for n in (_numero(d) for d in aprovadas) if n][:MAX_NUMEROS]
 
-    atencao: list[dict] = [{"tipo": a.get("tipo") if a.get("tipo") == "crm" else "indicador",
+    atencao: list[dict] = [{"tipo": a.get("tipo") if a.get("tipo") in ("crm", "tarefas") else "indicador",
                             "nivel": a.get("nivel") or ("erro" if a["tipo"] == "erro" else "aviso"), "texto": a["texto"],
-                            "rota": a.get("rota", "indicadores"), "alvo": a.get("indicador")} for a in (alertas_indicadores or [])]
+                            "rota": a.get("rota", "indicadores"), "alvo": a.get("indicador")} | ({"acao": a["acao"]} if a.get("acao") else {})
+                           for a in (alertas_indicadores or [])]
     if pode("analises", "revisar"):
         em_rev = [d for d in demandas if d["status"] == "em_revisao"]
         if em_rev:

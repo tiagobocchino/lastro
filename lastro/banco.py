@@ -88,6 +88,13 @@ CREATE TABLE IF NOT EXISTS crm_atividades (
   descricao TEXT NOT NULL, prazo TEXT NOT NULL, cliente_id INTEGER NOT NULL REFERENCES crm_clientes(id),
   oportunidade_id INTEGER REFERENCES crm_oportunidades(id), responsavel TEXT NOT NULL, feita INTEGER NOT NULL DEFAULT 0,
   feita_em REAL, criado_em REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS tarefas (
+  id INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), titulo TEXT NOT NULL, descricao TEXT,
+  responsavel TEXT NOT NULL, prazo TEXT NOT NULL, situacao TEXT NOT NULL CHECK (situacao IN ('a_fazer','fazendo','feita','cancelada')),
+  origem TEXT NOT NULL DEFAULT 'manual' CHECK (origem IN ('manual','indicador','analise','crm_cliente','crm_oportunidade')),
+  origem_id INTEGER, origem_rotulo TEXT, recorrencia TEXT CHECK (recorrencia IN ('semanal','mensal')),
+  criado_por TEXT NOT NULL, criado_em REAL NOT NULL, concluida_em REAL);
+CREATE INDEX IF NOT EXISTS tarefas_resp ON tarefas (tenant_id, responsavel, situacao, prazo);
 CREATE TABLE IF NOT EXISTS erros_api (
   id INTEGER PRIMARY KEY, em REAL NOT NULL, metodo TEXT NOT NULL, rota TEXT NOT NULL, status INTEGER NOT NULL, mensagem TEXT);
 CREATE TABLE IF NOT EXISTS metricas_api (
@@ -329,7 +336,9 @@ class Repo:
         ind = self.con.execute("SELECT count(*) FROM indicadores WHERE tenant_id=? AND ativo=1", (self.tenant,)).fetchone()[0]
         cli = self.con.execute("SELECT count(*) FROM crm_clientes WHERE tenant_id=?", (self.tenant,)).fetchone()[0]
         ops = self.con.execute("SELECT count(*) FROM crm_oportunidades WHERE tenant_id=? AND status='aberta'", (self.tenant,)).fetchone()[0]
-        return {"analises_mes": int(analises), "fontes": int(fontes), "indicadores": int(ind), "crm_clientes": int(cli), "crm_oportunidades": int(ops)}
+        tar = self.con.execute("SELECT count(*) FROM tarefas WHERE tenant_id=? AND situacao IN ('a_fazer','fazendo')", (self.tenant,)).fetchone()[0]
+        return {"analises_mes": int(analises), "fontes": int(fontes), "indicadores": int(ind), "crm_clientes": int(cli), "crm_oportunidades": int(ops),
+                "tarefas_abertas": int(tar)}
 
     # ---- indicadores (LST-64) ---------------------------------------------------------------
     def indicadores(self) -> list[dict]:
@@ -549,6 +558,17 @@ class BancoSqlite:
             return rows
 
         return CrmRepo(executar, tenant, email, papel)
+
+    def tarefas(self, tenant: str, email: str, papel: str):  # noqa: ANN201  (TarefasRepo; import tardio)
+        from .tarefas import TarefasRepo
+
+        def executar(sql: str, params: tuple) -> list[dict]:
+            cur = self.con.execute(sql.replace("%s", "?"), params)
+            rows = [dict(r) for r in cur.fetchall()] if cur.description else []
+            self.con.commit()
+            return rows
+
+        return TarefasRepo(executar, tenant, email, papel)
 
     def fechar(self) -> None:
         self.con.close()

@@ -175,11 +175,37 @@ def _rodape_texto(portal: str, descadastro: str, preferencias: str) -> str:
             "Só vão números agregados da sua empresa.")
 
 
-def montar_resumo(empresa: str, linhas: list[dict[str, str]], frequencia: str, portal: str, descadastro: str) -> Mensagem:
+def _bloco_tarefas(tarefas: list[dict], titulo: str) -> tuple[str, str]:
+    """HTML e texto de uma lista curta de tarefas (título e prazo), para o resumo e o lembrete (LST-68)."""
+    e = html.escape
+    itens = "".join(f'<li style="margin:0 0 6px;font-size:15px;line-height:1.4">{e(t["titulo"])} '
+                    f'<span style="color:{_COR["quieta"]};font-size:13px">· prazo {_data_br(t["prazo"])}</span></li>' for t in tarefas[:10])
+    mais = f'<p style="margin:4px 0 0;font-size:13px;color:{_COR["quieta"]}">e mais {len(tarefas) - 10}</p>' if len(tarefas) > 10 else ""
+    h = f'<p style="margin:16px 0 6px;font-size:15px;font-weight:700">{e(titulo)}</p><ul style="margin:0;padding-left:20px">{itens}</ul>{mais}'
+    t = f"\n{titulo}:\n" + "\n".join(f"- {x['titulo']} (prazo {_data_br(x['prazo'])})" for x in tarefas[:10])
+    return h, t
+
+
+def _data_br(iso: str) -> str:
+    return "/".join(reversed(iso.split("-")))
+
+
+def montar_lembrete(empresa: str, tarefas: list[dict], portal: str, descadastro: str) -> Mensagem:
+    """Véspera do prazo (LST-68): um e-mail só com as tarefas da pessoa que vencem amanhã."""
+    titulo = "Uma tarefa vence amanhã" if len(tarefas) == 1 else f"{len(tarefas)} tarefas vencem amanhã"
+    h, t = _bloco_tarefas(tarefas, "Para amanhã")
+    pref = portal + "/#conta"
+    miolo = f'<p style="margin:0 0 4px;font-size:15px">Um lembrete do Lastro para você se organizar.</p>{h}'
+    return Mensagem(f"{empresa}: {titulo.lower()}", _casca(empresa, titulo, miolo, portal, descadastro, pref),
+                    f"{titulo} · {empresa}\n{t}" + _rodape_texto(portal, descadastro, pref))
+
+
+def montar_resumo(empresa: str, linhas: list[dict[str, str]], frequencia: str, portal: str, descadastro: str,
+                  atrasadas: list[dict] | None = None) -> Mensagem:
     e = html.escape
     quando = "do dia" if frequencia == "diario" else "da semana"
     em_alerta = sum(x["estado"] != "ok" for x in linhas)
-    titulo = f"Seus números {quando}"
+    titulo = f"Seus números {quando}" if linhas else f"Seu resumo {quando}"
     cor = {"ok": _COR["ok"], "alerta": _COR["aviso"], "erro": _COR["erro"]}
     selo = {"ok": "", "alerta": "atenção", "erro": "não calculou"}
     itens = "".join(
@@ -187,14 +213,20 @@ def montar_resumo(empresa: str, linhas: list[dict[str, str]], frequencia: str, p
 <p style="margin:0;font-size:14px;color:{_COR['quieta']}">{e(x['nome'])}{f' <b style="color:{cor[x["estado"]]}">· {selo[x["estado"]]}</b>' if selo[x['estado']] else ''}</p>
 <p style="margin:2px 0 0;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums">{e(x['valor'])}</p>
 <p style="margin:2px 0 0;font-size:13px;color:{_COR['quieta']}">{e(x['detalhe'])}</p></td></tr>""" for x in linhas)
+    atrasadas = atrasadas or []
     aviso = (f'<p style="margin:0 0 8px;font-size:15px">{em_alerta} {"indicador pede" if em_alerta == 1 else "indicadores pedem"} atenção.</p>'
-             if em_alerta else '<p style="margin:0 0 8px;font-size:15px">Tudo dentro do esperado.</p>')
-    miolo = aviso + f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{itens}</table>'
+             if em_alerta else '<p style="margin:0 0 8px;font-size:15px">Tudo dentro do esperado.</p>') if linhas else ""
+    miolo = aviso + (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{itens}</table>' if linhas else "")
     pref = portal + "/#conta"
     texto = f"{titulo} · {empresa}\n\n" + "\n".join(
         f"- {x['nome']}: {x['valor']}" + (f" ({x['detalhe']})" if x["detalhe"] else "") + (f" [{selo[x['estado']]}]" if selo[x["estado"]] else "")
-        for x in linhas) + _rodape_texto(portal, descadastro, pref)
-    assunto = f"{empresa}: {titulo.lower()}" + (f" ({em_alerta} em atenção)" if em_alerta else "")
+        for x in linhas)
+    if atrasadas:  # LST-68: as tarefas atrasadas da pessoa entram no resumo
+        h, t = _bloco_tarefas(atrasadas, f"{len(atrasadas)} {'tarefa atrasada' if len(atrasadas) == 1 else 'tarefas atrasadas'}")
+        miolo, texto = miolo + h, texto + "\n" + t
+    texto += _rodape_texto(portal, descadastro, pref)
+    assunto = f"{empresa}: {titulo.lower()}" + (f" ({em_alerta} em atenção)" if em_alerta else "") + (
+        f" · {len(atrasadas)} {'tarefa atrasada' if len(atrasadas) == 1 else 'tarefas atrasadas'}" if atrasadas else "")
     return Mensagem(assunto, _casca(empresa, titulo, miolo, portal, descadastro, pref), texto)
 
 
@@ -279,6 +311,9 @@ def rodar(banco: Any, url_portal: str, segredo: str, agora: datetime | None = No
         try:
             novos = alertas_novos(repo, agora)
             linhas: list[dict[str, str]] | None = None
+            from . import modulos
+
+            tarefas = banco.tarefas(tenant, "agendador@lastro", "admin") if modulos.ligados(repo.modulos())["tarefas"] else None
         except Exception as e:  # noqa: BLE001  (uma empresa com problema não para as outras)
             log.error("emails: falha ao ler %s: %s", tenant, type(e).__name__)
             continue
@@ -291,12 +326,23 @@ def rodar(banco: Any, url_portal: str, segredo: str, agora: datetime | None = No
                 frescos = [(k, t) for k, t in novos if k not in ja]
                 if frescos:
                     envios.append(("alerta", [k for k, _ in frescos], montar_alerta(empresa, [t for _, t in frescos], url_portal, desc)))
+            abertas = tarefas.da_pessoa(p["email"]) if tarefas else []
+            hoje_l = agora.astimezone(FUSO).date()
+            amanha = (hoje_l + timedelta(days=1)).isoformat()
+            vespera = [t for t in abertas if t["prazo"] == amanha]
+            if pref["alertas"] and vespera and agora.astimezone(FUSO).hour >= HORA_RESUMO:  # LST-68: lembrete da véspera
+                chaves_t = [f"tarefa:{t['id']}:{t['prazo']}" for t in vespera]
+                ja = banco.ja_enviados(tenant, p["email"], chaves_t)
+                frescas = [(k, t) for k, t in zip(chaves_t, vespera, strict=True) if k not in ja]
+                if frescas:
+                    envios.append(("alerta", [k for k, _ in frescas], montar_lembrete(empresa, [t for _, t in frescas], url_portal, desc)))
             chave = chave_resumo(pref["resumo"], agora)
             if chave and not banco.ja_enviados(tenant, p["email"], [chave]):
                 if linhas is None:
                     linhas = resumo_da_empresa(repo)
-                if linhas:  # empresa sem indicador não recebe e-mail vazio
-                    envios.append(("resumo", [chave], montar_resumo(empresa, linhas, pref["resumo"], url_portal, desc)))
+                atrasadas = [t for t in abertas if t["prazo"] < hoje_l.isoformat()]
+                if linhas or atrasadas:  # sem indicador e sem tarefa atrasada, nada de e-mail vazio
+                    envios.append(("resumo", [chave], montar_resumo(empresa, linhas, pref["resumo"], url_portal, desc, atrasadas)))
             for tipo, chaves, msg in envios:
                 limite = COTA_ALERTAS if tipo == "alerta" else COTA_RESUMOS
                 if banco.envios_no_dia(dia) >= limite:

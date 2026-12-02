@@ -219,6 +219,17 @@ class BancoPostgres:
 
         return CrmRepo(executar, tenant, email, papel, sql_uso="SELECT clientes, oportunidades FROM crm_uso()")
 
+    def tarefas(self, tenant: str, email: str, papel: str):  # noqa: ANN201  (TarefasRepo; import tardio)
+        """Como o CRM: cada chamada com as claims do usuário; a RLS da 0019 decide o que ele vê."""
+        from .tarefas import TarefasRepo
+
+        def executar(sql: str, params: tuple) -> list[dict]:
+            with self._como(tenant, email, papel) as con:
+                cur = con.execute(sql, params)
+                return [dict(r) for r in cur.fetchall()] if cur.description else []
+
+        return TarefasRepo(executar, tenant, email, papel, sql_uso="SELECT abertas FROM tarefas_uso()")
+
     def fechar(self) -> None:
         self.pool.close()
 
@@ -384,10 +395,11 @@ class RepoPostgres:
                 "        AND criado_em >= date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo') AS analises,"
                 "       (SELECT count(*) FROM fontes WHERE tenant_id=%s AND nome NOT IN ('crm_oportunidades','crm_clientes')) AS fontes,"
                 "       (SELECT count(*) FROM indicadores WHERE tenant_id=%s AND ativo) AS indicadores,"
-                "       u.clientes AS crm_clientes, u.oportunidades AS crm_oportunidades FROM crm_uso() u",
+                "       u.clientes AS crm_clientes, u.oportunidades AS crm_oportunidades, (SELECT abertas FROM tarefas_uso()) AS tarefas"
+                " FROM crm_uso() u",
                 (self.tenant, self.tenant, self.tenant)).fetchone()
         return {"analises_mes": int(r["analises"]), "fontes": int(r["fontes"]), "indicadores": int(r["indicadores"]),
-                "crm_clientes": int(r["crm_clientes"]), "crm_oportunidades": int(r["crm_oportunidades"])}
+                "crm_clientes": int(r["crm_clientes"]), "crm_oportunidades": int(r["crm_oportunidades"]), "tarefas_abertas": int(r["tarefas"])}
 
     def cargas(self) -> list[dict]:
         with self._con() as con:

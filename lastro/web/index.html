@@ -189,6 +189,20 @@ a.cartao-mod:hover { border-color: var(--ouro); box-shadow: 0 2px 0 var(--ouro-f
 .finais-ed { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 } .final-ed { width: 160px; max-width: 100% } .final-ed input { width: 100% }
 dialog { border: 1px solid var(--linha); border-radius: 12px; background: var(--sup); color: var(--tinta); width: min(92vw, 420px); padding: 20px }
 dialog form { display: grid; gap: 12px } dialog h2 { margin: 0 } dialog::backdrop { background: rgb(0 0 0 / .45) }
+/* ---- Tarefas (LST-68) ---- */
+.lista-tarefas { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px }
+.tarefa { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; background: var(--sup); border: 1px solid var(--linha); border-left: 4px solid var(--linha); border-radius: 10px; padding: 12px 14px }
+.tarefa.vencida { border-left-color: var(--erro) } .tarefa.fechada { background: var(--chao) } .tarefa.fechada .tarefa-txt > b { text-decoration: line-through; color: var(--quieta) }
+.tarefa-txt { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere } .tarefa-acoes { display: flex; gap: 8px; align-items: center; flex: none }
+.tarefa-acoes select { min-height: 40px }
+.link-origem { justify-self: start; border: 0; background: none; padding: 4px 0; color: var(--tinta); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: 500 13px var(--f-texto, inherit); text-align: left; min-height: 32px }
+.ligada { display: flex; gap: 8px; align-items: center; margin: 12px 0 0; background: var(--chao); border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere }
+.larga { grid-column: 1 / -1 } .larga textarea { width: 100% }
+.atencao li.com-acao { display: flex; gap: 8px; align-items: stretch } .atencao li.com-acao > button:first-child { flex: 1; min-width: 0 } .acao-ini { flex: none; white-space: nowrap }
+.linha-tit .btn { flex: none } .acao-analise { margin: 0 0 12px }
+#d-tar { width: min(92vw, 560px) } #d-tar .duas-col { gap: 12px }
+@media (max-width: 640px) { .tarefa { flex-direction: column } .tarefa-acoes { width: 100% } .tarefa-acoes label { flex: 1 } .tarefa-acoes select { width: 100% }
+  .atencao li.com-acao { flex-direction: column } }
 </style>
 </head>
 <body>

@@ -1141,3 +1141,47 @@ def test_rls_crm_operador_e_outra_empresa(dois_tokens, banco_pg):
     outro = como(o, "admin")
     assert outro.execute("SELECT count(*) AS n FROM crm_clientes").fetchone()["n"] == 0
     assert outro.execute("SELECT clientes FROM crm_uso()").fetchone()["clientes"] == 0
+
+
+def test_tarefas_mesma_interface_nos_dois_bancos(banco):
+    from lastro import tarefas
+
+    b, a, o = banco
+    adm, ana = b.tarefas(a, f"adm@{a}", "admin"), b.tarefas(a, f"ana@{a}", "operador")
+    t1 = adm.criar({"titulo": "Conferir", "prazo": "2000-01-01", "responsavel": f"ana@{a}"})
+    adm.criar({"titulo": "Minha", "prazo": "2999-01-01"})
+    assert [t["id"] for t in ana.lista("atrasadas")] == [t1] and len(adm.lista("equipe")) == 2
+    assert ana.uso() == 2 and b.repo(a, f"adm@{a}", "admin").uso_cota()["tarefas_abertas"] == 2
+    with pytest.raises(PermissionError):
+        ana.criar({"titulo": "x", "prazo": "2999-01-01", "responsavel": f"adm@{a}"})
+    prox = ana.criar({"titulo": "Semanal", "prazo": "2999-01-01", "recorrencia": "semanal"})
+    assert ana.tarefa(ana.mudar_situacao(prox, "feita")["proxima"])["prazo"] == "2999-01-08"
+    assert ana.atencao()["atrasadas"] == 1
+    with pytest.raises(tarefas.TarefaNaoEncontrada):
+        b.tarefas(o, f"adm@{o}", "admin").tarefa(t1)
+    assert b.tarefas(o, f"adm@{o}", "admin").uso() == 0
+
+
+def test_rls_tarefas_dono_e_outra_empresa(dois_tokens, banco_pg):
+    import psycopg
+
+    a, o, como = dois_tokens
+    t_ana = banco_pg.tarefas(a, f"adm@{a}", "admin").criar({"titulo": "da Ana", "prazo": "2999-01-01", "responsavel": f"ana@{a}"})
+    t_beto = banco_pg.tarefas(a, f"adm@{a}", "admin").criar({"titulo": "do Beto", "prazo": "2999-01-01", "responsavel": f"beto@{a}"})
+    ana = como(a, "leitor", f"ana@{a}")
+    assert [r["titulo"] for r in ana.execute("SELECT titulo FROM tarefas").fetchall()] == ["da Ana"]
+    assert ana.execute("UPDATE tarefas SET situacao='feita' WHERE id=%s", (t_beto,)).rowcount == 0
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # passar a própria tarefa para outro
+        ana.execute("UPDATE tarefas SET responsavel=%s WHERE id=%s", (f"beto@{a}", t_ana))
+    ana.rollback()
+    ana.execute("SET ROLE authenticated")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # nem apagar
+        ana.execute("DELETE FROM tarefas WHERE id=%s", (t_ana,))
+    ana.rollback()
+    ana.execute("SET ROLE authenticated")
+    assert ana.execute("SELECT abertas FROM tarefas_uso()").fetchone()["abertas"] == 2
+    ges = como(a, "gestor", f"ges@{a}")
+    assert ges.execute("SELECT count(*) AS n FROM tarefas").fetchone()["n"] == 2
+    outro = como(o, "admin")
+    assert outro.execute("SELECT count(*) AS n FROM tarefas").fetchone()["n"] == 0
+    assert outro.execute("SELECT abertas FROM tarefas_uso()").fetchone()["abertas"] == 0

@@ -87,6 +87,7 @@ const ROTAS = {
   bi: { lado: false, f: () => telaBIRota() },
   indicadores: { lado: false, f: (alvo) => telaIndicadores(alvo) },
   crm: { lado: false, f: (sub) => telaCRM(sub) },
+  tarefas: { lado: false, f: (arg) => telaTarefas(arg) },
   configuracoes: { lado: true, f: (sub) => telaConfig(sub) },
   conta: { lado: false, f: () => telaMinhaConta() },
 };
@@ -158,7 +159,7 @@ async function telaInicio() {
       <div class="cota-barra" role="img" aria-label="${feitos} de ${d.passos.length} passos feitos"><i style="width:${Math.round((100 * feitos) / d.passos.length)}%"></i></div>
       <ol class="lista-passos">${d.passos.map((x) => `<li class="${x.feito ? "feito" : ""}"><button data-ir="${esc(x.rota)}" data-alvo="${esc(x.alvo || "")}" ${x.feito ? "disabled" : ""}>${icone(x.feito ? "check" : "mais")}<span>${esc(x.texto)}</span>${x.feito ? '<small class="quem">feito</small>' : ""}</button></li>`).join("")}</ol></section>` : "";
   const atencao = `<section aria-labelledby="t-atencao"><h2 id="t-atencao">Precisa da sua atenção</h2>
-      ${d.atencao.length ? `<ul class="atencao">${d.atencao.map((a) => `<li><button class="aviso-${esc(a.nivel)}" data-ir="${esc(a.rota)}" data-alvo="${esc(a.alvo ?? "")}"><span class="ponto" aria-hidden="true"></span><span>${esc(a.texto)}</span><span class="ir" aria-hidden="true">→</span></button></li>`).join("")}</ul>`
+      ${d.atencao.length ? `<ul class="atencao">${d.atencao.map((a) => `<li${a.acao && podeAcao() ? ' class="com-acao"' : ""}><button class="aviso-${esc(a.nivel)}" data-ir="${esc(a.rota)}" data-alvo="${esc(a.alvo ?? "")}"><span class="ponto" aria-hidden="true"></span><span>${esc(a.texto)}</span><span class="ir" aria-hidden="true">→</span></button>${a.acao ? botaoAcao(a.acao.origem, a.acao.origem_id, " acao-ini") : ""}</li>`).join("")}</ul>`
         : `<p class="tudo-em-dia">${icone("check")}Tudo em dia. Nada pendente para você agora.</p>`}</section>`;
   const numeros = `<section aria-labelledby="t-numeros"><h2 id="t-numeros">Seus números</h2>
       ${d.numeros.length ? `<div class="numeros-ini">${d.numeros.map((n) => `<a class="numero-ini" href="#analises" data-ir="analises" data-alvo="${n.id}">
@@ -343,7 +344,7 @@ async function abrirDemanda(id) {
   if (d.resposta && d.status === "aprovada") {
     const r = partesResultado(d);
     html += `<nav class="ancoras" aria-label="Nesta análise"><a href="#sec-painel">dashboard</a><a href="#sec-pergunte">pergunte</a><a href="#sec-resposta">resposta</a><a href="#aud">auditoria</a><a href="#como">como chegamos aqui</a><a href="#rastro">rastro</a></nav>
-      ${r.total}<div id="sec-painel"><div id="painel-dem"></div></div>${perguntaHtml()}${r.resposta}<div id="conversa-dem"></div>
+      ${podeAcao() ? `<div class="linha-btn acao-analise">${botaoAcao("analise", d.id)}</div>` : ""}${r.total}<div id="sec-painel"><div id="painel-dem"></div></div>${perguntaHtml()}${r.resposta}<div id="conversa-dem"></div>
       ${dobra("aud", r.auditoriaTitulo, r.auditoria)}${r.camada2}${dobra("como", "Como chegamos aqui", r.como)}${rastro ? dobra("rastro", "Rastro dos agentes", rastro) : ""}`;
   } else {
     if (d.resposta) {
@@ -845,6 +846,7 @@ async function telaPainel(did, aviso = "") {
   const alvo = $("#painel-dem");
   const podeEditar = pode("analises", "painel");  // LST-61: gestor e analista também editam o painel
   const e = await (await api(`/api/demandas/${did}/painel`)).json();
+  if (!alvo?.isConnected) return;  // a pessoa saiu da análise enquanto o painel carregava
   if (!e.spec) {  // LST-57: o dashboard já aparece; personalizar cria a versão editável (HTML e Power BI)
     alvo.innerHTML = `<h2>Dashboard</h2><div class="bloco">${molduraDashboard("p-previa")}
       <p class="quem">Proposta do designer do Lastro a partir do resultado aprovado. Para trocar visuais, medidas ou eixos, e baixar o HTML e o projeto do Power BI, personalize o painel.</p>
@@ -916,6 +918,7 @@ function insightHtml(i) {
 async function telaConversa(did, aviso = "") {
   const alvo = $("#conversa-dem");
   const turnos = await (await api(`/api/demandas/${did}/conversa`)).json();
+  if (!alvo?.isConnected) return;
   const revisa = ["revisor", "admin"].includes(sessao.papel);
   const ultimo = turnos[turnos.length - 1];
   const sugestoes = ultimo?.sugestoes || ["Quanto foi o total?", "Quem lidera?", "Está concentrado em poucos?", "Como evoluiu no último mês?"];
@@ -1036,7 +1039,7 @@ async function telaIndicadores(alvo, aviso = "") {
       ${sparkline(ind.historico)}
       ${(a.alertas || []).map((x) => `<p class="ind-alerta">${esc(x.texto)}</p>`).join("")}
       <div class="linha-btn">${ind.demanda_id ? `<button class="btn sec" data-prova="${ind.demanda_id}">ver de onde vem</button>` : ""}
-        ${r.pode_gerenciar ? `<button class="btn sec" data-recalc="${ind.id}">recalcular</button><button class="btn sec" data-remover="${ind.id}">remover</button>` : ""}</div>
+        ${(a.alertas || []).length ? botaoAcao("indicador", ind.id) : ""}${r.pode_gerenciar ? `<button class="btn sec" data-recalc="${ind.id}">recalcular</button><button class="btn sec" data-remover="${ind.id}">remover</button>` : ""}</div>
     </article>`;
   }).join("");
   const form = r.pode_gerenciar ? `<details class="bloco novo-ind"${r.indicadores.length ? "" : " open"}><summary><b>${icone("mais")} novo indicador</b> <span class="quem">${r.cota ? `${r.cota.usado} de ${r.cota.limite} na cota grátis` : ""}</span></summary>
@@ -1269,11 +1272,11 @@ async function crmCliente(id) {
   try { c = await (await api(`/api/crm/clientes/${id}`)).json(); } catch (err) { crmAviso(err.message, true); return crmClientes(); }
   const tipos = crmCfg.tipos_atividade;
   $("#crm").innerHTML = `<button class="btn sec" id="b-voltar-cli">← clientes</button>
-    <h2>${esc(c.nome)}</h2><section class="bloco">${formCliente(c)}</section>
+    <div class="linha-tit"><h2>${esc(c.nome)}</h2>${botaoAcao("crm_cliente", c.id)}</div><section class="bloco">${formCliente(c)}</section>
     <h2>Contatos</h2><section class="bloco">${c.contatos.length ? `<ul class="lista-simples">${c.contatos.map((k) => `<li><span><b>${esc(k.nome)}</b>${k.cargo ? ` · ${esc(k.cargo)}` : ""}<br><span class="quem">${[k.email, k.telefone].filter(Boolean).map(esc).join(" · ")}</span></span><button class="btn sec" data-tirar="${k.id}" aria-label="remover ${esc(k.nome)}">remover</button></li>`).join("")}</ul>` : `<p class="quem">Nenhum contato.</p>`}
       <form id="f-contato" class="duas-col" style="align-items:end"><label for="k-nome">Nome<input id="k-nome" required maxlength="200"></label><label for="k-cargo">Cargo<input id="k-cargo" maxlength="60"></label>
         <label for="k-email">E-mail<input id="k-email" type="email"></label><label for="k-tel">Telefone<input id="k-tel" type="tel"></label><button class="btn sec" type="submit">adicionar contato</button></form></section>
-    <h2>Oportunidades</h2><section class="bloco">${c.oportunidades.length ? `<ul class="lista-simples">${c.oportunidades.map((o) => `<li><span><b>${esc(o.titulo)}</b><br><span class="quem">${esc((crmCfg.etapas.find((e) => e.id === o.etapa_id) || {}).nome || "")} · ${reais(o.valor)}</span></span></li>`).join("")}</ul>` : `<p class="quem">Nenhuma oportunidade.</p>`}<button class="btn sec" data-crm-ir="funil">ver o funil</button></section>
+    <h2>Oportunidades</h2><section class="bloco">${c.oportunidades.length ? `<ul class="lista-simples">${c.oportunidades.map((o) => `<li><span><b>${esc(o.titulo)}</b><br><span class="quem">${esc((crmCfg.etapas.find((e) => e.id === o.etapa_id) || {}).nome || "")} · ${reais(o.valor)}</span></span>${botaoAcao("crm_oportunidade", o.id)}</li>`).join("")}</ul>` : `<p class="quem">Nenhuma oportunidade.</p>`}<button class="btn sec" data-crm-ir="funil">ver o funil</button></section>
     <h2>Atividades</h2><section class="bloco">${listaAtividades(c.atividades)}
       <form id="f-ativ" class="duas-col" style="align-items:end"><label for="a-tipo">Tipo<select id="a-tipo">${Object.entries(tipos).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></label>
         <label for="a-desc">O que fazer<input id="a-desc" required maxlength="300"></label><label for="a-prazo">Prazo<input id="a-prazo" type="date" required></label>
@@ -1386,3 +1389,102 @@ async function crmAjustes() {
 }
 const linhaEtapa = (e, i) => `<li><label for="et-${i}-${e.id}"><span class="sr">nome da etapa ${i + 1}</span><input id="et-${i}-${e.id}" data-id="${e.id}" value="${esc(e.nome)}" required maxlength="40"></label>
   <button type="button" class="btn sec" data-sobe aria-label="subir ${esc(e.nome) || "etapa"}">↑</button><button type="button" class="btn sec" data-tira aria-label="tirar ${esc(e.nome) || "etapa"}">✕</button></li>`;
+
+// ---- Tarefas e ações (LST-68) ---------------------------------------------------------------------------
+const podeAcao = () => (me?.modulos?.tarefas || []).includes("gerenciar");
+const botaoAcao = (origem, id, extra = "") => podeAcao() ? `<button class="btn sec${extra}" data-acao-origem="${origem}" data-acao-id="${id}">${icone("check")}criar ação</button>` : "";
+document.addEventListener("click", (ev) => {  // "criar ação" de qualquer tela abre a tarefa já preenchida
+  const b = ev.target.closest("[data-acao-origem]");
+  if (!b) return;
+  ev.preventDefault(); ev.stopPropagation();
+  ir("tarefas", { acao: { origem: b.dataset.acaoOrigem, origem_id: Number(b.dataset.acaoId) } });
+});
+
+const SUBTAR = { minhas: "Minhas", equipe: "Da equipe", atrasadas: "Atrasadas", concluidas: "Concluídas" };
+let tarCfg = null;
+
+function linkOrigem(t) {
+  if (t.origem === "manual" || !t.origem_id) return "";
+  const rot = `${esc(tarCfg.origens[t.origem])}: ${esc(t.origem_rotulo || "")}`;
+  return `<button class="link-origem" data-origem="${t.origem}" data-oid="${t.origem_id}">${rot} →</button>`;
+}
+function irOrigem(origem, id) {
+  if (origem === "indicador") ir("indicadores", id);
+  else if (origem === "analise") ir("analises", id);
+  else if (origem === "crm_cliente") ir("crm", `cliente:${id}`);
+  else if (origem === "crm_oportunidade") ir("crm", "funil");
+}
+
+function formTarefa(t = {}, pre = "t") {
+  const resp = tarCfg.pode_equipe && tarCfg.equipe.length
+    ? `<label for="${pre}-resp">Responsável<select id="${pre}-resp">${tarCfg.equipe.map((u) => `<option value="${esc(u.email)}"${u.email === (t.responsavel || tarCfg.eu) ? " selected" : ""}>${esc(u.nome)}</option>`).join("")}</select></label>` : "";
+  return `<label for="${pre}-tit">Título<input id="${pre}-tit" required maxlength="200" value="${esc(t.titulo)}" placeholder="ex.: Renegociar o prazo com o fornecedor"></label>
+    <label for="${pre}-prazo">Prazo<input id="${pre}-prazo" type="date" required value="${esc(t.prazo)}"></label>
+    ${resp}<label for="${pre}-rec">Repete<select id="${pre}-rec">${Object.entries(tarCfg.recorrencias).map(([k, v]) => `<option value="${k}"${k === (t.recorrencia || "") ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+    <label for="${pre}-desc" class="larga">Detalhes <small>(opcional)</small><textarea id="${pre}-desc" rows="2" maxlength="2000">${esc(t.descricao)}</textarea></label>`;
+}
+const dadosTarefa = (pre) => ({ titulo: $(`#${pre}-tit`).value, prazo: $(`#${pre}-prazo`).value, responsavel: $(`#${pre}-resp`)?.value,
+  recorrencia: $(`#${pre}-rec`).value, descricao: $(`#${pre}-desc`).value });
+
+async function telaTarefas(arg) {
+  let filtro = typeof arg === "string" && SUBTAR[arg] ? arg : "minhas", acao = null;
+  if (arg && typeof arg === "object" && arg.acao) acao = arg.acao;
+  let d;
+  try { d = await (await api(`/api/tarefas?filtro=${filtro}`)).json(); }
+  catch (err) { $("#painel").innerHTML = `<h1>Tarefas</h1><p class="erro-msg" role="alert">${esc(err.message)}</p>`; return; }
+  tarCfg = d;
+  let pre = {};
+  if (acao) {
+    try { pre = await (await api(`/api/tarefas/acao?origem=${encodeURIComponent(acao.origem)}&origem_id=${acao.origem_id}`)).json(); }
+    catch (err) { acao = null; pre = { erro: err.message }; }
+  }
+  const abas = Object.entries(SUBTAR).filter(([k]) => k !== "equipe" || d.pode_equipe);
+  const form = d.pode_criar ? `<details class="bloco novo-ind" id="nova-tarefa"${acao || !d.tarefas.length && filtro === "minhas" ? " open" : ""}><summary><b>${icone("mais")} nova tarefa</b> <span class="quem">${d.uso} de ${d.cota} abertas na cota grátis</span></summary>
+      ${acao ? `<p class="ligada">${icone("check")}<span>Ligada a ${esc(d.origens[pre.origem])}: <b>${esc(pre.origem_rotulo)}</b></span></p>` : ""}
+      <form id="f-tar" class="duas-col" style="align-items:end;margin-top:12px">${formTarefa(pre, "t")}<button class="btn" type="submit">criar tarefa</button></form></details>` : "";
+  const hoje = d.hoje;
+  const item = (t) => {
+    const aberta = t.situacao === "a_fazer" || t.situacao === "fazendo", venc = aberta && t.prazo < hoje, eHoje = aberta && t.prazo === hoje;
+    const podeEditar = d.pode_equipe || t.criado_por === d.eu;
+    return `<li class="tarefa${venc ? " vencida" : ""}${aberta ? "" : " fechada"}"><div class="tarefa-txt"><b>${esc(t.titulo)}</b>
+        <span class="quem">${venc ? `<b class="venceu">atrasada desde ${dataBR(t.prazo)}</b>` : eHoje ? "<b>prazo hoje</b>" : `prazo ${dataBR(t.prazo)}`}${t.recorrencia ? ` · ${esc(d.recorrencias[t.recorrencia])}` : ""}${d.pode_equipe ? ` · ${esc((d.equipe.find((u) => u.email === t.responsavel) || {}).nome || t.responsavel)}` : ""}</span>
+        ${t.descricao ? `<span class="quem">${esc(t.descricao)}</span>` : ""}${linkOrigem(t)}</div>
+      <div class="tarefa-acoes"><label for="sit-${t.id}"><span class="sr">situação de ${esc(t.titulo)}</span><select id="sit-${t.id}" data-sit="${t.id}">${Object.entries(d.situacoes).map(([k, v]) => `<option value="${k}"${k === t.situacao ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+        ${podeEditar && aberta ? `<button class="btn sec" data-editar="${t.id}" aria-label="editar ${esc(t.titulo)}">editar</button>` : ""}</div></li>`;
+  };
+  const vazio = { minhas: "Nenhuma tarefa aberta no seu nome.", equipe: "A equipe não tem tarefa aberta.", atrasadas: "Nada atrasado.", concluidas: "Nenhuma tarefa concluída ou cancelada ainda." }[filtro];
+  $("#painel").innerHTML = `<h1>Tarefas</h1><p class="quem">O que precisa ser feito, por quem e até quando. As atrasadas aparecem no Início e no resumo por e-mail; na véspera do prazo sai um lembrete.</p>
+    <nav class="abas-crm" aria-label="Tarefas">${abas.map(([k, v]) => `<button class="aba-crm" data-tar="${k}"${k === filtro ? ' aria-current="page"' : ""}>${esc(v)}</button>`).join("")}</nav>
+    <p id="tar-msg" role="status" class="${pre.erro ? "erro-msg" : "ok"}">${pre.erro ? esc(pre.erro) : ""}</p>${form}
+    ${d.tarefas.length ? `<ul class="lista-tarefas">${d.tarefas.map(item).join("")}</ul>` : `<p class="quem">${vazio}</p>`}
+    <dialog id="d-tar" aria-labelledby="t-dtar"><form id="f-edit" class="duas-col"><h2 id="t-dtar" class="larga">Editar tarefa</h2><div id="edit-campos" class="duas-col larga"></div>
+      <div class="linha-btn larga"><button class="btn" type="submit">guardar</button><button class="btn sec" type="button" id="b-fechar-tar">cancelar</button></div></form></dialog>`;
+  const aviso = (t, erro = false) => { const m = $("#tar-msg"); m.className = erro ? "erro-msg" : "ok"; m.textContent = t; };
+  document.querySelectorAll("[data-tar]").forEach((b) => (b.onclick = () => ir("tarefas", b.dataset.tar)));
+  document.querySelectorAll("[data-origem]").forEach((b) => (b.onclick = () => irOrigem(b.dataset.origem, Number(b.dataset.oid))));
+  if ($("#f-tar")) $("#f-tar").onsubmit = async (ev) => {
+    ev.preventDefault(); const b = ev.submitter; if (b) b.disabled = true;
+    try {
+      await api("/api/tarefas", { method: "POST", json: { ...dadosTarefa("t"), ...(acao ? { origem: pre.origem, origem_id: pre.origem_id } : {}) } });
+      await telaTarefas(filtro); $("#tar-msg").textContent = "Tarefa criada.";
+    } catch (err) { aviso(err.message, true); if (b) b.disabled = false; }
+  };
+  document.querySelectorAll("[data-sit]").forEach((s) => (s.onchange = async () => {
+    try {
+      const r = await (await api(`/api/tarefas/${s.dataset.sit}/situacao`, { method: "POST", json: { situacao: s.value } })).json();
+      await telaTarefas(filtro);
+      aviso(r.proxima ? "Feita. A próxima ocorrência já está na lista, com o prazo seguinte." : `Situação: ${d.situacoes[s.value]}.`);
+    } catch (err) { aviso(err.message, true); await telaTarefas(filtro); }
+  }));
+  document.querySelectorAll("[data-editar]").forEach((b) => (b.onclick = () => {
+    const t = d.tarefas.find((x) => x.id === Number(b.dataset.editar));
+    $("#edit-campos").innerHTML = formTarefa(t, "e"); $("#d-tar").showModal(); $("#e-tit").focus();
+    $("#f-edit").onsubmit = async (ev) => {
+      ev.preventDefault();
+      try { await api(`/api/tarefas/${t.id}`, { method: "PUT", json: dadosTarefa("e") }); $("#d-tar").close(); await telaTarefas(filtro); aviso("Tarefa guardada."); }
+      catch (err) { $("#d-tar").close(); aviso(err.message, true); }
+    };
+  }));
+  $("#b-fechar-tar").onclick = () => $("#d-tar").close();
+  if (acao) $("#t-tit")?.focus();
+}

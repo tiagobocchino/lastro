@@ -265,6 +265,18 @@ def tela_inicio(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, 
             alertas_ind += [a | {"indicador": ind["id"]} for a in (ult[-1]["alertas"] if ult else [])]
     if "crm" in modulos.permissoes(escolhas, s.papel):  # LST-67: atividades vencidas e de hoje do próprio usuário
         alertas_ind += [a | {"indicador": "atividades", "rota": "crm"} for a in banco.crm(s.tenant, s.email, s.papel).atencao()]
+    if "tarefas" in modulos.permissoes(escolhas, s.papel):  # LST-68: tarefas atrasadas e do dia do próprio usuário
+        at = banco.tarefas(s.tenant, s.email, s.papel).atencao()
+        if at["atrasadas"]:
+            alertas_ind.append({"tipo": "tarefas", "nivel": "erro", "rota": "tarefas", "indicador": "atrasadas",
+                                "texto": f"{at['atrasadas']} {'tarefa atrasada' if at['atrasadas'] == 1 else 'tarefas atrasadas'}"})
+        if at["hoje"]:
+            alertas_ind.append({"tipo": "tarefas", "nivel": "acao", "rota": "tarefas", "indicador": "minhas",
+                                "texto": f"{at['hoje']} {'tarefa' if at['hoje'] == 1 else 'tarefas'} para hoje"})
+        if "gerenciar" in modulos.permissoes(escolhas, s.papel)["tarefas"]:  # "criar ação" ao lado do alerta de indicador
+            for a in alertas_ind:
+                if isinstance(a.get("indicador"), int) and not a.get("rota"):
+                    a["acao"] = {"origem": "indicador", "origem_id": a["indicador"]}
     if s.papel == "admin":  # LST-66: e-mails que a cota do dia segurou
         from . import emails
 
@@ -2066,3 +2078,118 @@ def revisar_conversa(did: int, n: int, dados: RevisaoConversa, s: Annotated[Sess
     _conversa_arq(p, did).write_text(json.dumps(conversa, ensure_ascii=False, default=str), encoding="utf-8")
     p.repo.registrar(s.email, "revisou_insights", {"turno": n, "aprovado": dados.aprovado, "parecer": dados.parecer[:500]}, did)
     return turno
+
+
+# ---- Tarefas e ações (LST-68) -----------------------------------------------------------------
+
+def _tarefas(s: Sessao, p: Plataforma, acao: str = "ver"):  # TarefasRepo
+    _modulo(s, p, "tarefas", acao)
+    return banco.tarefas(s.tenant, s.email, s.papel)
+
+
+def _tarefa_erro(e: Exception) -> HTTPException:
+    from . import tarefas
+
+    if isinstance(e, tarefas.TarefaCotaEsgotada):
+        return HTTPException(429, str(e))
+    if isinstance(e, tarefas.TarefaNaoEncontrada):
+        return HTTPException(404, str(e))
+    if isinstance(e, PermissionError):
+        return HTTPException(403, str(e))
+    return HTTPException(400, str(e))
+
+
+def _tarefa_faz(f: Any) -> Any:
+    from . import tarefas
+
+    try:
+        return f()
+    except (tarefas.TarefaInvalida, tarefas.TarefaCotaEsgotada, tarefas.TarefaNaoEncontrada, PermissionError) as e:
+        raise _tarefa_erro(e) from e
+
+
+def _origem_da_tarefa(s: Sessao, p: Plataforma, origem: str, origem_id: int) -> dict:
+    """Confere que a origem existe e que o usuário a enxerga; devolve o rótulo e o que preencher no "criar ação"."""
+    from . import crm, tarefas
+
+    escolhas = p.repo.modulos()
+    perm = modulos.permissoes(escolhas, s.papel)
+    if origem == "indicador":
+        ind = p.repo.indicador(origem_id) if "indicadores" in perm else None
+        if not ind:
+            raise HTTPException(404, "indicador não encontrado")
+        ult = p.repo.valores_indicador(origem_id, 1)
+        alertas = ult[-1]["alertas"] if ult else []
+        return {"rotulo": ind["nome"], "titulo": tarefas.titulo_acao(ind["nome"]),
+                "descricao": " · ".join(a["texto"] for a in alertas) or None}
+    if origem == "analise":
+        d = p.repo.demanda(origem_id) if "analises" in perm else None
+        if not d or d["status"] != "aprovada":
+            raise HTTPException(404, "análise aprovada não encontrada")
+        return {"rotulo": d["pergunta"][:120], "titulo": tarefas.titulo_acao(d["pergunta"][:80]), "descricao": None}
+    if origem in ("crm_cliente", "crm_oportunidade"):
+        if "crm" not in perm:
+            raise HTTPException(403, "o CRM não está ligado ou o seu papel não usa o CRM")
+        r = banco.crm(s.tenant, s.email, s.papel)
+        try:
+            alvo = r.cliente(origem_id)["nome"] if origem == "crm_cliente" else r.oportunidade(origem_id)["titulo"]
+        except crm.CrmNaoEncontrado as e:
+            raise HTTPException(404, str(e)) from e
+        return {"rotulo": alvo, "titulo": f"Acompanhar: {alvo}", "descricao": None}
+    raise HTTPException(400, "origem desconhecida")
+
+
+@app.get("/api/tarefas")
+def tarefas_lista(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)], filtro: str = "minhas") -> dict:
+    from . import tarefas
+
+    r = _tarefas(s, p)
+    lista = _tarefa_faz(lambda: r.lista(filtro))
+    equipe = [{"email": u["email"], "nome": u["nome"]} for u in banco.usuarios(s.tenant)] if r.equipe else []
+    return {"tarefas": lista, "uso": r.uso(), "cota": tarefas.COTA_ABERTAS, "equipe": equipe, "eu": s.email,
+            "pode_criar": r.cria and "gerenciar" in modulos.permissoes(p.repo.modulos(), s.papel).get("tarefas", []),
+            "pode_equipe": r.equipe, "situacoes": tarefas.SITUACOES, "origens": tarefas.ORIGENS, "recorrencias": tarefas.RECORRENCIAS,
+            "hoje": _date.today().isoformat()}  # noqa: DTZ011
+
+
+@app.get("/api/tarefas/acao")
+def tarefas_acao(origem: str, origem_id: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    """O formulário do "criar ação" já preenchido: título, prazo em 7 dias, quem clicou como responsável e o link."""
+    from . import tarefas
+
+    _tarefas(s, p, "gerenciar")
+    o = _origem_da_tarefa(s, p, origem, origem_id)
+    return {"titulo": o["titulo"], "descricao": o["descricao"], "prazo": tarefas.prazo_acao(), "responsavel": s.email,
+            "origem": origem, "origem_id": origem_id, "origem_rotulo": o["rotulo"]}
+
+
+@app.post("/api/tarefas")
+def tarefas_criar(dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    r = _tarefas(s, p, "gerenciar")
+    origem = dados.get("origem") or "manual"
+    rotulo = None
+    if origem != "manual":
+        try:
+            oid = int(dados.get("origem_id") or 0)
+        except (TypeError, ValueError) as e:
+            raise HTTPException(400, "link de origem inválido") from e
+        rotulo = _origem_da_tarefa(s, p, origem, oid)["rotulo"]
+    tid = _tarefa_faz(lambda: r.criar(dados, rotulo))
+    p.repo.registrar(s.email, "criou_tarefa", {"id": tid, "origem": origem})
+    return r.tarefa(tid)
+
+
+@app.put("/api/tarefas/{tid}")
+def tarefas_atualizar(tid: int, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    r = _tarefas(s, p)
+    _tarefa_faz(lambda: r.atualizar(tid, dados))
+    p.repo.registrar(s.email, "mudou_tarefa", {"id": tid})
+    return r.tarefa(tid)
+
+
+@app.post("/api/tarefas/{tid}/situacao")
+def tarefas_situacao(tid: int, dados: dict[str, Any], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+    r = _tarefas(s, p)
+    out = _tarefa_faz(lambda: r.mudar_situacao(tid, str(dados.get("situacao") or "")))
+    p.repo.registrar(s.email, "situacao_tarefa", {"id": tid, "situacao": dados.get("situacao"), **out})
+    return {"tarefa": r.tarefa(tid), **out}
