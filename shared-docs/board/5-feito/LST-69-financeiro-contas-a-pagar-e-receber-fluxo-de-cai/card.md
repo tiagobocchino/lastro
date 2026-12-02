@@ -2,7 +2,7 @@
 chave: LST-69
 jira: https://adelecrm.atlassian.net/browse/LST-69
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-backend
 ---
 
