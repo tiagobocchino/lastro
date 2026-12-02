@@ -138,3 +138,71 @@ def test_palavras_de_processo_nao_puxam_notas(repo: Path):
     harness(repo, "rotear", "LST-99")
     rota = json.loads((repo / "shared-docs/board/1-a-fazer/LST-99-grafico-no-portal/rota.json").read_text(encoding="utf-8"))
     assert "card-no-jira.md" not in [n["nota"] for n in rota["memoria"]]
+
+
+# ---- T02: plano (criterios.json com prova) ----------------------------------------------------------------------------
+
+CARD_COM_PROVAS = """---
+chave: LST-97
+secao: NUC
+---
+
+# Somar duas colunas
+
+## Critérios de aceite
+
+- [ ] A soma aparece na tela · prova: `python -c "print(1)"`
+- [x] O teste unitário passa · prova: `uv run pytest -q tests/test_soma.py`
+- [ ] A tela mostra o total em 375px · prova: `node qa.js 375` · depende: C01
+
+## Fora do escopo
+
+- [ ] isto não é critério
+"""
+
+
+def _plano(repo: Path, chave: str = "LST-97") -> list[dict]:
+    pasta = next((repo / "shared-docs/board").glob(f"*/{chave}-*"))
+    return json.loads((pasta / "criterios.json").read_text(encoding="utf-8"))
+
+
+def test_planejar_gera_criterios_com_prova(repo: Path):
+    _escrever(repo, "shared-docs/board/1-a-fazer/LST-97-soma/card.md", CARD_COM_PROVAS)
+    r = harness(repo, "planejar", "LST-97")
+    assert r.returncode == 0, r.stderr
+    c = _plano(repo)
+    assert [x["id"] for x in c] == ["C01", "C02", "C03"]
+    assert c[0] == {"id": "C01", "texto": "A soma aparece na tela", "prova": 'python -c "print(1)"', "passa": False,
+                    "tentativas": 0, "ultimo_motivo": None, "depende_de": []}
+    assert c[1]["passa"] is False  # [x] no card não vale: só o portão aprova
+    assert c[2]["depende_de"] == ["C01"]
+    assert "3 critérios" in r.stdout
+
+
+def test_planejar_recusa_criterio_sem_prova(repo: Path):
+    r = harness(repo, "planejar", "LST-99")  # o card do fixture não tem provas
+    assert r.returncode != 0
+    assert "C01" in r.stderr and "C02" in r.stderr and "prova" in r.stderr
+    assert not (repo / "shared-docs/board/1-a-fazer/LST-99-grafico-no-portal/criterios.json").exists()
+
+
+def test_planejar_recusa_dependencia_inexistente(repo: Path):
+    _escrever(repo, "shared-docs/board/1-a-fazer/LST-97-soma/card.md", CARD_COM_PROVAS.replace("depende: C01", "depende: C09"))
+    r = harness(repo, "planejar", "LST-97")
+    assert r.returncode != 0 and "C09" in r.stderr
+
+
+def test_replanejar_preserva_o_que_nao_mudou(repo: Path):
+    card = repo / "shared-docs/board/1-a-fazer/LST-97-soma/card.md"
+    _escrever(repo, "shared-docs/board/1-a-fazer/LST-97-soma/card.md", CARD_COM_PROVAS)
+    harness(repo, "planejar", "LST-97")
+    arq = card.parent / "criterios.json"
+    c = json.loads(arq.read_text(encoding="utf-8"))
+    c[0].update(passa=True, tentativas=1)
+    c[1].update(passa=True, tentativas=2, ultimo_motivo="ok")
+    arq.write_text(json.dumps(c), encoding="utf-8")
+    card.write_text(CARD_COM_PROVAS.replace("tests/test_soma.py", "tests/test_soma2.py"), encoding="utf-8")  # muda a prova de C02
+    assert harness(repo, "planejar", "LST-97").returncode == 0
+    c = _plano(repo)
+    assert (c[0]["passa"], c[0]["tentativas"]) == (True, 1)  # inalterado: mantém
+    assert (c[1]["passa"], c[1]["tentativas"], c[1]["ultimo_motivo"]) == (False, 0, None)  # prova mudou: volta a zero

@@ -6,7 +6,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from .card import CardNaoEncontrado
+from .card import CardNaoEncontrado, abrir
+from .planejar import PlanoRecusado, planejar
 from .rotear import rotear
 
 
@@ -16,12 +17,16 @@ def main(argv: list[str]) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("rotear", help="passo 0: escolhe agente, skills, notas e verificações do card e grava rota.json")
     r.add_argument("card")
+    pl = sub.add_parser("planejar", help="critérios de aceite do card viram criterios.json, cada um com a prova")
+    pl.add_argument("card")
     a = p.parse_args(argv)
     raiz = Path(a.raiz).resolve()
     try:
         if a.cmd == "rotear":
             print(rotear(raiz, a.card).resumo())
-    except CardNaoEncontrado as e:
+        elif a.cmd == "planejar":
+            print(planejar(abrir(raiz, a.card)).resumo())
+    except (CardNaoEncontrado, PlanoRecusado) as e:
         print(f"erro: {e}", file=sys.stderr)
         return 2
     return 0

@@ -4,8 +4,8 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** feito (02/12)
 
-- [ ] Card com 3 critérios e provas gera o JSON esperado
-- [ ] Critério sem prova falha o plano com o id do critério
-- [ ] Replanejar não zera `passa` de critérios inalterados
+- [x] Card com 3 critérios e provas gera o JSON esperado
+- [x] Critério sem prova falha o plano com o id do critério
+- [x] Replanejar não zera `passa` de critérios inalterados
