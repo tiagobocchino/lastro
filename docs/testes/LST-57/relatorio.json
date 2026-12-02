@@ -1,42 +1,249 @@
 {
- "titulo": "LST-57 · Pergunte na demanda: evidências e cobertura",
+ "titulo": "LST-57 · Pergunte na demanda: evidências e cobertura (rodada 2)",
  "subtitulo": "Testes feitos, sugestões apontadas e mais testes possíveis",
  "autoria": "Claude (QA com Playwright) · para revisão do Tiago",
  "data": "2 de dezembro de 2026",
  "resumo": [
-  "A chave do Gemini está no servidor de produção, mas o pedido feito pelo Tiago às 00h06 de 02/12 caiu para palavras-chave: o rastro registrou interpretado_por = palavras-chave, enquanto a tela dizia 'Interpretado pelo Gemini'. A tela estava errada; foi corrigida (commit dcef0e0) e o log agora guarda o motivo da queda, sem a chave.",
-  "Localmente, com Playwright, a tela nova foi provada sem chave e com chave inválida, em 375 e 1440 px. O caminho com o Gemini respondendo ainda não foi provado em produção: depende de um login de QA para o Playwright e do motivo da queda no log do Render."
+  "O Gemini responde em produção. A queda de 02/12 tinha duas causas, lidas no rastro (eventos.detalhe.motivo_llm): 429 de cota esgotada e 503 de alta demanda no gemini-flash-latest. Agora o principal não repete e o gemini-flash-lite-latest entra como reserva (de3f778); os pedidos de produção das 03h41 às 03h58 UTC foram todos interpretados pelo Gemini.",
+  "O Playwright em produção (rodada 1, 03h43) achou quatro defeitos que a tela de teste local não mostrava: título 'Top 5' com 7 barras, estado por mês sem gráfico, erro de JavaScript ao trocar de tela antes do Início carregar e 'quanto' lido como contagem. Todos corrigidos com teste (4407043) e provados de novo em produção, em 375 e 1440 px."
  ],
- "limites": "“Passou” vale somente para o alcance descrito. A prova local usa chave falsa: mostra a queda tratada, não que a chave real funcione. O relato do Tiago (aviso do Gemini na tela) foi conferido contra o rastro de produção, que prevalece.",
+ "limites": "“Passou” vale somente para o alcance descrito. O Gemini gratuito tem cota por minuto e por dia: em pico, o pedido ainda cai para palavras-chave, agora com aviso fiel e motivo no rastro. Produção foi testada com o usuário temporário qa@lastro.dev na empresa demo (demanda 26).",
  "fontes": [
-  ["Rastro de produção (tabela eventos, ação pergunte)", "Dois pedidos: demanda 24 em 26/11 e demanda 26 em 02/12, ambos interpretado_por = palavras-chave."],
-  ["Relato do Tiago (02/12)", "Disse que apareceu o modelo do Lastro; era o aviso antigo, que não refletia a queda."],
-  ["Código lastro/pergunte.py e lastro/rapido/nucleo.py", "Mostrou que o aviso era escolhido antes da chamada ao Gemini."],
-  ["Servidores locais (sem chave e com chave falsa)", "Playwright em 375 e 1440 px, com o log do servidor."],
-  ["Suíte de testes", "510 passam, 4 pulados; teste novo test_pergunte_avisa_quando_o_gemini_cai."]
+  [
+   "Rastro de produção (eventos, ação pergunte)",
+   "Ids 429 a 437: motivo da queda (429 e 503) e interpretado_por = lastro depois da correção."
+  ],
+  [
+   "Playwright em produção (rodadas 1 e 2)",
+   "qa@lastro.dev, demanda 26, 375 e 1440 px, erros de página capturados."
+  ],
+  [
+   "Playwright local (sem chave)",
+   "Empresa demo, demanda 1: caminho por palavras-chave e Início com 3 s de atraso simulado."
+  ],
+  [
+   "Suíte de testes",
+   "512 passam, 4 pulados; testes novos: modelo reserva, top N e ordem, 'quanto' × 'quantos'."
+  ],
+  [
+   "Código",
+   "lastro/rapido/nucleo.py, lastro/pergunte.py, lastro/web/app.js."
+  ]
  ],
- "escopo": "local (SQLite, empresa demo, demanda 1 aprovada) e rastro de produção. Produção em tela fica para a próxima rodada.",
+ "escopo": "produção (Render + Supabase, empresa demo, demanda 26) e local (SQLite, demanda 1).",
  "testes": [
-  {"id": "P57-00", "cenario": "Pedido do Tiago em produção com a chave nova", "situacao": "falhou", "resultado": "Rastro: interpretado_por = palavras-chave às 03h06 UTC de 02/12. A tela mostrou o aviso do Gemini, que não era verdade.", "vinculo": "C-01"},
-  {"id": "P57-01", "cenario": "Sem chave, 1440 px", "situacao": "passou", "resultado": "Aviso 'Interpretado por palavras-chave (sem modelo de IA configurado)'. Gráfico de barras por vendedor, sem rolagem horizontal, console sem erros.", "evidencia": ["capturas/P57-01-1440.png"], "vinculo": ""},
-  {"id": "P57-02", "cenario": "Chave inválida, 1440 px, pedido '5 maiores em barras'", "situacao": "passou", "resultado": "A tela diz que o modelo não respondeu e que caiu para palavras-chave; o log registra 'API key not valid' sem a chave. O recorte dos 5 maiores não foi aplicado (ver MEL-01).", "evidencia": ["capturas/P57-02-1440.png"], "vinculo": "C-01, MEL-01"},
-  {"id": "P57-03", "cenario": "Chave inválida, 375 px", "situacao": "passou", "resultado": "Mesmo aviso; largura 375, sem rolagem horizontal, console sem erros.", "evidencia": ["capturas/P57-03-375.png"], "vinculo": "C-01"},
-  {"id": "P57-04", "cenario": "Gemini respondendo em produção", "situacao": "bloqueado", "resultado": "As contas de teste estão trancadas em produção; o Playwright precisa de um login de QA.", "vinculo": "MT-01"}
+  {
+   "id": "P57-00",
+   "cenario": "Pedido do Tiago em produção com a chave nova",
+   "situacao": "falhou",
+   "resultado": "Rastro: interpretado_por = palavras-chave às 03h06 UTC de 02/12. A tela mostrou o aviso do Gemini, que não era verdade.",
+   "vinculo": "C-01"
+  },
+  {
+   "id": "P57-01",
+   "cenario": "Sem chave, 1440 px",
+   "situacao": "passou",
+   "resultado": "Aviso de palavras-chave; barras por vendedor; sem rolagem; console limpo.",
+   "evidencia": [
+    "capturas/P57-01-1440.png"
+   ],
+   "vinculo": ""
+  },
+  {
+   "id": "P57-02",
+   "cenario": "Chave inválida, 1440 px",
+   "situacao": "passou",
+   "resultado": "A tela diz que o modelo não respondeu; o log tem o motivo sem a chave.",
+   "evidencia": [
+    "capturas/P57-02-1440.png"
+   ],
+   "vinculo": "C-01"
+  },
+  {
+   "id": "P57-03",
+   "cenario": "Chave inválida, 375 px",
+   "situacao": "passou",
+   "resultado": "Mesmo aviso; largura 375; console limpo.",
+   "evidencia": [
+    "capturas/P57-03-375.png"
+   ],
+   "vinculo": "C-01"
+  },
+  {
+   "id": "P57-04",
+   "cenario": "Motivo da queda em produção",
+   "situacao": "passou",
+   "resultado": "Rastro 430: 503 UNAVAILABLE (alta demanda); rastro 431: 429 RESOURCE_EXHAUSTED (cota). Nenhuma chave no texto.",
+   "vinculo": "C-02"
+  },
+  {
+   "id": "P57-05",
+   "cenario": "Produção, rodada 1, '5 maiores vendedores', 1440 px",
+   "situacao": "falhou",
+   "resultado": "Gemini respondeu, mas o título 'Top 5' veio com 7 barras: o plano não tinha limite. Erros de página: 'Erro 502' e 'Cannot set properties of null' (Início).",
+   "evidencia": [
+    "capturas/P57-05-1440.png"
+   ],
+   "vinculo": "C-03, C-05"
+  },
+  {
+   "id": "P57-06",
+   "cenario": "Produção, rodada 1, estado por mês, 375 px",
+   "situacao": "falhou",
+   "resultado": "Sem gráfico: o portal só desenhava 1 ou 2 colunas. Erro de página 'Cannot read properties of null'.",
+   "evidencia": [
+    "capturas/P57-06-375.png"
+   ],
+   "vinculo": "C-04, C-05"
+  },
+  {
+   "id": "P57-07",
+   "cenario": "Local, estado por mês, 1440 px",
+   "situacao": "passou",
+   "resultado": "5 linhas com legenda, 'as 5 maiores de 7'; 'quanto' agora é soma, não contagem.",
+   "evidencia": [
+    "capturas/P57-07-1440.png"
+   ],
+   "vinculo": "C-04, C-06"
+  },
+  {
+   "id": "P57-08",
+   "cenario": "Local, estado por mês, 375 px",
+   "situacao": "passou",
+   "resultado": "Mesmo gráfico; largura 375; console limpo.",
+   "evidencia": [
+    "capturas/P57-08-375.png"
+   ],
+   "vinculo": "C-04"
+  },
+  {
+   "id": "P57-09",
+   "cenario": "Local, '5 maiores … do maior para o menor', palavras-chave",
+   "situacao": "passou",
+   "resultado": "5 barras, do maior para o menor. Na primeira tentativa saíram os 5 menores ('menor' na frase); corrigido antes do commit.",
+   "evidencia": [
+    "capturas/P57-09-1440.png"
+   ],
+   "vinculo": "C-03"
+  },
+  {
+   "id": "P57-10",
+   "cenario": "Local, Início com 3 s de atraso e troca para Análises",
+   "situacao": "passou",
+   "resultado": "Nenhum erro de página; rota final #analises.",
+   "vinculo": "C-05"
+  },
+  {
+   "id": "P57-11",
+   "cenario": "Produção, rodada 2, estado por mês, 1440 px",
+   "situacao": "passou",
+   "resultado": "Gemini (rastro 436); 5 séries; console limpo.",
+   "evidencia": [
+    "capturas/P57-11-1440.png"
+   ],
+   "vinculo": "C-04"
+  },
+  {
+   "id": "P57-12",
+   "cenario": "Produção, rodada 2, estado por mês, 375 px",
+   "situacao": "passou",
+   "resultado": "Gemini; 5 séries com legenda; largura 375; console limpo.",
+   "evidencia": [
+    "capturas/P57-12-375.png"
+   ],
+   "vinculo": "C-04"
+  },
+  {
+   "id": "P57-13",
+   "cenario": "Produção, rodada 2, '5 maiores vendedores', 1440 px",
+   "situacao": "passou",
+   "resultado": "Gemini (rastro 437); exatamente 5 barras, do maior para o menor; console limpo.",
+   "evidencia": [
+    "capturas/P57-13-1440.png"
+   ],
+   "vinculo": "C-03"
+  },
+  {
+   "id": "P57-14",
+   "cenario": "Produção, Início com 3 s de atraso e troca de tela",
+   "situacao": "passou",
+   "resultado": "Nenhum erro de página.",
+   "vinculo": "C-05"
+  }
  ],
  "nao_aprovacao": [
-  "O aviso de queda correto não prova que a chave de produção funciona.",
-  "O gráfico por palavras-chave estar certo não prova que o Gemini interpreta bem pedidos com recorte (top N, ordem)."
+  "Gemini respondendo hoje não garante resposta em pico: a cota gratuita continua valendo, e a queda agora é avisada e registrada.",
+  "O gráfico de linhas mostra 5 séries; com mais séries o resto fica só na tabela.",
+  "A base demo tem meses até 2027-03 (datas futuras), visível no eixo do gráfico; fora do escopo deste card."
  ],
  "sugestoes": [
-  {"id": "C-01", "titulo": "Aviso fiel à origem da interpretação", "texto": "Feito em dcef0e0: quando o Gemini cai, a tela diz que caiu, e o log guarda o motivo (sem a chave)."},
-  {"id": "MEL-01", "titulo": "Palavras-chave ignoram 'os 5 maiores'", "texto": "Na queda para palavras-chave, o recorte e a ordem pedidos não são aplicados. Melhoria: ler 'top N' e 'maior/menor' também por palavras-chave. Fica como sugestão, fora do escopo deste card."},
-  {"id": "MEL-02", "titulo": "Dois avisos repetidos na queda", "texto": "O aviso do núcleo e o aviso do modelo dizem a mesma coisa. Dá para mostrar só um."}
+  {
+   "id": "C-01",
+   "titulo": "Aviso fiel à origem da interpretação",
+   "texto": "Feito (dcef0e0)."
+  },
+  {
+   "id": "C-02",
+   "titulo": "Motivo da queda no rastro",
+   "texto": "Feito (90ad40f): eventos.detalhe.motivo_llm, sem a chave."
+  },
+  {
+   "id": "C-03",
+   "titulo": "Top N e ordem no plano",
+   "texto": "Feito (4407043): limite (até 50) e ordem pelo Gemini e por palavras-chave; o limite entra no SQL só como número. Resolve a MEL-01 da rodada 1."
+  },
+  {
+   "id": "C-04",
+   "titulo": "Gráfico por mês com dimensão",
+   "texto": "Feito (4407043): até 5 linhas com legenda, a 5ª tracejada para não confundir com a 1ª."
+  },
+  {
+   "id": "C-05",
+   "titulo": "Início sem erro quando a pessoa sai antes de carregar",
+   "texto": "Feito (4407043). Era do LST-63, achado aqui pelo Playwright com o Render lento."
+  },
+  {
+   "id": "C-06",
+   "titulo": "'Quanto vendeu' é valor, não contagem",
+   "texto": "Feito (4407043)."
+  },
+  {
+   "id": "C-07",
+   "titulo": "Modelo reserva do Gemini",
+   "texto": "Feito (de3f778): principal sem repetição, reserva gemini-flash-lite-latest."
+  },
+  {
+   "id": "MEL-02",
+   "titulo": "Dois avisos repetidos na queda",
+   "texto": "Continua aberta: o aviso do núcleo e o do modelo dizem a mesma coisa."
+  },
+  {
+   "id": "MEL-03",
+   "titulo": "Datas futuras na base demo",
+   "texto": "Eixo vai até 2027-03. Sugestão: levar ao card de teste completo (LST-73)."
+  }
  ],
  "mais_testes": [
-  {"id": "MT-01", "titulo": "Gemini em produção com Playwright", "texto": "Login de QA, pedido em demanda aprovada, rastro com interpretado_por = lastro, em 375 e 1440 px."},
-  {"id": "MT-02", "titulo": "Motivo da queda de 02/12", "texto": "Depois do deploy de dcef0e0, um pedido em produção grava no log do Render o motivo do Google (chave, API desligada, cota ou região)."},
-  {"id": "MT-03", "titulo": "Chave própria do cliente", "texto": "Cadastro em Conta, pedido e aviso 'modelo de IA da sua empresa'."}
+  {
+   "id": "MT-03",
+   "titulo": "Chave própria do cliente",
+   "texto": "Cadastro em Conta, pedido e aviso 'modelo de IA da sua empresa'."
+  },
+  {
+   "id": "MT-04",
+   "titulo": "Queda forçada do principal em produção",
+   "texto": "Confirmar no rastro qual modelo respondeu quando o principal dá 503 (hoje o rastro não diz qual dos dois)."
+  }
  ],
- "decisoes": [["Tiago", "Como o Playwright entra em produção: usuário de QA criado por mim e removido no fim, ou contas de teste religadas por algumas horas."]],
- "encaminhamento": "Tiago, o 'apareceu o modelo do Lastro' era o aviso antigo: o rastro mostra que o pedido caiu para palavras-chave. Corrigi a tela e o log (dcef0e0) e provei localmente com Playwright. Falta provar o Gemini respondendo em produção; para isso preciso de um login de QA."
+ "decisoes": [
+  [
+   "Tiago",
+   "Aprovar o LST-57 para Feito."
+  ],
+  [
+   "Tiago",
+   "Autorizar remover o usuário temporário qa@lastro.dev (regra 8: apagar no Lastro só com confirmação) ou mantê-lo trancado para o LST-73."
+  ]
+ ],
+ "encaminhamento": "Tiago, o Pergunte está validado em produção com o Gemini: 5 maiores certos, estado por mês com gráfico, em 375 e 1440 px, console limpo. A queda era cota (429) e alta demanda (503) do modelo principal; entrou um modelo reserva. Preciso de você para aprovar e decidir o usuário de QA."
 }

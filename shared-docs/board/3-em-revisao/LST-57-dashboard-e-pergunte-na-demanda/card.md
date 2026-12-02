@@ -2,7 +2,7 @@
 chave: LST-57
 jira: https://adelecrm.atlassian.net/browse/LST-57
 secao: NUC
-status: em-andamento
+status: em-revisao
 especialista: engenheiro-frontend
 ---
 
@@ -58,3 +58,7 @@ especialista: engenheiro-frontend
   - As medidas calculadas que eles pediram foram para o LST-58.
 - **Erros dos testadores:** ficam registrados em `interno.erros_api` (8e49fd1). Depois de 13h38 de 26/11, nenhum erro novo.
 - **Falta (Tiago):** pôr `GOOGLE_API_KEY` no Render (hoje o "Pergunte" do portal interpreta só por palavras-chave) e validar no ar.
+
+## QA rodada 2 (02/12)
+
+Relatório `docs/testes/LST-57/relatorio.docx`, anexado ao Jira. Gemini validado em produção (rastro `interpretado_por = lastro`); a queda era 429/503 do modelo principal, agora com modelo reserva (de3f778). Corrigidos com teste os achados do Playwright em produção (4407043): top N e ordem, gráfico por mês com dimensão, Início sem erro ao sair cedo, "quanto" × "quantos". Pendente: aprovação do Tiago e decisão sobre o usuário temporário qa@lastro.dev.

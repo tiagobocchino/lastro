@@ -2,7 +2,7 @@
 chave: LST-70
 jira: https://adelecrm.atlassian.net/browse/LST-70
 secao: OPS
-status: backlog
+status: em-andamento
 especialista: engenheiro-backend
 ---
 
