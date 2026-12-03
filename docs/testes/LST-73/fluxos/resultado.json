@@ -1,0 +1,1265 @@
+{
+ "url": "http://127.0.0.1:8000",
+ "quando": "2026-12-03T13:37:07.527Z",
+ "resumo": {
+  "passou": 76,
+  "falhou": 6,
+  "inconclusivo": 8
+ },
+ "passos": [
+  {
+   "fluxo": "F4",
+   "passo": "01-contas",
+   "largura": 1440,
+   "esperado": "admin abre Financeiro → Contas com o formulário de nova conta",
+   "obtido": "formulário aberto; 0 contas · R$ 0,00",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-01-contas-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "02-parcelas-sem-repeticao",
+   "largura": 1440,
+   "esperado": "sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido",
+   "obtido": "repetição \"não repete\": hidden=true, display=grid, VISÍVEL (75px de altura)",
+   "situacao": "falhou",
+   "evidencia": [
+    "capturas/F4-02-parcelas-sem-repeticao-1440.png",
+    "capturas/F4-02-parcelas-sem-repeticao-elemento-1440.png",
+    "capturas/F4-02-parcelas-sem-repeticao-form-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": true,
+    "display": "grid",
+    "visivel": true,
+    "alto": 75
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "03-parcelas-mensal",
+   "largura": 1440,
+   "esperado": "sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido",
+   "obtido": "repetição \"mensal\": hidden=true, display=grid, VISÍVEL (75px de altura)",
+   "situacao": "falhou",
+   "evidencia": [
+    "capturas/F4-03-parcelas-mensal-1440.png",
+    "capturas/F4-03-parcelas-mensal-elemento-1440.png",
+    "capturas/F4-03-parcelas-mensal-form-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": true,
+    "display": "grid",
+    "visivel": true,
+    "alto": 75
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "04-parcelas-parcelado",
+   "largura": 1440,
+   "esperado": "com repetição 'parcelado', o campo Parcelas aparece",
+   "obtido": "repetição \"parcelas\": hidden=false, display=grid, VISÍVEL (75px de altura)",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-04-parcelas-parcelado-1440.png",
+    "capturas/F4-04-parcelas-parcelado-elemento-1440.png",
+    "capturas/F4-04-parcelas-parcelado-form-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": false,
+    "display": "grid",
+    "visivel": true,
+    "alto": 75
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "05-parcelas-volta-nao-repete",
+   "largura": 1440,
+   "esperado": "sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido",
+   "obtido": "repetição \"não repete\": hidden=true, display=grid, VISÍVEL (75px de altura)",
+   "situacao": "falhou",
+   "evidencia": [
+    "capturas/F4-05-parcelas-volta-nao-repete-1440.png",
+    "capturas/F4-05-parcelas-volta-nao-repete-elemento-1440.png",
+    "capturas/F4-05-parcelas-volta-nao-repete-form-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": true,
+    "display": "grid",
+    "visivel": true,
+    "alto": 75
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "06-lancar",
+   "largura": 1440,
+   "esperado": "lançar conta a pagar \"QA LST-73 conta 1440 54148\" → aparece em aberto com o aviso \"Conta lançada.\"",
+   "obtido": "aviso \"Conta lançada.\"; item: QA LST-73 conta 1440 54148 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria − R$ 321,09 paguei editar",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-06-lancar-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "07-baixa",
+   "largura": 1440,
+   "esperado": "paguei → diálogo de baixa → confirmar → conta paga",
+   "obtido": "aviso \"Baixa feita: QA LST-73 conta 1440 54148.\"; item: QA LST-73 conta 1440 54148 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria paga em 03/12/2026 − R$ 321,09 desfazer baixa",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-07-baixa-1440.png",
+    "capturas/F4-07-baixa-dialogo-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "08-estorno",
+   "largura": 1440,
+   "esperado": "desfazer baixa (clique + confirmar) → conta volta a ficar em aberto",
+   "obtido": "botão pediu \"confirmar\"; aviso \"A conta voltou a ficar em aberto.\"; item: QA LST-73 conta 1440 54148 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria − R$ 321,09 paguei editar",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-08-estorno-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "09-fechamento",
+   "largura": 1440,
+   "esperado": "aba Fechamento mostra o mês atual com caixa, comparação e pendências (sem fechar)",
+   "obtido": "mês 2026-12; seções: Caixa de 12/2026 | Contra 11/2026 | Pendências; 1 pendência(s); botão: \"fechar 12/2026\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-09-fechamento-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "01-contas",
+   "largura": 375,
+   "esperado": "admin abre Financeiro → Contas com o formulário de nova conta",
+   "obtido": "formulário aberto; 1 conta · R$ 321,09",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-01-contas-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "02-parcelas-sem-repeticao",
+   "largura": 375,
+   "esperado": "sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido",
+   "obtido": "repetição \"não repete\": hidden=true, display=grid, VISÍVEL (75px de altura)",
+   "situacao": "falhou",
+   "evidencia": [
+    "capturas/F4-02-parcelas-sem-repeticao-375.png",
+    "capturas/F4-02-parcelas-sem-repeticao-elemento-375.png",
+    "capturas/F4-02-parcelas-sem-repeticao-form-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": true,
+    "display": "grid",
+    "visivel": true,
+    "alto": 75
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "03-parcelas-mensal",
+   "largura": 375,
+   "esperado": "sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido",
+   "obtido": "repetição \"mensal\": hidden=true, display=grid, VISÍVEL (75px de altura)",
+   "situacao": "falhou",
+   "evidencia": [
+    "capturas/F4-03-parcelas-mensal-375.png",
+    "capturas/F4-03-parcelas-mensal-elemento-375.png",
+    "capturas/F4-03-parcelas-mensal-form-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": true,
+    "display": "grid",
+    "visivel": true,
+    "alto": 75
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "04-parcelas-parcelado",
+   "largura": 375,
+   "esperado": "com repetição 'parcelado', o campo Parcelas aparece",
+   "obtido": "repetição \"parcelas\": hidden=false, display=grid, VISÍVEL (75px de altura)",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-04-parcelas-parcelado-375.png",
+    "capturas/F4-04-parcelas-parcelado-elemento-375.png",
+    "capturas/F4-04-parcelas-parcelado-form-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": false,
+    "display": "grid",
+    "visivel": true,
+    "alto": 75
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "05-parcelas-volta-nao-repete",
+   "largura": 375,
+   "esperado": "sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido",
+   "obtido": "repetição \"não repete\": hidden=true, display=grid, VISÍVEL (75px de altura)",
+   "situacao": "falhou",
+   "evidencia": [
+    "capturas/F4-05-parcelas-volta-nao-repete-375.png",
+    "capturas/F4-05-parcelas-volta-nao-repete-elemento-375.png",
+    "capturas/F4-05-parcelas-volta-nao-repete-form-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": true,
+    "display": "grid",
+    "visivel": true,
+    "alto": 75
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "06-lancar",
+   "largura": 375,
+   "esperado": "lançar conta a pagar \"QA LST-73 conta 375 59105\" → aparece em aberto com o aviso \"Conta lançada.\"",
+   "obtido": "aviso \"Conta lançada.\"; item: QA LST-73 conta 375 59105 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria − R$ 321,09 paguei editar",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-06-lancar-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "07-baixa",
+   "largura": 375,
+   "esperado": "paguei → diálogo de baixa → confirmar → conta paga",
+   "obtido": "aviso \"Baixa feita: QA LST-73 conta 375 59105.\"; item: QA LST-73 conta 375 59105 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria paga em 03/12/2026 − R$ 321,09 desfazer baixa",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-07-baixa-375.png",
+    "capturas/F4-07-baixa-dialogo-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "08-estorno",
+   "largura": 375,
+   "esperado": "desfazer baixa (clique + confirmar) → conta volta a ficar em aberto",
+   "obtido": "botão pediu \"confirmar\"; aviso \"A conta voltou a ficar em aberto.\"; item: QA LST-73 conta 375 59105 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria − R$ 321,09 paguei editar",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-08-estorno-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "09-fechamento",
+   "largura": 375,
+   "esperado": "aba Fechamento mostra o mês atual com caixa, comparação e pendências (sem fechar)",
+   "obtido": "mês 2026-12; seções: Caixa de 12/2026 | Contra 11/2026 | Pendências; 2 pendência(s); botão: \"fechar 12/2026\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-09-fechamento-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F3",
+   "passo": "01-tarefas",
+   "largura": 1440,
+   "esperado": "gestor abre Tarefas → Da equipe com o formulário de nova tarefa",
+   "obtido": "abas: Minhas, Da equipe, Atrasadas, Concluídas",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F3-01-tarefas-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F3",
+   "passo": "02-criar",
+   "largura": 1440,
+   "esperado": "criar tarefa com prazo e responsável (outro da equipe) → aparece na lista",
+   "obtido": "aviso \"Tarefa criada.\"; item: QA LST-73 Tarefa 1440 33527 prazo 08/12/2026 · QA operador criada pelo roteiro QA LST-73 situação de QA LST-73 Tarefa 1440 33527 a fazer faz",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F3-02-criar-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F3",
+   "passo": "03-feita",
+   "largura": 1440,
+   "esperado": "mudar situação para feita → sai das abertas e aparece em Concluídas",
+   "obtido": "aviso \"Situação: feita.\"; na aba equipe depois: 0; em Concluídas: 1 (QA LST-73 Tarefa 1440 33527 prazo 08/12/2026 · QA operador criada pelo roteiro QA LST-73 situação de)",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F3-03-feita-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F3",
+   "passo": "01-tarefas",
+   "largura": 375,
+   "esperado": "gestor abre Tarefas → Da equipe com o formulário de nova tarefa",
+   "obtido": "abas: Minhas, Da equipe, Atrasadas, Concluídas",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F3-01-tarefas-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F3",
+   "passo": "02-criar",
+   "largura": 375,
+   "esperado": "criar tarefa com prazo e responsável (outro da equipe) → aparece na lista",
+   "obtido": "aviso \"Tarefa criada.\"; item: QA LST-73 Tarefa 375 35844 prazo 08/12/2026 · QA operador criada pelo roteiro QA LST-73 situação de QA LST-73 Tarefa 375 35844 a fazer fazen",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F3-02-criar-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F3",
+   "passo": "03-feita",
+   "largura": 375,
+   "esperado": "mudar situação para feita → sai das abertas e aparece em Concluídas",
+   "obtido": "aviso \"Situação: feita.\"; na aba equipe depois: 0; em Concluídas: 1 (QA LST-73 Tarefa 375 35844 prazo 08/12/2026 · QA operador criada pelo roteiro QA LST-73 situação de )",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F3-03-feita-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F7",
+   "passo": "01-equipe",
+   "largura": 1440,
+   "esperado": "admin abre Configurações → Equipe e papéis",
+   "obtido": "8 pessoas na equipe",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F7-01-equipe-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F7",
+   "passo": "02-convite",
+   "largura": 1440,
+   "esperado": "cadastrar novo-qa@qa.lastro como leitor → senha provisória aparece uma vez",
+   "obtido": "senha provisória com 16 caracteres (mascarada); linha: Novo QA LST-73 novo-qa@qa.lastro leitor provisória",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F7-02-convite-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F7",
+   "passo": "03-login-provisoria",
+   "largura": 1440,
+   "esperado": "login com a senha provisória → tela de troca obrigatória",
+   "obtido": "troca obrigatória: \"Olá, Novo QA LST-73. Você entrou com uma senha provisória. Escolha a sua para continuar.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F7-03-login-provisoria-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F7",
+   "passo": "04-senhas-diferentes",
+   "largura": 1440,
+   "esperado": "nova e confirmação diferentes → mensagem de erro, continua na troca",
+   "obtido": "mensagem \"As duas senhas novas não batem.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F7-04-senhas-diferentes-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F7",
+   "passo": "05-troca",
+   "largura": 1440,
+   "esperado": "senha forte confirmada → portal abre (Início) como leitor",
+   "obtido": "portal aberto; menu: Início, Análises, Indicadores, Tarefas; trocar_senha na sessão = false",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F7-05-troca-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F7",
+   "passo": "01-equipe",
+   "largura": 375,
+   "esperado": "admin abre Configurações → Equipe e papéis",
+   "obtido": "8 pessoas na equipe",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F7-01-equipe-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F7",
+   "passo": "02-convite",
+   "largura": 375,
+   "esperado": "cadastrar novo-qa@qa.lastro como leitor → senha provisória aparece uma vez",
+   "obtido": "senha provisória com 16 caracteres (mascarada); linha: Novo QA LST-73 novo-qa@qa.lastro leitor provisória",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F7-02-convite-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F7",
+   "passo": "03-login-provisoria",
+   "largura": 375,
+   "esperado": "login com a senha provisória → tela de troca obrigatória",
+   "obtido": "troca obrigatória: \"Olá, Novo QA LST-73. Você entrou com uma senha provisória. Escolha a sua para continuar.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F7-03-login-provisoria-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F7",
+   "passo": "04-senhas-diferentes",
+   "largura": 375,
+   "esperado": "nova e confirmação diferentes → mensagem de erro, continua na troca",
+   "obtido": "mensagem \"As duas senhas novas não batem.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F7-04-senhas-diferentes-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F7",
+   "passo": "05-troca",
+   "largura": 375,
+   "esperado": "senha forte confirmada → portal abre (Início) como leitor",
+   "obtido": "portal aberto; menu: Início, Análises, Indicadores, Tarefas; trocar_senha na sessão = false",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F7-05-troca-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F5",
+   "passo": "01-crm-previa",
+   "largura": 1440,
+   "esperado": "CRM → Importar: enviar CSV de 3 linhas mostra o mapeamento e a prévia com 3 que entram",
+   "obtido": "arquivo \"clientes-qa-1440-17839.csv\"; prévia: 3 linhas 3 entram 0 repetidas ficam de fora 0 com erro ficam de fora Primeiros que entram: QA LST-73 Importado 1440-17839 1, QA LST-73 Importado 1440-17839 2, QA LST-73 Importado 1440-17839 3 ",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F5-01-crm-previa-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F5",
+   "passo": "02-crm-confirmar",
+   "largura": 1440,
+   "esperado": "importar → volta para Clientes com o aviso e os 3 clientes na lista",
+   "obtido": "aviso \"3 clientes importados. 0 repetidos e 0 linhas com erro ficaram de fora.\"; 3 clientes importados visíveis na lista",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F5-02-crm-confirmar-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F5",
+   "passo": "03-fin-previa",
+   "largura": 1440,
+   "esperado": "Financeiro → Importar: enviar CSV de 3 linhas mostra a prévia com 3 que entram",
+   "obtido": "prévia: 3 linhas 3 entram 0 com erro ficam de fora Primeiras que entram: QA LST-73 importada 1440-17839 1 (R$ 10,00), QA LST-73 importada 1440-17839 2 (R$ 20,00), QA LST-73 importada 1440-17839 3 (R$ 30,00) ",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F5-03-fin-previa-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F5",
+   "passo": "04-fin-confirmar",
+   "largura": 1440,
+   "esperado": "importar → Contas (todas) com o aviso e as 3 contas",
+   "obtido": "aviso \"3 contas importadas.\"; 3 contas importadas visíveis",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F5-04-fin-confirmar-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F5",
+   "passo": "01-crm-previa",
+   "largura": 375,
+   "esperado": "CRM → Importar: enviar CSV de 3 linhas mostra o mapeamento e a prévia com 3 que entram",
+   "obtido": "arquivo \"clientes-qa-375-21308.csv\"; prévia: 3 linhas 3 entram 0 repetidas ficam de fora 0 com erro ficam de fora Primeiros que entram: QA LST-73 Importado 375-21308 1, QA LST-73 Importado 375-21308 2, QA LST-73 Importado 375-21308 3 ",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F5-01-crm-previa-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F5",
+   "passo": "02-crm-confirmar",
+   "largura": 375,
+   "esperado": "importar → volta para Clientes com o aviso e os 3 clientes na lista",
+   "obtido": "aviso \"3 clientes importados. 0 repetidos e 0 linhas com erro ficaram de fora.\"; 3 clientes importados visíveis na lista",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F5-02-crm-confirmar-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F5",
+   "passo": "03-fin-previa",
+   "largura": 375,
+   "esperado": "Financeiro → Importar: enviar CSV de 3 linhas mostra a prévia com 3 que entram",
+   "obtido": "prévia: 3 linhas 3 entram 0 com erro ficam de fora Primeiras que entram: QA LST-73 importada 375-21308 1 (R$ 10,00), QA LST-73 importada 375-21308 2 (R$ 20,00), QA LST-73 importada 375-21308 3 (R$ 30,00) ",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F5-03-fin-previa-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F5",
+   "passo": "04-fin-confirmar",
+   "largura": 375,
+   "esperado": "importar → Contas (todas) com o aviso e as 3 contas",
+   "obtido": "aviso \"3 contas importadas.\"; 3 contas importadas visíveis",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F5-04-fin-confirmar-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "01-login-ana",
+   "largura": 1440,
+   "esperado": "ana entra e vê o portal",
+   "obtido": "cabeçalho: lastro EMPRESA DEMO Ana (demandante)",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-01-login-ana-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "02-nova-analise",
+   "largura": 1440,
+   "esperado": "formulário de nova análise com a fonte orcamentos",
+   "obtido": "fontes marcadas: orcamentos",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-02-nova-analise-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "03-grill",
+   "largura": 1440,
+   "esperado": "abrir análise leva ao grill com sugestões preenchidas",
+   "obtido": "análise 13: 2 perguntas no grill, 0 sem sugestão",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-03-grill-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "demanda": 13
+  },
+  {
+   "fluxo": "F1",
+   "passo": "04-grill-respondido",
+   "largura": 1440,
+   "esperado": "aceitar sugestões e confirmar → status pronta com botão rodar agentes",
+   "obtido": "status: PRONTA PARA RODAR; erro: ",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-04-grill-respondido-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "05-agentes-auditoria",
+   "largura": 1440,
+   "esperado": "rodar agentes → resposta, auditoria camada 1 e status aguardando revisor",
+   "obtido": "status AGUARDANDO REVISOR; Auditoria técnica · camada 1 aprovada; 15 checagens; demandante não vê o formulário de revisão",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-05-agentes-auditoria-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "06-rui-abre",
+   "largura": 1440,
+   "esperado": "rui abre a demanda em revisão e vê prévia do dashboard e o formulário de parecer",
+   "obtido": "formulário de parecer visível; prévia do dashboard presente",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-06-rui-abre-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "07-rui-aprova",
+   "largura": 1440,
+   "esperado": "aprovar com parecer \"QA LST-73\" → status aprovada e parecer gravado",
+   "obtido": "status APROVADA; parecer aparece na tela do revisor",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-07-rui-aprova-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "08-painel-dashboard",
+   "largura": 1440,
+   "esperado": "ana abre a demanda aprovada: dashboard (iframe) carrega com conteúdo",
+   "obtido": "iframe com 1173 caracteres de texto, altura 1487px; início: \"Quanto cada vendedor vendeu, em valor vendido, nos contratos fechados? (QA LST-7\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-08-painel-dashboard-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "09-parecer-visivel",
+   "largura": 1440,
+   "esperado": "o parecer gravado aparece para a demandante",
+   "obtido": "parecer aparece; selo: 15 checagens · 2 avisos · camada 1 aprovada · aprovada por rui",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-09-parecer-visivel-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "10-pergunte",
+   "largura": 1440,
+   "esperado": "Pergunte \"quanto foi vendido por mês?\" mostra título e gráfico",
+   "obtido": "título \"Soma de valor vendido por mês\", 1 elemento(s) de gráfico",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-10-pergunte-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "11-interprete",
+   "largura": 1440,
+   "esperado": "conversa com o Intérprete: 1 pergunta gera um turno com insight ou conferência",
+   "obtido": "turnos 0 → 1; 1 insight(s) na conversa; mensagem: \"\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-11-interprete-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "01-login-ana",
+   "largura": 375,
+   "esperado": "ana entra e vê o portal",
+   "obtido": "cabeçalho: lastro EMPRESA DEMO",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-01-login-ana-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "02-nova-analise",
+   "largura": 375,
+   "esperado": "formulário de nova análise com a fonte orcamentos",
+   "obtido": "fontes marcadas: orcamentos",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-02-nova-analise-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "03-grill",
+   "largura": 375,
+   "esperado": "abrir análise leva ao grill com sugestões preenchidas",
+   "obtido": "análise 14: 2 perguntas no grill, 0 sem sugestão",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-03-grill-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "demanda": 14
+  },
+  {
+   "fluxo": "F1",
+   "passo": "04-grill-respondido",
+   "largura": 375,
+   "esperado": "aceitar sugestões e confirmar → status pronta com botão rodar agentes",
+   "obtido": "status: PRONTA PARA RODAR; erro: ",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-04-grill-respondido-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "05-agentes-auditoria",
+   "largura": 375,
+   "esperado": "rodar agentes → resposta, auditoria camada 1 e status aguardando revisor",
+   "obtido": "status AGUARDANDO REVISOR; Auditoria técnica · camada 1 aprovada; 15 checagens; demandante não vê o formulário de revisão",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-05-agentes-auditoria-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "06-rui-abre",
+   "largura": 375,
+   "esperado": "rui abre a demanda em revisão e vê prévia do dashboard e o formulário de parecer",
+   "obtido": "formulário de parecer visível; prévia do dashboard presente",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-06-rui-abre-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "07-rui-aprova",
+   "largura": 375,
+   "esperado": "aprovar com parecer \"QA LST-73\" → status aprovada e parecer gravado",
+   "obtido": "status APROVADA; parecer aparece na tela do revisor",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-07-rui-aprova-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "08-painel-dashboard",
+   "largura": 375,
+   "esperado": "ana abre a demanda aprovada: dashboard (iframe) carrega com conteúdo",
+   "obtido": "iframe com 1172 caracteres de texto, altura 2254px; início: \"Quanto cada vendedor vendeu, em valor vendido, nos contratos fechados? (QA LST-7\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-08-painel-dashboard-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "09-parecer-visivel",
+   "largura": 375,
+   "esperado": "o parecer gravado aparece para a demandante",
+   "obtido": "parecer aparece; selo: 15 checagens · 2 avisos · camada 1 aprovada · aprovada por rui",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-09-parecer-visivel-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "10-pergunte",
+   "largura": 375,
+   "esperado": "Pergunte \"quanto foi vendido por mês?\" mostra título e gráfico",
+   "obtido": "título \"Soma de valor vendido por mês\", 1 elemento(s) de gráfico",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-10-pergunte-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F1",
+   "passo": "11-interprete",
+   "largura": 375,
+   "esperado": "conversa com o Intérprete: 1 pergunta gera um turno com insight ou conferência",
+   "obtido": "turnos 0 → 1; 1 insight(s) na conversa; mensagem: \"\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F1-11-interprete-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F2",
+   "passo": "01-clientes",
+   "largura": 1440,
+   "esperado": "gestor abre CRM → Clientes",
+   "obtido": "aba clientes; 18 clientes listados",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F2-01-clientes-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F2",
+   "passo": "02-xss-lista",
+   "largura": 1440,
+   "esperado": "cliente com <img onerror> aparece como texto e window.__xss segue indefinido",
+   "obtido": "2 cliente(s) com \"onerror\" no nome, mostrado como texto (\"<img src=x onerror=\"window.__xss=1\">QA LST-73\"); <img> na lista: 0; typeof window.__xss = undefined",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F2-02-xss-lista-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F2",
+   "passo": "03-criar-cliente",
+   "largura": 1440,
+   "esperado": "cadastrar \"QA LST-73 Cliente 1440-16083\" abre a ficha do cliente com aviso \"Cliente cadastrado.\"",
+   "obtido": "ficha: \"QA LST-73 Cliente 1440-16083\"; aviso: \"Cliente cadastrado.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F2-03-criar-cliente-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F2",
+   "passo": "04-criar-oportunidade",
+   "largura": 1440,
+   "esperado": "criar oportunidade no funil → cartão na primeira etapa",
+   "obtido": "cartão na etapa \"Novo\"; aviso \"Oportunidade criada na primeira etapa.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F2-04-criar-oportunidade-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F2",
+   "passo": "05-mover-etapa",
+   "largura": 1440,
+   "esperado": "mover o cartão para a etapa seguinte pela lista do cartão",
+   "obtido": "de \"Novo\" para \"Qualificado\"; aviso \"Movida para Qualificado.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F2-05-mover-etapa-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F2",
+   "passo": "06-atividade",
+   "largura": 1440,
+   "esperado": "registrar atividade na ficha do cliente → aparece na lista de atividades",
+   "obtido": "aviso \"Atividade agendada.\"; lista: ligação: Ligar para o cliente QA LST-73 QA LST-73 Cliente 1440-16083 · QA LST-73 Oportunidade 1440-16083 · 06/12/2026 · ",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F2-06-atividade-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F2",
+   "passo": "01-clientes",
+   "largura": 375,
+   "esperado": "gestor abre CRM → Clientes",
+   "obtido": "aba clientes; 19 clientes listados",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F2-01-clientes-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F2",
+   "passo": "02-xss-lista",
+   "largura": 375,
+   "esperado": "cliente com <img onerror> aparece como texto e window.__xss segue indefinido",
+   "obtido": "2 cliente(s) com \"onerror\" no nome, mostrado como texto (\"<img src=x onerror=\"window.__xss=1\">QA LST-73\"); <img> na lista: 0; typeof window.__xss = undefined",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F2-02-xss-lista-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F2",
+   "passo": "03-criar-cliente",
+   "largura": 375,
+   "esperado": "cadastrar \"QA LST-73 Cliente 375-21382\" abre a ficha do cliente com aviso \"Cliente cadastrado.\"",
+   "obtido": "ficha: \"QA LST-73 Cliente 375-21382\"; aviso: \"Cliente cadastrado.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F2-03-criar-cliente-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F2",
+   "passo": "04-criar-oportunidade",
+   "largura": 375,
+   "esperado": "criar oportunidade no funil → cartão na primeira etapa",
+   "obtido": "cartão na etapa \"Novo\"; aviso \"Oportunidade criada na primeira etapa.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F2-04-criar-oportunidade-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F2",
+   "passo": "05-mover-etapa",
+   "largura": 375,
+   "esperado": "mover o cartão para a etapa seguinte pela lista do cartão",
+   "obtido": "de \"Novo\" para \"Qualificado\"; aviso \"Movida para Qualificado.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F2-05-mover-etapa-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F2",
+   "passo": "06-atividade",
+   "largura": 375,
+   "esperado": "registrar atividade na ficha do cliente → aparece na lista de atividades",
+   "obtido": "aviso \"Atividade agendada.\"; lista: ligação: Ligar para o cliente QA LST-73 QA LST-73 Cliente 375-21382 · QA LST-73 Oportunidade 375-21382 · 06/12/2026 · QA",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F2-06-atividade-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "01-secao-teste",
+   "largura": 1440,
+   "esperado": "site abre e a seção #teste tem exemplo, aceite e analisar",
+   "obtido": "botões presentes",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-01-secao-teste-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "02-sem-aceite",
+   "largura": 1440,
+   "esperado": "usar o exemplo sem aceite → pede o aceite",
+   "obtido": "mensagem: \"Marque a caixa de aceite para continuar.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-02-sem-aceite-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "03-analisar-sem-arquivo",
+   "largura": 1440,
+   "esperado": "aceite marcado + analisar sem arquivo → pede planilha ou exemplo",
+   "obtido": "mensagem: \"Escolha uma planilha ou use a de exemplo.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-03-analisar-sem-arquivo-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "04-grill",
+   "largura": 1440,
+   "esperado": "usar o exemplo (com aceite) → perfil da planilha e perguntas com sugestão",
+   "obtido": "0 perguntas; Arraste a planilha para cá ou escolha o arquivo. A primeira linha precisa ter o nome das colunas.; erro \"você já fez 5 análises na última hora: tente de novo mais tarde ou fale com a gente\"",
+   "situacao": "inconclusivo",
+   "evidencia": [
+    "capturas/F6-04-grill-1440.png"
+   ],
+   "console": [
+    "Failed to load resource: the server responded with a status of 429 (Too Many Requests)"
+   ],
+   "rolagem_horizontal": 0,
+   "nota": "Rodada de reexecução bloqueada pelo limite de análises por IP da demo (lastro/demo.py:113), comportamento esperado. Na rodada anterior (10:30, mesma data) o passo passou: 4 perguntas; 612 linhas e 9 colunas; as capturas daquela rodada foram sobrescritas por esta."
+  },
+  {
+   "fluxo": "F6",
+   "passo": "05-painel",
+   "largura": 1440,
+   "esperado": "montar painel → selo, iframe do painel e recibo do apagamento",
+   "obtido": "erro no passo: page.click: Timeout 20000ms exceeded.",
+   "situacao": "inconclusivo",
+   "evidencia": [
+    "capturas/F6-05-painel-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "nota": "Rodada de reexecução bloqueada pelo limite de análises por IP da demo (lastro/demo.py:113), comportamento esperado. Na rodada anterior (10:30, mesma data) o passo passou: selo 'demonstração · conferência automática aprovada · sem revisão humana'; iframe com 725 caracteres; recibo 'Apagamos tudo às 10:30 (Brasília)'; as capturas daquela rodada foram sobrescritas por esta."
+  },
+  {
+   "fluxo": "F6",
+   "passo": "05b-filtro-painel",
+   "largura": 1440,
+   "esperado": "trocar o filtro do painel (1º select do iframe) muda os números",
+   "obtido": "erro no passo: locator.innerText: Timeout 20000ms exceeded.",
+   "situacao": "inconclusivo",
+   "evidencia": [
+    "capturas/F6-05b-filtro-painel-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "nota": "Rodada de reexecução bloqueada pelo limite de análises por IP da demo (lastro/demo.py:113), comportamento esperado. Conferido fora do roteiro (Playwright, 1440 px, mesma sessão, antes do limite): o 1º filtro do painel ('Ana Souza') não muda o conteúdo; o HTML tem 2 <script> e o iframe tem sandbox sem allow-scripts (site/demo.js:132); o console mostrou 'Blocked script execution in about:srcdoc' nas duas larguras (F6 05-painel da rodada anterior)."
+  },
+  {
+   "fluxo": "F6",
+   "passo": "06-desistir",
+   "largura": 1440,
+   "esperado": "nova sessão com o exemplo e desistir e apagar → recibo de análise cancelada",
+   "obtido": "erro no passo: page.waitForSelector: Timeout 90000ms exceeded.",
+   "situacao": "inconclusivo",
+   "evidencia": [
+    "capturas/F6-06-desistir-1440.png"
+   ],
+   "console": [
+    "Failed to load resource: the server responded with a status of 429 (Too Many Requests)"
+   ],
+   "rolagem_horizontal": 0,
+   "nota": "Rodada de reexecução bloqueada pelo limite de análises por IP da demo (lastro/demo.py:113), comportamento esperado. Na rodada anterior (10:30, mesma data) o passo passou: 'Análise cancelada'; recibo 3 arquivos · 0 tabelas · 45 KB · conferido; as capturas daquela rodada foram sobrescritas por esta."
+  },
+  {
+   "fluxo": "F6",
+   "passo": "01-secao-teste",
+   "largura": 375,
+   "esperado": "site abre e a seção #teste tem exemplo, aceite e analisar",
+   "obtido": "botões presentes",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-01-secao-teste-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "02-sem-aceite",
+   "largura": 375,
+   "esperado": "usar o exemplo sem aceite → pede o aceite",
+   "obtido": "mensagem: \"Marque a caixa de aceite para continuar.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-02-sem-aceite-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "03-analisar-sem-arquivo",
+   "largura": 375,
+   "esperado": "aceite marcado + analisar sem arquivo → pede planilha ou exemplo",
+   "obtido": "mensagem: \"Escolha uma planilha ou use a de exemplo.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-03-analisar-sem-arquivo-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "04-grill",
+   "largura": 375,
+   "esperado": "usar o exemplo (com aceite) → perfil da planilha e perguntas com sugestão",
+   "obtido": "0 perguntas; Arraste a planilha para cá ou escolha o arquivo. A primeira linha precisa ter o nome das colunas.; erro \"você já fez 5 análises na última hora: tente de novo mais tarde ou fale com a gente\"",
+   "situacao": "inconclusivo",
+   "evidencia": [
+    "capturas/F6-04-grill-375.png"
+   ],
+   "console": [
+    "Failed to load resource: the server responded with a status of 429 (Too Many Requests)"
+   ],
+   "rolagem_horizontal": 0,
+   "nota": "Rodada de reexecução bloqueada pelo limite de análises por IP da demo (lastro/demo.py:113), comportamento esperado. Na rodada anterior (10:30, mesma data) o passo passou: 4 perguntas; 612 linhas e 9 colunas; as capturas daquela rodada foram sobrescritas por esta."
+  },
+  {
+   "fluxo": "F6",
+   "passo": "05-painel",
+   "largura": 375,
+   "esperado": "montar painel → selo, iframe do painel e recibo do apagamento",
+   "obtido": "erro no passo: page.click: Timeout 20000ms exceeded.",
+   "situacao": "inconclusivo",
+   "evidencia": [
+    "capturas/F6-05-painel-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "nota": "Rodada de reexecução bloqueada pelo limite de análises por IP da demo (lastro/demo.py:113), comportamento esperado. Na rodada anterior (10:30, mesma data) o passo passou: selo 'demonstração · conferência automática aprovada · sem revisão humana'; iframe com 725 caracteres; recibo 'Apagamos tudo às 10:30 (Brasília)'; as capturas daquela rodada foram sobrescritas por esta."
+  },
+  {
+   "fluxo": "F6",
+   "passo": "05b-filtro-painel",
+   "largura": 375,
+   "esperado": "trocar o filtro do painel (1º select do iframe) muda os números",
+   "obtido": "erro no passo: locator.innerText: Timeout 20000ms exceeded.",
+   "situacao": "inconclusivo",
+   "evidencia": [
+    "capturas/F6-05b-filtro-painel-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "nota": "Rodada de reexecução bloqueada pelo limite de análises por IP da demo (lastro/demo.py:113), comportamento esperado. Conferido fora do roteiro (Playwright, 1440 px, mesma sessão, antes do limite): o 1º filtro do painel ('Ana Souza') não muda o conteúdo; o HTML tem 2 <script> e o iframe tem sandbox sem allow-scripts (site/demo.js:132); o console mostrou 'Blocked script execution in about:srcdoc' nas duas larguras (F6 05-painel da rodada anterior)."
+  },
+  {
+   "fluxo": "F6",
+   "passo": "06-desistir",
+   "largura": 375,
+   "esperado": "nova sessão com o exemplo e desistir e apagar → recibo de análise cancelada",
+   "obtido": "erro no passo: page.waitForSelector: Timeout 90000ms exceeded.",
+   "situacao": "inconclusivo",
+   "evidencia": [
+    "capturas/F6-06-desistir-375.png"
+   ],
+   "console": [
+    "Failed to load resource: the server responded with a status of 429 (Too Many Requests)"
+   ],
+   "rolagem_horizontal": 0,
+   "nota": "Rodada de reexecução bloqueada pelo limite de análises por IP da demo (lastro/demo.py:113), comportamento esperado. Na rodada anterior (10:30, mesma data) o passo passou: 'Análise cancelada'; recibo 3 arquivos · 0 tabelas · 45 KB · conferido; as capturas daquela rodada foram sobrescritas por esta."
+  }
+ ]
+}
