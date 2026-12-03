@@ -407,7 +407,7 @@ function partesResultado(d) {
   const podeRevisar = d.status === "em_revisao" && ["revisor", "admin"].includes(sessao.papel);
   return {
     total: r.total != null ? `<div class="bloco"><p class="rot" style="margin:0">total de ${esc(r.medida)}</p><div class="total">${num(r.total)}</div><p class="quem selo-aud">${selo}</p></div>` : "",
-    resposta: `<h2 id="sec-resposta">Resposta</h2><div class="bloco">${tabela}</div>`,
+    resposta: `<h2 id="sec-resposta">Resposta</h2><div class="bloco">${d.resposta?.cortada ? `<p class="quem">Mostrando as primeiras ${num(d.resposta.cortada)} linhas; o total considera todas.</p>` : ""}${tabela}</div>`,
     auditoriaTitulo: `Auditoria técnica · camada 1 <span class="${a.aprovado_camada1 ? "ok" : "erro"}" style="font:600 13px var(--f-dado)">${a.aprovado_camada1 ? "aprovada" : "com erro"}</span>`,
     auditoria: `<div class="bloco tabela"><table class="chk"><tbody>${checks}</tbody></table></div>`,
     camada2: `<h2>Camada 2 · revisor de negócio</h2>
@@ -804,7 +804,7 @@ function graficoPergunta(r) {
   if (r.por_mes && r.colunas.length === 3) return seriesPorMes(r, vals);
   if (r.colunas.length === 2) {
     const maior = Math.max(...vals.map(Math.abs)) || 1, tot = vals.reduce((a, v) => a + v, 0);
-    return `<div style="display:grid;gap:6px">${r.linhas.slice(0, 15).map((l, i) => `<div style="display:grid;grid-template-columns:minmax(80px,30%) 1fr auto;gap:8px;align-items:center;font-size:13px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l[0])}">${esc(l[0] ?? "(vazio)")}</span><div class="barra" style="width:${(100 * Math.abs(vals[i]) / maior).toFixed(1)}%"></div><b class="n" style="font:500 12px var(--f-dado)">${num(vals[i])}${r.agregacao !== "media" && tot ? ` <span class="quem">${(100 * vals[i] / tot).toFixed(1).replace(".", ",")}%</span>` : ""}</b></div>`).join("")}</div>${r.linhas.length > 15 ? `<p class="quem">Mostrando 15 de ${r.linhas.length}; todos na tabela abaixo.</p>` : ""}`;
+    return `<div class="barras-perg">${r.linhas.slice(0, 15).map((l, i) => `<div class="linha-perg"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l[0])}">${esc(l[0] ?? "(vazio)")}</span><div class="barra" style="width:${(100 * Math.abs(vals[i]) / maior).toFixed(1)}%"></div><b class="n" style="font:500 12px var(--f-dado)">${num(vals[i])}${r.agregacao !== "media" && tot ? ` <span class="quem">${(100 * vals[i] / tot).toFixed(1).replace(".", ",")}%</span>` : ""}</b></div>`).join("")}</div>${r.linhas.length > 15 ? `<p class="quem">Mostrando 15 de ${r.linhas.length}; todos na tabela abaixo.</p>` : ""}`;
   }
   return "";
 }
