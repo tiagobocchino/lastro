@@ -2,7 +2,7 @@
 chave: LST-73
 jira: https://adelecrm.atlassian.net/browse/LST-73
 secao: NUC
-status: em-andamento
+status: feito
 especialista: engenheiro-frontend
 ---
 
@@ -22,3 +22,4 @@ especialista: engenheiro-frontend
 ## Andamento
 
 - 03/12: QA completo entregue. Relatórios em `docs/testes/LST-73/{telas,seguranca,volume}/relatorio.docx`, anexados no Jira. Bugs viraram os cards LST-76 a LST-82 (Backlog). Produção: nada criado nem apagado; qa@lastro.dev trancado de novo (401). Aguarda o aval do Tiago para fechar e para a ordem das correções.
+- 03/12: Aprovado pelo Tiago em 03/12.
