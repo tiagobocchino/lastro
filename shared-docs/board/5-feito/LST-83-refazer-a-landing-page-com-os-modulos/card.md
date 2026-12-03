@@ -2,7 +2,7 @@
 chave: LST-83
 jira: https://adelecrm.atlassian.net/browse/LST-83
 secao: MKT
-status: em-revisao
+status: feito
 especialista: engenheiro-frontend
 ---
 
@@ -26,3 +26,5 @@ especialista: engenheiro-frontend
 ## Andamento
 
 - 03/12: Landing refeita na branch `LST-83` (commits 0abcf6d e o do relatório). QA Playwright 23/23 de 320 a 1440 px, axe limpo, demo de ponta a ponta; 43 testes do site passaram. Relatório anexado no Jira (`LST-83-relatorio-QA-2026-12-03.docx`). Problemas do portal vistos nas capturas viraram o LST-84. Aguardando o aval do Tiago para o merge na main (deploy).
+- 03/12: 2ª versão nas referências escolhidas pelo Tiago (Webstacks, ProductLed, SaaSFrame, Ceros); QA 23/23; relatório v2 anexado no Jira.
+- 03/12: Aprovado pelo Tiago em 03/12. Merge na main (b44583c) e deploy no Render. Em produção: QA Playwright 23/23 (`docs/testes/LST-83/producao/`) e Lighthouse 100/100/100/100 no celular e no desktop (LCP 1,7 s e 0,3 s, CLS 0).

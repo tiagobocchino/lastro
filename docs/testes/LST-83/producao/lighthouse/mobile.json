@@ -1,0 +1,18 @@
+{
+ "url": "https://lastro-api-73zx.onrender.com/site/",
+ "quando": "2026-12-03T14:24:45.114Z",
+ "perfil": "mobile",
+ "notas": {
+  "performance": 100,
+  "accessibility": 100,
+  "best-practices": 100,
+  "seo": 100
+ },
+ "metricas": {
+  "first-contentful-paint": "1.2 s",
+  "largest-contentful-paint": "1.7 s",
+  "total-blocking-time": "20 ms",
+  "cumulative-layout-shift": "0",
+  "speed-index": "1.2 s"
+ }
+}
