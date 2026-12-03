@@ -20,3 +20,17 @@ def test_estilo_do_alerta_nao_pega_o_botao_criar_acao():
     """LST-84 item 1: `.atencao button{width:100%}` também pegava o "criar ação" (.acao-ini) e espremia o alerta."""
     css = (APP.parent / "index.html").read_text(encoding="utf-8")
     assert not re.search(r"\.atencao button\s*[{:]", css), "o estilo do alerta tem de mirar só o primeiro botão do item"
+
+
+def test_hidden_global_vence_display_dos_componentes():
+    """LST-81 (TEL-05 do LST-73): `label { display: grid }` vencia o [hidden] e o campo Parcelas aparecia sempre."""
+    css = (APP.parent / "index.html").read_text(encoding="utf-8")
+    assert re.search(r"\[hidden\]\s*\{\s*display:\s*none\s*!important", css), "falta a regra global [hidden] { display: none !important }"
+
+
+def test_tabelas_rolaveis_recebem_foco_pelo_teclado():
+    """LST-81 (TEL-13): toda div .tabela pode rolar na horizontal; sem tabindex o teclado não chega à rolagem (axe)."""
+    texto = APP.read_text(encoding="utf-8")
+    divs = re.findall(r'<div class="[^"]*\btabela\b[^"]*"[^>]*>', texto)
+    sem_foco = [d for d in divs if 'tabindex="0"' not in d]
+    assert divs and not sem_foco, f"tabelas sem tabindex: {sem_foco}"

@@ -1,0 +1,285 @@
+{
+ "titulo": "LST-81 · Campo Parcelas escondido e acessibilidade do portal",
+ "subtitulo": "TEL-05, TEL-12 e TEL-13 do QA do LST-73",
+ "autoria": "Claude (testes automáticos e QA com Playwright e axe) · para revisão do Tiago",
+ "data": "3 de dezembro de 2026",
+ "resumo": [
+  "O campo Parcelas aparecia mesmo com a repetição \"não repete\" ou \"todo mês\": `label { display: grid }` vencia o atributo hidden. Agora uma regra global `[hidden] { display: none !important }` garante que nada escondido aparece, em qualquer componente.",
+  "As três tabelas roláveis que não recebiam foco (checagens da auditoria, contrato da API e cargas agendadas) ganharam tabindex, papel de região e nome para leitor de tela. O contraste do selo \"aprovada\" já tinha sido corrigido no LST-84 e foi conferido de novo.",
+  "Resultado: fluxo F4 do financeiro 18/18 em 375 e 1440 px; roteiro de telas com 100 medições e axe zerado."
+ ],
+ "limites": "Rodou nos servidores locais (base nova na porta 8000 para o F4, vitrine na 8002 para as telas). O roteiro de telas tem um passo que chama telaLooker(1) fora da tela da análise e dá erro de console do próprio roteiro (já acontecia no LST-73); não é falha do portal. Corrigi no roteiro a injeção de sessão para não rodar dentro do iframe protegido do dashboard, que gerava o erro de sessionStorage visto no LST-73.",
+ "fontes": [
+  [
+   "lastro/web/index.html",
+   "Regra global [hidden]."
+  ],
+  [
+   "lastro/web/app.js",
+   "tabindex, role e aria-label nas três .bloco.tabela."
+  ],
+  [
+   "docs/testes/LST-73/roteiros/fluxos.cjs",
+   "Fluxo F4."
+  ],
+  [
+   "docs/testes/LST-73/roteiros/telas.cjs",
+   "Roteiro de telas com axe (injeção de sessão só no frame de cima)."
+  ]
+ ],
+ "escopo": "lastro/web/index.html, lastro/web/app.js, tests/test_portal_js.py e o roteiro docs/testes/LST-73/roteiros/telas.cjs, na branch LST-81.",
+ "testes": [
+  {
+   "id": "L81-U1",
+   "cenario": "Regra global [hidden] { display: none !important } no portal",
+   "situacao": "passou",
+   "resultado": "tests/test_portal_js.py::test_hidden_global_vence_display_dos_componentes (falhava antes).",
+   "evidencia": [],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-U2",
+   "cenario": "Toda div .tabela rolável recebe foco pelo teclado",
+   "situacao": "passou",
+   "resultado": "tests/test_portal_js.py::test_tabelas_rolaveis_recebem_foco_pelo_teclado: as três .bloco.tabela (auditoria, contrato da API, cargas) ganharam tabindex, role=region e aria-label (falhava antes).",
+   "evidencia": [],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-U3",
+   "cenario": "Suíte completa sem regressão",
+   "situacao": "passou",
+   "resultado": "uv run pytest -q: 514 passaram, 59 pulados.",
+   "evidencia": [],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-01-contas-1440",
+   "cenario": "Fluxo F4 (financeiro) · 01-contas em 1440 px",
+   "situacao": "passou",
+   "resultado": "esperado: admin abre Financeiro → Contas com o formulário de nova conta · obtido: formulário aberto; 0 contas · R$ 0,00",
+   "evidencia": [
+    "fluxos/capturas/F4-01-contas-1440.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-02-parcelas-sem-repeticao-1440",
+   "cenario": "Fluxo F4 (financeiro) · 02-parcelas-sem-repeticao em 1440 px",
+   "situacao": "passou",
+   "resultado": "esperado: sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido · obtido: repetição \"não repete\": hidden=true, display=none, escondido",
+   "evidencia": [
+    "fluxos/capturas/F4-02-parcelas-sem-repeticao-1440.png",
+    "fluxos/capturas/F4-02-parcelas-sem-repeticao-form-1440.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-03-parcelas-mensal-1440",
+   "cenario": "Fluxo F4 (financeiro) · 03-parcelas-mensal em 1440 px",
+   "situacao": "passou",
+   "resultado": "esperado: sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido · obtido: repetição \"mensal\": hidden=true, display=none, escondido",
+   "evidencia": [
+    "fluxos/capturas/F4-03-parcelas-mensal-1440.png",
+    "fluxos/capturas/F4-03-parcelas-mensal-form-1440.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-04-parcelas-parcelado-1440",
+   "cenario": "Fluxo F4 (financeiro) · 04-parcelas-parcelado em 1440 px",
+   "situacao": "passou",
+   "resultado": "esperado: com repetição 'parcelado', o campo Parcelas aparece · obtido: repetição \"parcelas\": hidden=false, display=grid, VISÍVEL (75px de altura)",
+   "evidencia": [
+    "fluxos/capturas/F4-04-parcelas-parcelado-1440.png",
+    "fluxos/capturas/F4-04-parcelas-parcelado-elemento-1440.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-05-parcelas-volta-nao-repete-1440",
+   "cenario": "Fluxo F4 (financeiro) · 05-parcelas-volta-nao-repete em 1440 px",
+   "situacao": "passou",
+   "resultado": "esperado: sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido · obtido: repetição \"não repete\": hidden=true, display=none, escondido",
+   "evidencia": [
+    "fluxos/capturas/F4-05-parcelas-volta-nao-repete-1440.png",
+    "fluxos/capturas/F4-05-parcelas-volta-nao-repete-form-1440.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-06-lancar-1440",
+   "cenario": "Fluxo F4 (financeiro) · 06-lancar em 1440 px",
+   "situacao": "passou",
+   "resultado": "esperado: lançar conta a pagar \"QA LST-73 conta 1440 75908\" → aparece em aberto com o aviso \"Conta lançada.\" · obtido: aviso \"Conta lançada.\"; item: QA LST-73 conta 1440 75908 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria − R$ 321,09 paguei editar",
+   "evidencia": [
+    "fluxos/capturas/F4-06-lancar-1440.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-07-baixa-1440",
+   "cenario": "Fluxo F4 (financeiro) · 07-baixa em 1440 px",
+   "situacao": "passou",
+   "resultado": "esperado: paguei → diálogo de baixa → confirmar → conta paga · obtido: aviso \"Baixa feita: QA LST-73 conta 1440 75908.\"; item: QA LST-73 conta 1440 75908 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria paga em 03/12/2026 − R$ 321,09 desfazer baixa",
+   "evidencia": [
+    "fluxos/capturas/F4-07-baixa-1440.png",
+    "fluxos/capturas/F4-07-baixa-dialogo-1440.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-08-estorno-1440",
+   "cenario": "Fluxo F4 (financeiro) · 08-estorno em 1440 px",
+   "situacao": "passou",
+   "resultado": "esperado: desfazer baixa (clique + confirmar) → conta volta a ficar em aberto · obtido: botão pediu \"confirmar\"; aviso \"A conta voltou a ficar em aberto.\"; item: QA LST-73 conta 1440 75908 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria − R$ 321,09 paguei editar",
+   "evidencia": [
+    "fluxos/capturas/F4-08-estorno-1440.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-09-fechamento-1440",
+   "cenario": "Fluxo F4 (financeiro) · 09-fechamento em 1440 px",
+   "situacao": "passou",
+   "resultado": "esperado: aba Fechamento mostra o mês atual com caixa, comparação e pendências (sem fechar) · obtido: mês 2026-12; seções: Caixa de 12/2026 | Contra 11/2026 | Pendências; 1 pendência(s); botão: \"fechar 12/2026\"",
+   "evidencia": [
+    "fluxos/capturas/F4-09-fechamento-1440.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-01-contas-375",
+   "cenario": "Fluxo F4 (financeiro) · 01-contas em 375 px",
+   "situacao": "passou",
+   "resultado": "esperado: admin abre Financeiro → Contas com o formulário de nova conta · obtido: formulário aberto; 1 conta · R$ 321,09",
+   "evidencia": [
+    "fluxos/capturas/F4-01-contas-375.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-02-parcelas-sem-repeticao-375",
+   "cenario": "Fluxo F4 (financeiro) · 02-parcelas-sem-repeticao em 375 px",
+   "situacao": "passou",
+   "resultado": "esperado: sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido · obtido: repetição \"não repete\": hidden=true, display=none, escondido",
+   "evidencia": [
+    "fluxos/capturas/F4-02-parcelas-sem-repeticao-375.png",
+    "fluxos/capturas/F4-02-parcelas-sem-repeticao-form-375.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-03-parcelas-mensal-375",
+   "cenario": "Fluxo F4 (financeiro) · 03-parcelas-mensal em 375 px",
+   "situacao": "passou",
+   "resultado": "esperado: sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido · obtido: repetição \"mensal\": hidden=true, display=none, escondido",
+   "evidencia": [
+    "fluxos/capturas/F4-03-parcelas-mensal-375.png",
+    "fluxos/capturas/F4-03-parcelas-mensal-form-375.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-04-parcelas-parcelado-375",
+   "cenario": "Fluxo F4 (financeiro) · 04-parcelas-parcelado em 375 px",
+   "situacao": "passou",
+   "resultado": "esperado: com repetição 'parcelado', o campo Parcelas aparece · obtido: repetição \"parcelas\": hidden=false, display=grid, VISÍVEL (75px de altura)",
+   "evidencia": [
+    "fluxos/capturas/F4-04-parcelas-parcelado-375.png",
+    "fluxos/capturas/F4-04-parcelas-parcelado-elemento-375.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-05-parcelas-volta-nao-repete-375",
+   "cenario": "Fluxo F4 (financeiro) · 05-parcelas-volta-nao-repete em 375 px",
+   "situacao": "passou",
+   "resultado": "esperado: sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido · obtido: repetição \"não repete\": hidden=true, display=none, escondido",
+   "evidencia": [
+    "fluxos/capturas/F4-05-parcelas-volta-nao-repete-375.png",
+    "fluxos/capturas/F4-05-parcelas-volta-nao-repete-form-375.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-06-lancar-375",
+   "cenario": "Fluxo F4 (financeiro) · 06-lancar em 375 px",
+   "situacao": "passou",
+   "resultado": "esperado: lançar conta a pagar \"QA LST-73 conta 375 80682\" → aparece em aberto com o aviso \"Conta lançada.\" · obtido: aviso \"Conta lançada.\"; item: QA LST-73 conta 375 80682 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria − R$ 321,09 paguei editar",
+   "evidencia": [
+    "fluxos/capturas/F4-06-lancar-375.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-07-baixa-375",
+   "cenario": "Fluxo F4 (financeiro) · 07-baixa em 375 px",
+   "situacao": "passou",
+   "resultado": "esperado: paguei → diálogo de baixa → confirmar → conta paga · obtido: aviso \"Baixa feita: QA LST-73 conta 375 80682.\"; item: QA LST-73 conta 375 80682 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria paga em 03/12/2026 − R$ 321,09 desfazer baixa",
+   "evidencia": [
+    "fluxos/capturas/F4-07-baixa-375.png",
+    "fluxos/capturas/F4-07-baixa-dialogo-375.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-08-estorno-375",
+   "cenario": "Fluxo F4 (financeiro) · 08-estorno em 375 px",
+   "situacao": "passou",
+   "resultado": "esperado: desfazer baixa (clique + confirmar) → conta volta a ficar em aberto · obtido: botão pediu \"confirmar\"; aviso \"A conta voltou a ficar em aberto.\"; item: QA LST-73 conta 375 80682 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria − R$ 321,09 paguei editar",
+   "evidencia": [
+    "fluxos/capturas/F4-08-estorno-375.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-F4-09-fechamento-375",
+   "cenario": "Fluxo F4 (financeiro) · 09-fechamento em 375 px",
+   "situacao": "passou",
+   "resultado": "esperado: aba Fechamento mostra o mês atual com caixa, comparação e pendências (sem fechar) · obtido: mês 2026-12; seções: Caixa de 12/2026 | Contra 11/2026 | Pendências; 2 pendência(s); botão: \"fechar 12/2026\"",
+   "evidencia": [
+    "fluxos/capturas/F4-09-fechamento-375.png"
+   ],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-T1",
+   "cenario": "Roteiro de telas (100 medições: 5 papéis, 375 e 1440 px): axe WCAG 2.1 AA",
+   "situacao": "passou",
+   "resultado": "0 violações (antes: color-contrast em .aprovada.status e scrollable-region-focusable em .tabela.bloco).",
+   "evidencia": [],
+   "vinculo": "LST-81"
+  },
+  {
+   "id": "L81-T2",
+   "cenario": "Roteiro de telas: nenhum [hidden] visível e nenhuma rolagem lateral",
+   "situacao": "passou",
+   "resultado": "[hidden] visíveis: 0; telas com rolagem lateral: 0; XSS: 0.",
+   "evidencia": [],
+   "vinculo": "LST-81"
+  }
+ ],
+ "nao_aprovacao": [],
+ "sugestoes": [
+  {
+   "id": "S1",
+   "titulo": "Passo looker-1 do roteiro de telas",
+   "texto": "Abrir a análise antes de chamar telaLooker(1), para o roteiro medir a tela de verdade."
+  }
+ ],
+ "mais_testes": [
+  {
+   "id": "M1",
+   "titulo": "Conferir em produção depois do deploy",
+   "texto": "Abrir o financeiro e alternar a repetição: Parcelas só com \"parcelado\"."
+  }
+ ],
+ "decisoes": [
+  [
+   "Tiago",
+   "Aval para o merge na main (deploy no Render)."
+  ]
+ ],
+ "encaminhamento": "Card em revisão. Pronto para o merge na main assim que o Tiago der o aval."
+}

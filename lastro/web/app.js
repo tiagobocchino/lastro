@@ -411,7 +411,7 @@ function partesResultado(d) {
     total: r.total != null ? `<div class="bloco"><p class="rot" style="margin:0">total de ${esc(d.rotulos?.medida ?? r.medida)}</p><div class="total">${d.moeda ? "R$ " : ""}${num(r.total)}</div><p class="quem selo-aud">${selo}</p></div>` : "",
     resposta: `<h2 id="sec-resposta">Resposta</h2><div class="bloco">${d.resposta?.cortada ? `<p class="quem">Mostrando as primeiras ${num(d.resposta.cortada)} linhas; o total considera todas.</p>` : ""}${tabela}</div>`,
     auditoriaTitulo: `Auditoria técnica · camada 1 <span class="${a.aprovado_camada1 ? "ok" : "erro"}" style="font:600 13px var(--f-dado)">${a.aprovado_camada1 ? "aprovada" : "com erro"}</span>`,
-    auditoria: `<div class="bloco tabela"><table class="chk"><tbody>${checks}</tbody></table></div>`,
+    auditoria: `<div class="bloco tabela" tabindex="0" role="region" aria-label="checagens da auditoria"><table class="chk"><tbody>${checks}</tbody></table></div>`,
     camada2: `<h2>Camada 2 · revisor de negócio</h2>
     <div class="bloco"><p>Abra o notebook no Google Colab, refaça as contas e compare com a tabela da resposta.</p>
       <div class="linha-btn"><button class="btn sec" data-baixar="notebook">baixar notebook do Colab</button><button class="btn sec" data-baixar="relatorio">baixar relatório</button></div>
@@ -473,7 +473,7 @@ async function telaConectores(escolhido) {
     <ol class="passos">${PASSOS.map((p, i) => `<li${i < 4 ? ' class="feito"' : ""}>${esc(p)}</li>`).join("")}</ol>
     <div id="cargas"></div>
     <h2>Contrato da API</h2>
-    <div class="bloco tabela"><table class="contrato"><tbody>
+    <div class="bloco tabela" tabindex="0" role="region" aria-label="contrato da API"><table class="contrato"><tbody>
       <tr><th>origem do contrato</th><td>${esc(c.confianca)}</td></tr>
       <tr><th>autenticação</th><td><code>${esc(c.auth)}</code></td></tr>
       <tr><th>paginação</th><td><code>${esc(c.paginacao)}</code>, até ${c.maximo_pagina} por página</td></tr>
@@ -549,7 +549,7 @@ async function cargasHtml() {
   const alvo = $("#cargas");
   if (!alvo) return;
   const cs = await (await api("/api/cargas")).json();
-  alvo.innerHTML = cs.length ? `<h2>Cargas agendadas</h2><div class="bloco tabela"><table><thead><tr><th>fonte</th><th>horário</th><th>situação</th><th>última carga boa</th><th>requisições hoje</th></tr></thead><tbody>
+  alvo.innerHTML = cs.length ? `<h2>Cargas agendadas</h2><div class="bloco tabela" tabindex="0" role="region" aria-label="cargas agendadas"><table><thead><tr><th>fonte</th><th>horário</th><th>situação</th><th>última carga boa</th><th>requisições hoje</th></tr></thead><tbody>
     ${cs.map((k) => `<tr><td>${esc(k.fonte)}</td><td>${String(k.hora).padStart(2, "0")}h</td><td><span class="status ${k.ultimo_status === "ok" ? "aprovada" : k.ultimo_status === "nunca" ? "" : "reprovada"}">${STATUS_CARGA[k.ultimo_status]}</span></td><td>${quando(k.marca_dagua)}</td><td>${k.chamadas_no_dia}${k.cota_diaria ? " de " + k.cota_diaria : ""}</td></tr>
       ${k.ultimo_aviso ? `<tr><td colspan="5" class="aviso-carga">${esc(k.ultimo_aviso)}</td></tr>` : ""}`).join("")}</tbody></table></div>` : "";
 }

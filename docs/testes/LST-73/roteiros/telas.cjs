@@ -82,7 +82,7 @@ async function medir(page, nome, largura, erros) {
     const sessao = await login(...CONTAS[papel]);
     for (const largura of LARGURAS) {
       const ctx = await navegador.newContext({ viewport: { width: largura, height: 900 } });
-      await ctx.addInitScript((s) => sessionStorage.setItem("lastro", JSON.stringify(s)), sessao);
+      await ctx.addInitScript((s) => { try { if (window === window.top) sessionStorage.setItem("lastro", JSON.stringify(s)); } catch {} }, sessao);
       const page = await ctx.newPage();
       const erros = [];
       page.on("console", (m) => m.type() === "error" && erros.push(m.text().slice(0, 200)));

@@ -31,6 +31,7 @@ h1 { font: 700 28px/1.15 var(--f-disp); margin: 0 0 6px; text-wrap: balance } h2
 .status.grill { background: var(--ouro-f); color: var(--ouro-tx) } .status.em_revisao { background: var(--ouro-f); color: var(--ouro-tx) }
 .status.aprovada { background: color-mix(in srgb, var(--ok) 10%, transparent); color: var(--ok) } .status.reprovada { background: color-mix(in srgb, var(--erro) 10%, transparent); color: var(--erro) }
 .bloco { background: var(--sup); border: 1px solid var(--linha); border-radius: 10px; padding: 18px; display: grid; gap: 14px; min-width: 0 }
+[hidden] { display: none !important }  /* LST-81: display de componente (label grid, flex) não pode vencer o hidden */
 label { display: grid; gap: 6px; font-weight: 500 } label small { color: var(--quieta); font-weight: 400 }
 #emails { margin-bottom: 16px } .linha-check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400 } .linha-check input { width: 20px; height: 20px; margin: 2px 0 0; flex: none }
 .aviso-email { margin: 0; padding: 10px 12px; border-left: 3px solid var(--ouro); background: var(--sup-2); border-radius: 6px }
