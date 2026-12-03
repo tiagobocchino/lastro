@@ -179,6 +179,7 @@ h1, h2, h3 { font-family: var(--f-disp); margin: 0; text-wrap: balance; letter-s
 .prova.p2 { right: -12px; top: 22%; border-color: var(--ouro) }
 .prova.p2::before { content: ""; position: absolute; left: -6px; top: 14px; width: 10px; height: 10px; background: var(--ouro); border-radius: 2px }
 .prova.p3 { right: 8%; bottom: 8px }
+.cotejo .legenda { position: absolute; right: 0; top: -40px; margin: 0; font-size: 14px }
 .nota { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; font-size: 15px; color: var(--quieta) }
 .nota b { color: var(--tinta); font-weight: 600 }
 .nota::before { content: ""; flex: none; width: 10px; height: 10px; margin-top: 7px; background: var(--ouro); border-radius: 2px }
@@ -211,7 +212,7 @@ h2 { font-size: clamp(30px, 4.2vw, 48px); line-height: 1.05; font-weight: 800 }
   cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: color .2s, border-color .2s, background-color .2s }
 .aba:hover { color: var(--tinta); border-color: var(--campo) }
 .aba[aria-selected="true"] { background: var(--tinta); color: var(--chao); border-color: var(--tinta) }
-.aba i { font: normal 500 11px var(--f-dado); opacity: .7 }
+.aba i { font: normal 500 11px var(--f-dado) }
 .tour { display: grid; gap: 56px }
 .painel-mod { display: grid; grid-template-columns: 4fr 8fr; gap: 48px; align-items: start }
 .painel-mod > * { min-width: 0 }
@@ -223,6 +224,8 @@ h2 { font-size: clamp(30px, 4.2vw, 48px); line-height: 1.05; font-weight: 800 }
 .quem-usa { font: 500 12px var(--f-dado); color: var(--quieta); letter-spacing: .04em }
 .quem-usa b { color: var(--ouro-tx); font-weight: 500 }
 .js .tour .painel-mod { animation: entra .35s ease }
+.celular { justify-self: center; width: min(320px, 100%); border: 10px solid #0A0E12; border-radius: 34px; overflow: hidden; background: #0A0E12; box-shadow: 0 30px 60px -40px rgba(0, 0, 0, .6) }
+.celular img { display: block; width: 100%; height: auto; border-radius: 24px }
 @keyframes entra { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
 
 /* Do número à ação: uma segunda-feira atravessando os módulos */
@@ -241,7 +244,7 @@ h2 { font-size: clamp(30px, 4.2vw, 48px); line-height: 1.05; font-weight: 800 }
 /* Grade bento: o que vem junto em todo número */
 .bento { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px }
 .bento li { background: var(--sup); border: 1px solid var(--linha); border-radius: 16px; padding: 28px; display: grid; gap: 10px; align-content: start; min-width: 0; overflow: hidden }
-.bento li.l3 { grid-column: span 3 } .bento li.l2 { grid-column: span 2 } .bento li.l4 { grid-column: span 4 }
+.bento li.l3 { grid-column: span 3 } .bento li.l2 { grid-column: span 2 } .bento li.l4 { grid-column: span 4 } .bento li.l4 { grid-row: span 2 }
 .bento h3 { font-size: 21px; font-weight: 600; line-height: 1.2 }
 .bento p { color: var(--quieta); font-size: 16px }
 .bento .grande { font: 800 clamp(40px, 5vw, 60px)/1 var(--f-disp); letter-spacing: -.03em; color: var(--ouro-tx) }
@@ -342,10 +345,11 @@ footer a { text-decoration: underline; text-underline-offset: 3px; padding-block
   .provas-m { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 10px; margin-top: 12px }
   .prova { position: static; max-width: none }
   .prova.p2::before { display: none }
+  .cotejo .legenda { position: static; margin-top: 16px }
   .trilho { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .acao { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .acao::before { display: none }
-  .bento li.l3, .bento li.l2, .bento li.l4 { grid-column: span 3 }
+  .bento li.l3, .bento li.l2, .bento li.l4 { grid-column: span 3 } .bento li.l4 { grid-row: auto }
   .grade { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
 @media (min-width: 961px) { .provas-m { display: contents } }
@@ -402,15 +406,15 @@ footer a { text-decoration: underline; text-underline-offset: 3px; padding-block
       </div>
       <figure class="cotejo rev">
         <div class="janela">
-          <div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>lastro · início</span></div>
-          <img src="img/modulos/inicio.webp" srcset="img/modulos/inicio-800.webp 800w, img/modulos/inicio.webp 1600w" sizes="(max-width: 960px) calc(100vw - 32px), 600px" alt="Tela Início do Lastro: o que precisa de atenção, os números aprovados e os módulos da empresa. Dados fictícios da demonstração." width="1600" height="1000" fetchpriority="high">
+          <div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>lastro · indicadores</span></div>
+          <img src="img/modulos/indicadores.webp" srcset="img/modulos/indicadores-800.webp 800w, img/modulos/indicadores.webp 1600w" sizes="(max-width: 960px) calc(100vw - 32px), 600px" alt="Tela de indicadores do Lastro: valor vendido em contratos fechados abaixo da meta, com os botões ver de onde vem e criar ação. Dados fictícios da demonstração." width="1600" height="1000" fetchpriority="high">
         </div>
         <div class="provas-m">
-          <div class="prova p1"><span class="rot">auditoria automática</span><b class="ok">15 de 15</b><span>checagens antes de o número sair</span></div>
-          <div class="prova p2"><span class="rot">revisão de negócio</span><b>conferido por Rui</b><span>alguém do seu time aprovou</span></div>
+          <div class="prova p1"><span class="rot">auditoria automática</span><b class="ok">15 checagens</b><span>camada 1 aprovada antes de o número sair</span></div>
+          <div class="prova p2"><span class="rot">revisão de negócio</span><b>conferido por Rui</b><span>alguém do seu time aprovou e deixou o parecer</span></div>
           <div class="prova p3"><span class="rot">alerta</span><b class="aviso">abaixo da meta</b><span>vira tarefa com um clique</span></div>
         </div>
-        <figcaption class="nota" style="margin-top:28px"><span>Tela real do portal, com <b>dados fictícios</b> da demonstração.</span></figcaption>
+        <figcaption class="nota legenda"><span>Tela real do portal, com <b>dados fictícios</b> da demonstração.</span></figcaption>
       </figure>
     </div>
 
@@ -453,7 +457,7 @@ footer a { text-decoration: underline; text-underline-offset: 3px; padding-block
             </ul>
             <p class="quem-usa"><b>para</b> todo mundo da empresa, cada um com o que o papel permite</p>
           </div>
-          <div class="janela"><div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>início</span></div><img src="img/modulos/inicio.webp" srcset="img/modulos/inicio-800.webp 800w, img/modulos/inicio.webp 1600w" sizes="(max-width: 960px) calc(100vw - 32px), 760px" alt="Início do Lastro com alertas, números aprovados e atalhos para os módulos. Dados fictícios." width="1600" height="1000" loading="lazy"></div>
+          <div class="celular"><img src="img/modulos/inicio-celular.webp" srcset="img/modulos/inicio-celular-390.webp 390w, img/modulos/inicio-celular.webp 780w" sizes="320px" alt="Início do Lastro no celular: alerta de valor vendido abaixo da meta com o botão criar ação, atividades do CRM e os números conferidos por Rui Carvalho. Dados fictícios." width="780" height="1688" loading="lazy"></div>
         </article>
 
         <article class="painel-mod" id="mod-indicadores" role="tabpanel" aria-labelledby="aba-indicadores">
@@ -482,7 +486,7 @@ footer a { text-decoration: underline; text-underline-offset: 3px; padding-block
             </ul>
             <p class="quem-usa"><b>cada versão</b> do painel fica no rastro, com data e autor</p>
           </div>
-          <div class="janela"><div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>análise · dashboard</span></div><img src="img/modulos/analise.webp" srcset="img/modulos/analise-800.webp 800w, img/modulos/analise.webp 1600w" sizes="(max-width: 960px) calc(100vw - 32px), 760px" alt="Análise aprovada no Lastro com o dashboard e o Pergunte. Dados fictícios." width="1600" height="1000" loading="lazy"></div>
+          <div class="janela"><div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>análise aprovada · dashboard</span></div><img src="img/modulos/dashboard.webp" srcset="img/modulos/dashboard-800.webp 800w, img/modulos/dashboard.webp 1600w" sizes="(max-width: 960px) calc(100vw - 32px), 760px" alt="Dashboard de uma análise aprovada no Lastro: valor vendido por mês e por vendedor, com o detalhe em tabela. Dados fictícios." width="1600" height="1000" loading="lazy"></div>
         </article>
 
         <article class="painel-mod" id="mod-crm" role="tabpanel" aria-labelledby="aba-crm">
@@ -540,9 +544,9 @@ footer a { text-decoration: underline; text-underline-offset: 3px; padding-block
         <li class="passo"><span class="hora">07:30 · e-mail</span><h3>O resumo chega antes de você</h3><p>Os números do dia e as tarefas atrasadas, legível no celular.</p>
           <div class="mini"><b>resumo da semana</b><small>4 indicadores · 1 alerta · 2 tarefas atrasadas</small></div></li>
         <li class="passo"><span class="hora">08:10 · início</span><h3>O alerta pede atenção</h3><p>Um indicador saiu da faixa. O cartão mostra a meta e de onde veio o número.</p>
-          <div class="mini"><b><span class="alerta-ponto" aria-hidden="true"></span>ticket médio abaixo da meta</b><small>exemplo com dados fictícios</small></div></li>
+          <div class="mini"><b><span class="alerta-ponto" aria-hidden="true"></span>valor vendido abaixo da meta</b><small>meta de 15 milhões · ver de onde vem</small></div></li>
         <li class="passo"><span class="hora">08:12 · tarefas</span><h3>“criar ação”</h3><p>A tarefa abre preenchida, com o link para o alerta. Você escolhe o responsável e o prazo.</p>
-          <div class="mini"><b>rever descontos do funil</b><small>responsável: Ana · prazo: sexta</small></div></li>
+          <div class="mini"><b>Agir sobre: valor vendido</b><small>Carla Mendes · prazo 10/12 · origem: alerta</small></div></li>
         <li class="passo"><span class="hora">sexta · fechamento</span><h3>A tarefa sai da lista</h3><p>Concluída, ela some das atrasadas. No fim do mês, o fechamento compara com o anterior.</p>
           <div class="mini"><b class="feito">concluída</b><small>fica no rastro, com data e autor</small></div></li>
       </ol>
@@ -562,8 +566,8 @@ footer a { text-decoration: underline; text-underline-offset: 3px; padding-block
           <div class="janela"><div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>auditoria técnica</span></div><img src="img/auditoria.webp" srcset="img/auditoria-800.webp 800w, img/auditoria.webp 1696w" sizes="(max-width: 960px) calc(100vw - 32px), 760px" alt="Auditoria técnica do Lastro: linhas entre etapas, chaves repetidas, integridade, soma conferida e datas no futuro." width="1696" height="1178" loading="lazy"></div></li>
         <li class="l2 rev"><span class="grande">R$ 181 mil</span><h3>a mais, sem a limpeza</h3><p>Na demonstração, o Lastro achou 12 contratos lançados duas vezes antes de somar. Dados fictícios.</p></li>
         <li class="l2 rev"><h3>Gente aprova</h3><p>Alguém do seu negócio confere a mesma conta no Google Colab e deixa o parecer. Só então a análise chega a você.</p></li>
-        <li class="l2 rev"><h3>Só leitura, na credencial</h3><p>O Lastro não mexe no seu sistema. Se alguma etapa tentar gravar na fonte, ele recusa e registra a tentativa.</p></li>
-        <li class="l2 rev"><h3>Rastro de tudo</h3><p>O que foi consultado, decidido e entregue fica com data e autor. Daqui a seis meses, você sabe de onde veio cada número.</p></li>
+        <li class="l3 rev"><h3>Só leitura, na credencial</h3><p>O Lastro não mexe no seu sistema. Se alguma etapa tentar gravar na fonte, ele recusa e registra a tentativa.</p></li>
+        <li class="l3 rev"><h3>Rastro de tudo</h3><p>O que foi consultado, decidido e entregue fica com data e autor. Daqui a seis meses, você sabe de onde veio cada número.</p></li>
         <li class="l3 rev"><h3>No BI que você já usa</h3><p>O mesmo número conferido abre no Power BI, no Looker Studio ou numa planilha Google, sem gateway e sem certificado.</p>
           <div class="selos"><span>Power BI</span><span>Looker Studio</span><span>Google Planilhas</span><span>Postgres</span></div></li>
         <li class="l3 rev"><h3>Pergunta antes de calcular</h3><p>Na primeira vez, o Lastro pergunta o que não pode adivinhar, com uma sugestão em cada pergunta. Na demonstração, a segunda análise sobre os mesmos dados precisou de 2 respostas, não de 5.</p></li>

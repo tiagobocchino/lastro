@@ -27,7 +27,7 @@ const anota = (id, cenario, ok, resultado, evidencia = []) => {
     page.on("pageerror", (e) => erros.push(`pageerror: ${e.message.slice(0, 200)}`));
     await page.goto(URL, { waitUntil: "networkidle" });
     // rola a página inteira para disparar o reveal e o lazy das imagens
-    await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } window.scrollTo(0, 0); });
+    await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { window.scrollTo({ top: y, behavior: "instant" }); await new Promise((r) => setTimeout(r, 80)); } window.scrollTo({ top: 0, behavior: "instant" }); });
     await page.waitForTimeout(700);
     const m = await page.evaluate(() => ({
       rolagem: document.documentElement.scrollWidth - window.innerWidth,
