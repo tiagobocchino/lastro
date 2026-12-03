@@ -2,7 +2,7 @@
 chave: LST-76
 jira: https://adelecrm.atlassian.net/browse/LST-76
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-backend
 ---
 
@@ -26,3 +26,5 @@ especialista: engenheiro-backend
 ## Entrega (03/12/2026)
 
 Branch `LST-76`. 5 erros por e-mail ou 20 por IP em 15 min → 429 com Retry-After (60 s dobrando até 15 min), mesmo com a senha certa; acerto zera o e-mail; `login_barrado` no rastro; tela avisa a espera. Suíte 510 ok; QA Playwright 5/5; relatório `docs/testes/LST-76/relatorio.docx` (8/8) anexo no Jira. Contador em memória (uma instância). Aguarda aval para o merge na main.
+
+No ar em 03/12/2026 (main e6f640b), com aval do Tiago; conferido em produção.
