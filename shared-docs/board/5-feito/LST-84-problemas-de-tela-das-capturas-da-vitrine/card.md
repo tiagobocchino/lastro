@@ -2,7 +2,7 @@
 chave: LST-84
 jira: https://adelecrm.atlassian.net/browse/LST-84
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-frontend
 ---
 
@@ -35,3 +35,5 @@ especialista: engenheiro-frontend
 ## Revisão (03/12)
 
 QA 53/53 (portal 14/14, landing 23/23, 508 testes). Itens 1 a 12 corrigidos; 13 descartado com motivo (cota de uso conta pela data de registro). Junto: logo oficial no rodapé e faixa de conectores com logos em carrossel. Relatório anexado no Jira. Branch LST-84; merge na main só com o aval do Tiago.
+
+Aprovado pelo Tiago em 03/12. Merge na main (deploy no Render); conferência em produção em docs/testes/LST-84/producao/.
