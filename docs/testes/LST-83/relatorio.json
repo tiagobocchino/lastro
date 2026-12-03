@@ -1,0 +1,286 @@
+{
+ "titulo": "LST-83 · Landing nova do Lastro com os módulos",
+ "subtitulo": "site/index.html de 320 a 1440 px, abas dos módulos e demonstração de ponta a ponta",
+ "autoria": "Claude (QA com Playwright e axe) · para revisão do Tiago",
+ "data": "3 de dezembro de 2026",
+ "resumo": [
+  "A landing foi refeita para mostrar os módulos novos: abertura com a tela real de Indicadores e três cartões de prova (auditoria, revisão humana, alerta que vira tarefa), trilho de 5 passos, tour por abas (Início no celular, Indicadores, Análises e Pergunte, CRM e vendas, Tarefas, Financeiro), “Uma segunda-feira com o Lastro”, grade do que vem junto em todo número, sistemas, teste com a planilha, piloto, quem está por trás e perguntas.",
+  "QA com Playwright: 23/23 itens passaram, mais 43 testes do site. Sem rolagem lateral em 320, 375, 768, 1024 e 1440 px; axe WCAG 2.1 AA sem violações; console limpo; abas navegáveis pelas setas; demonstração com a planilha de exemplo chegou ao painel.",
+  "Todas as capturas são do portal real, numa base limpa de vitrine com dados fictícios (Obra Viva Construções). Nenhuma captura foi retocada: a tela Início do desktop tem um bug de layout e por isso a abertura usa Indicadores e a aba Início usa a versão de celular."
+ ],
+ "limites": "Rodou no servidor local da vitrine (porta 8002), não em produção: a branch LST-83 só vai ao ar com o merge na main. Lighthouse não foi medido nesta rodada. As referências vieram de buscas e análises publicadas (a rede da nuvem não abre os sites). Leitor de tela não foi testado de ponta a ponta.",
+ "fontes": [
+  [
+   "Roteiro docs/testes/LST-83/qa.cjs",
+   "Larguras 320 a 1440, axe, console, imagens, reveal, abas pelo teclado, demo."
+  ],
+  [
+   "Resultado docs/testes/LST-83/resultado.json",
+   "Os 23 itens com o obtido."
+  ],
+  [
+   "docs/ux/referencias-landing-dez.md",
+   "Padrões de referência (Linear, Metabase, tours por abas, grade bento) e o que não copiamos."
+  ],
+  [
+   "docs/testes/LST-83/semear_vitrine.py e capturar_vitrine.js",
+   "Base de vitrine e capturas das telas."
+  ]
+ ],
+ "escopo": "site/index.html e site/img/modulos na branch LST-83; servidor local com LASTRO_DEMO=1.",
+ "testes": [
+  {
+   "id": "L83-320-rol",
+   "cenario": "Sem rolagem lateral em 320 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0",
+   "evidencia": [],
+   "vinculo": "Rolagem lateral"
+  },
+  {
+   "id": "L83-320-axe",
+   "cenario": "axe WCAG 2.1 AA em 320 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "Acessibilidade (axe)"
+  },
+  {
+   "id": "L83-320-img",
+   "cenario": "Imagens e reveal em 320 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "Imagens, reveal e h1"
+  },
+  {
+   "id": "L83-320-con",
+   "cenario": "Console limpo em 320 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "Console"
+  },
+  {
+   "id": "L83-375-rol",
+   "cenario": "Sem rolagem lateral em 375 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0",
+   "evidencia": [
+    "capturas/pagina-375.png"
+   ],
+   "vinculo": "Rolagem lateral"
+  },
+  {
+   "id": "L83-375-axe",
+   "cenario": "axe WCAG 2.1 AA em 375 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "Acessibilidade (axe)"
+  },
+  {
+   "id": "L83-375-img",
+   "cenario": "Imagens e reveal em 375 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "Imagens, reveal e h1"
+  },
+  {
+   "id": "L83-375-con",
+   "cenario": "Console limpo em 375 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "Console"
+  },
+  {
+   "id": "L83-375-abas",
+   "cenario": "Abas dos módulos pelo teclado em 375 px",
+   "situacao": "passou",
+   "resultado": "painéis na ordem: mod-inicio → mod-indicadores → mod-analises → mod-crm → mod-tarefas → mod-financeiro; depois do último, o foco volta a aba-inicio",
+   "evidencia": [
+    "capturas/modulos-crm-375.png"
+   ],
+   "vinculo": "Abas pelo teclado"
+  },
+  {
+   "id": "L83-768-rol",
+   "cenario": "Sem rolagem lateral em 768 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0",
+   "evidencia": [],
+   "vinculo": "Rolagem lateral"
+  },
+  {
+   "id": "L83-768-axe",
+   "cenario": "axe WCAG 2.1 AA em 768 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "Acessibilidade (axe)"
+  },
+  {
+   "id": "L83-768-img",
+   "cenario": "Imagens e reveal em 768 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "Imagens, reveal e h1"
+  },
+  {
+   "id": "L83-768-con",
+   "cenario": "Console limpo em 768 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "Console"
+  },
+  {
+   "id": "L83-1024-rol",
+   "cenario": "Sem rolagem lateral em 1024 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0",
+   "evidencia": [],
+   "vinculo": "Rolagem lateral"
+  },
+  {
+   "id": "L83-1024-axe",
+   "cenario": "axe WCAG 2.1 AA em 1024 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "Acessibilidade (axe)"
+  },
+  {
+   "id": "L83-1024-img",
+   "cenario": "Imagens e reveal em 1024 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "Imagens, reveal e h1"
+  },
+  {
+   "id": "L83-1024-con",
+   "cenario": "Console limpo em 1024 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "Console"
+  },
+  {
+   "id": "L83-1440-rol",
+   "cenario": "Sem rolagem lateral em 1440 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0",
+   "evidencia": [
+    "capturas/pagina-1440.png"
+   ],
+   "vinculo": "Rolagem lateral"
+  },
+  {
+   "id": "L83-1440-axe",
+   "cenario": "axe WCAG 2.1 AA em 1440 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "Acessibilidade (axe)"
+  },
+  {
+   "id": "L83-1440-img",
+   "cenario": "Imagens e reveal em 1440 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "Imagens, reveal e h1"
+  },
+  {
+   "id": "L83-1440-con",
+   "cenario": "Console limpo em 1440 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "Console"
+  },
+  {
+   "id": "L83-1440-abas",
+   "cenario": "Abas dos módulos pelo teclado em 1440 px",
+   "situacao": "passou",
+   "resultado": "painéis na ordem: mod-inicio → mod-indicadores → mod-analises → mod-crm → mod-tarefas → mod-financeiro; depois do último, o foco volta a aba-inicio",
+   "evidencia": [
+    "capturas/modulos-crm-1440.png"
+   ],
+   "vinculo": "Abas pelo teclado"
+  },
+  {
+   "id": "L83-demo",
+   "cenario": "Demonstração: aceite obrigatório, planilha de exemplo, perguntas e painel",
+   "situacao": "passou",
+   "resultado": "sem aceite: \"Marque a caixa de aceite para continuar.\"; chegou a: fim",
+   "evidencia": [
+    "capturas/demo-perguntas.png",
+    "capturas/demo-painel.png"
+   ],
+   "vinculo": "Demonstração"
+  },
+  {
+   "id": "L83-pytest",
+   "cenario": "Testes do site (tests/test_demo.py, tests/test_infra.py): título, descrição, canonical, og, FAQ igual ao JSON-LD, ids da demo, um h1, “apagamos tudo”",
+   "situacao": "passou",
+   "resultado": "43 testes passaram.",
+   "evidencia": [],
+   "vinculo": "SEO e contrato da demo"
+  },
+  {
+   "id": "L83-olho",
+   "cenario": "Revisão visual das capturas em 375 e 1440 px",
+   "situacao": "passou",
+   "resultado": "Duas correções feitas na revisão: a legenda “dados fictícios” ficava atrás dos cartões de prova (subiu para cima da janela no desktop) e o cartão “R$ 181 mil” esticava vazio ao lado da auditoria (a auditoria agora ocupa duas linhas, com “Gente aprova” embaixo). Contraste do contador das abas corrigido (tirada a opacidade).",
+   "evidencia": [
+    "capturas/abertura-1440.png",
+    "capturas/abertura-375.png"
+   ],
+   "vinculo": "Visual"
+  }
+ ],
+ "nao_aprovacao": [
+  "Os bugs de tela vistos nas capturas (Início no desktop, cedilha em “Valor orcado”, números quebrando no dashboard) estão no portal, não na landing; viraram card próprio.",
+  "Os filtros do painel da demonstração continuam sem responder até o LST-82."
+ ],
+ "sugestoes": [
+  {
+   "id": "L83-S1",
+   "titulo": "Trocar a abertura pela tela Início",
+   "texto": "Depois do card de bugs de tela, recapturar o Início no desktop e usá-lo na abertura: é a tela que o dono vê primeiro."
+  },
+  {
+   "id": "L83-S2",
+   "titulo": "Preço ou plano grátis",
+   "texto": "A página não fala de preço; depende da sua decisão."
+  }
+ ],
+ "mais_testes": [
+  {
+   "id": "L83-MT1",
+   "titulo": "Lighthouse em produção",
+   "texto": "Depois do deploy, medir desempenho e SEO (meta > 90)."
+  },
+  {
+   "id": "L83-MT2",
+   "titulo": "Demo em produção",
+   "texto": "Rodar o mesmo roteiro com QA_URL apontando para o site no ar."
+  }
+ ],
+ "decisoes": [
+  [
+   "Tiago",
+   "Aval para o merge da LST-83 na main (deploy)."
+  ],
+  [
+   "Tiago",
+   "Mostrar ou não preço/plano grátis na página."
+  ]
+ ],
+ "encaminhamento": "Tiago, a landing nova mostra o Lastro como ele está hoje: o número conferido e o que fazer com ele, com uma aba para cada módulo e telas reais com dados fictícios. Passou em todos os 23 itens de QA, de 320 a 1440 px, e a demonstração continua funcionando. Está na branch LST-83, fora do ar, esperando o seu aval para o deploy."
+}
