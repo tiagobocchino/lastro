@@ -1,0 +1,180 @@
+{
+ "url": "http://127.0.0.1:8002/site/",
+ "quando": "2026-12-03T15:38:44.135Z",
+ "passou": 23,
+ "total": 23,
+ "testes": [
+  {
+   "id": "L83-320-rol",
+   "cenario": "Sem rolagem lateral em 320 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0; passam: DIV.esteira, UL., LI., IMG., LI.",
+   "evidencia": []
+  },
+  {
+   "id": "L83-320-axe",
+   "cenario": "axe WCAG 2.1 AA em 320 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": []
+  },
+  {
+   "id": "L83-320-img",
+   "cenario": "Imagens e reveal em 320 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": []
+  },
+  {
+   "id": "L83-320-con",
+   "cenario": "Console limpo em 320 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": []
+  },
+  {
+   "id": "L83-375-rol",
+   "cenario": "Sem rolagem lateral em 375 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0; passam: DIV.esteira, UL., LI., IMG., LI.",
+   "evidencia": [
+    "capturas/pagina-375.png"
+   ]
+  },
+  {
+   "id": "L83-375-axe",
+   "cenario": "axe WCAG 2.1 AA em 375 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": []
+  },
+  {
+   "id": "L83-375-img",
+   "cenario": "Imagens e reveal em 375 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": []
+  },
+  {
+   "id": "L83-375-con",
+   "cenario": "Console limpo em 375 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": []
+  },
+  {
+   "id": "L83-375-abas",
+   "cenario": "Abas dos módulos pelo teclado em 375 px",
+   "situacao": "passou",
+   "resultado": "painéis na ordem: mod-inicio → mod-indicadores → mod-analises → mod-crm → mod-tarefas → mod-financeiro; depois do último, o foco volta a aba-inicio",
+   "evidencia": [
+    "capturas/modulos-crm-375.png"
+   ]
+  },
+  {
+   "id": "L83-768-rol",
+   "cenario": "Sem rolagem lateral em 768 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0; passam: DIV.esteira, UL., LI., IMG., LI.com-texto",
+   "evidencia": []
+  },
+  {
+   "id": "L83-768-axe",
+   "cenario": "axe WCAG 2.1 AA em 768 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": []
+  },
+  {
+   "id": "L83-768-img",
+   "cenario": "Imagens e reveal em 768 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": []
+  },
+  {
+   "id": "L83-768-con",
+   "cenario": "Console limpo em 768 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": []
+  },
+  {
+   "id": "L83-1024-rol",
+   "cenario": "Sem rolagem lateral em 1024 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0; passam: DIV.esteira, UL., LI.com-texto, SPAN., LI.com-texto",
+   "evidencia": []
+  },
+  {
+   "id": "L83-1024-axe",
+   "cenario": "axe WCAG 2.1 AA em 1024 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": []
+  },
+  {
+   "id": "L83-1024-img",
+   "cenario": "Imagens e reveal em 1024 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": []
+  },
+  {
+   "id": "L83-1024-con",
+   "cenario": "Console limpo em 1024 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": []
+  },
+  {
+   "id": "L83-1440-rol",
+   "cenario": "Sem rolagem lateral em 1440 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0; passam: DIV.esteira, UL., UL., LI., IMG.",
+   "evidencia": [
+    "capturas/pagina-1440.png"
+   ]
+  },
+  {
+   "id": "L83-1440-axe",
+   "cenario": "axe WCAG 2.1 AA em 1440 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": []
+  },
+  {
+   "id": "L83-1440-img",
+   "cenario": "Imagens e reveal em 1440 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": []
+  },
+  {
+   "id": "L83-1440-con",
+   "cenario": "Console limpo em 1440 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": []
+  },
+  {
+   "id": "L83-1440-abas",
+   "cenario": "Abas dos módulos pelo teclado em 1440 px",
+   "situacao": "passou",
+   "resultado": "painéis na ordem: mod-inicio → mod-indicadores → mod-analises → mod-crm → mod-tarefas → mod-financeiro; depois do último, o foco volta a aba-inicio",
+   "evidencia": [
+    "capturas/modulos-crm-1440.png"
+   ]
+  },
+  {
+   "id": "L83-demo",
+   "cenario": "Demonstração: aceite obrigatório, planilha de exemplo, perguntas e painel",
+   "situacao": "passou",
+   "resultado": "sem aceite: \"Marque a caixa de aceite para continuar.\"; chegou a: fim",
+   "evidencia": [
+    "capturas/demo-perguntas.png",
+    "capturas/demo-painel.png"
+   ]
+  }
+ ]
+}
