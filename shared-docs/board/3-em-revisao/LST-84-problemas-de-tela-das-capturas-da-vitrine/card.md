@@ -2,7 +2,7 @@
 chave: LST-84
 jira: https://adelecrm.atlassian.net/browse/LST-84
 secao: NUC
-status: em-andamento
+status: em-revisao
 especialista: engenheiro-frontend
 ---
 
@@ -31,3 +31,7 @@ especialista: engenheiro-frontend
 - [ ] Cada item corrigido ou descartado com motivo · prova: teste ou captura por item
 - [ ] Início no desktop sem o alerta espremido em 1440 px · prova: `uv run python scripts/prova_qa.py LST-84 375 1440`
 - [ ] Sem rolagem lateral em 375 e 1440 px, axe sem violações novas · prova: relatório QA anexado
+
+## Revisão (03/12)
+
+QA 53/53 (portal 14/14, landing 23/23, 508 testes). Itens 1 a 12 corrigidos; 13 descartado com motivo (cota de uso conta pela data de registro). Junto: logo oficial no rodapé e faixa de conectores com logos em carrossel. Relatório anexado no Jira. Branch LST-84; merge na main só com o aval do Tiago.
