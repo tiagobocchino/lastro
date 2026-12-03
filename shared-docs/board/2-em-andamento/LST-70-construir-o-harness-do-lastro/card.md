@@ -46,3 +46,8 @@ especialista: engenheiro-backend
   - **O que a guarda acusa:** SQL destrutivo (DROP, DELETE FROM, TRUNCATE, ALTER … DROP, RLS desligada; fora de testes e documentos); mudança de deploy ou de variáveis (Dockerfile, render.yaml, workflows, .env); arquivo versionado apagado; chave de API no diff.
   - **Quando acusa:** não faz merge e pede o aval no Jira com a impressão do diff. O Tiago escreve `aval: <impressão>` no card. Se o código mudar depois, a impressão muda e o aval vence. Nenhum agente escreve `aval:`.
   - **Push:** fica desligado com `liberacao.push: false`, como nos testes.
+- **T08 preparado (03/12), falta o piloto na máquina do Tiago:**
+  - **Jira de verdade:** `harness/jira_rest.py` (API REST, com `JIRA_EMAIL` e `JIRA_API_TOKEN` no ambiente ou no `.env`, nunca no git). Em em-qa: anexo, rótulo em-qa e comentário. Em bloqueado: rótulo e comentário. Em aval e liberado: só comentário.
+  - **`harness.yaml`:** construtor `claude -p --agent {agente}` (o agente vem da rota) com ferramentas limitadas a ler, editar, pytest, ruff e git de leitura; avaliador com Playwright e sem edição de código; `jira.cmd` ligado.
+  - **Piloto:** LST-75 (o MEL-02 do LST-57: um aviso só quando o Gemini cai), com 2 critérios e provas.
+  - **Documentação:** AGENTS.md cita o harness como caminho padrão e a regra de que só o Tiago escreve `aval:`; modelo de card da skill `fluxo-jira` com `· prova:`; skill nova `harness`.

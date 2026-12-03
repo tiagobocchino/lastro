@@ -42,10 +42,12 @@ Título: <verbo no infinitivo> <resultado>   (ex.: Medir o contrato real da API 
 Seção: NUC | INT | MKT | CON
 Por quê: uma frase do valor para o usuário
 Critérios de aceite:
-- [ ] verificável por comando, tela ou número
+- [ ] verificável por comando, tela ou número · prova: `<comando que sai 0 quando o critério vale>` · depende: C01
 Especialista: <nome em .claude/agents/>
 Verificação: comandos da seção (secoes.yaml) + os do card
 ```
+
+Cada critério leva `· prova:` com um comando (pytest com `-k`, script, `python -c`) que sai 0 só quando o critério vale; `· depende:` é opcional. Sem prova, o harness recusa o card (`python -m harness planejar`). O que só a tela mostra fica para o avaliador, mas o critério ainda precisa de uma prova executável (ex.: `uv run python scripts/prova_qa.py LST-n 375 1440`).
 
 # Regras
 

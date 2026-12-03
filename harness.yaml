@@ -7,3 +7,29 @@ portao:
       cmd: uv run pytest -q
     - nome: ruff
       cmd: uv run ruff check {alterados_py}   # só os .py alterados: api.py tem achados antigos fora do escopo dos cards
+
+# Laço (T04/T05): teto por card, falhas seguidas e critérios em paralelo (cada um num worktree solto em .git/).
+laco:
+  voltas_max: 8
+  falhas_max: 3
+  paralelo: 3
+
+# Construtor: claude headless de contexto novo, no papel do agente que o `rotear` escolheu ({agente}).
+# Edita arquivos e roda só testes, lint e leitura do git; não commita (o laço commita na branch LST-n).
+construtor:
+  cmd: 'claude -p --output-format json --agent {agente} --permission-mode acceptEdits --allowedTools "Read" "Edit" "Write" "Glob" "Grep" "Bash(uv run pytest:*)" "Bash(uv run ruff:*)" "Bash(git log:*)" "Bash(git diff:*)" "Bash(git status:*)"'
+
+# Avaliador (T06): QA de contexto novo com Playwright contra a aplicação já no ar; escreve só docs/testes/LST-n/.
+avaliador:
+  cmd: 'claude -p --output-format json --permission-mode acceptEdits --allowedTools "Read" "Write" "Glob" "Grep" "Bash(node:*)" "Bash(npx playwright:*)" "Bash(uv run python:*)" "Bash(curl:*)"'
+aplicacao:
+  url: http://127.0.0.1:8000
+  subir: uv run lastro serve
+
+# Jira real (T08): credenciais em JIRA_EMAIL e JIRA_API_TOKEN (ambiente ou .env da raiz, fora do git).
+jira:
+  cmd: uv run python -m harness.jira_rest
+
+# Liberação (T07): merge na main e push (deploy no Render) só com ≥99% no QA, anexo no Jira e guarda limpa.
+liberacao:
+  push: true

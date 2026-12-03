@@ -23,6 +23,19 @@ Plataforma de agentes de análise de dados (Python, FastAPI, DuckDB, SQLite/Supa
 - Termo de domínio resolvido vai para `CONTEXT.md`; decisão difícil de reverter vai para `docs/adr/`; armadilha que custou tempo vai para `docs/memory/`.
 - Recomende sempre o próximo passo do fluxo.
 
+## Harness (caminho padrão para executar um card)
+
+Card com `· prova:` em cada critério roda pelo harness (LST-70, ADR 0013, skill `harness`):
+
+```bash
+uv run python -m harness laco LST-n      # rota → plano → voltas de construtor + portão → avaliador → em-qa
+uv run python -m harness liberar LST-n   # merge na main e push (deploy) só com ≥99% no QA, anexo no Jira e guarda limpa
+```
+
+- O laço trabalha na branch `LST-n` e nunca commita na `main`. Bloqueado move o card para `4-bloqueado` e avisa o Jira.
+- **Só o Tiago escreve `aval:` no card.** Quando a guarda de risco acusa (SQL destrutivo, deploy, variáveis, arquivo apagado, chave), nenhum agente escreve, sugere ou copia esse campo: o aval é a decisão dele.
+- Credenciais do Jira em `JIRA_EMAIL` e `JIRA_API_TOKEN` (ambiente ou `.env`), nunca em arquivo versionado.
+
 ## Como mexer em cada parte
 
 - **Agente novo**: crie `skills/<nome>/SKILL.md` (frontmatter `name`, `description`; seções curtas) e a classe em `lastro/agents/`, herdando `Agente`. Liberdades novas entram em `lastro/politica.py` e no `politica.yaml` do tenant, desligadas por padrão.

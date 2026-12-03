@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from lastro.espelho import ErroEspelho, abrir_espelho  # noqa: E402
+from lastro.espelho import ErroEspelho, abrir_espelho
 
 esp = abrir_espelho()
 if esp is None:

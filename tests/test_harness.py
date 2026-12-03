@@ -743,3 +743,54 @@ def test_guarda_acusa_chave_mas_nao_campo_de_senha(repo: Path):
     _escrever(repo, "app.py", "CHAVE = 'AIzaSyA0123456789abcdefghijklmnopqrstuv'\n")
     _git(repo, "commit", "-qam", "chave")
     assert guarda(repo, "main", "LST-95") == ["possível segredo em app.py"]
+
+
+# ---- T08: Jira real por REST (testado contra um servidor local que imita o Jira) -------------------------------------
+
+def test_jira_rest_anexa_rotula_e_comenta_sem_vazar_o_token(tmp_path: Path):
+    import http.server
+    import threading
+
+    pedidos: list[tuple[str, str, dict, bytes]] = []
+
+    class Falso(http.server.BaseHTTPRequestHandler):
+        def _registrar(self):
+            corpo = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            pedidos.append((self.command, self.path, dict(self.headers), corpo))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        do_POST = do_PUT = _registrar
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), Falso)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    docx = tmp_path / "relatorio.docx"
+    docx.write_bytes(b"conteudo do docx")
+    (tmp_path / ".env").write_text("JIRA_EMAIL=quem@exemplo.com\nJIRA_API_TOKEN=tok-secreto-123\n", encoding="utf-8")
+    env = {**os.environ, "PYTHONPATH": str(RAIZ_PROJETO), "JIRA_SITE": f"http://127.0.0.1:{srv.server_port}",
+           "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1", "HARNESS_CARD": "LST-96", "HARNESS_ACAO": "em-qa",
+           "HARNESS_ANEXO": str(docx)}
+    env.pop("JIRA_EMAIL", None)
+    env.pop("JIRA_API_TOKEN", None)
+    r = subprocess.run([sys.executable, "-m", "harness.jira_rest"], input="LST-96 aprovado pelo avaliador", capture_output=True,
+                       text=True, env=env, cwd=tmp_path, check=False)
+    srv.shutdown()
+    assert r.returncode == 0, r.stderr
+    assert [(m, p) for m, p, _, _ in pedidos] == [("POST", "/rest/api/3/issue/LST-96/attachments"), ("PUT", "/rest/api/3/issue/LST-96"),
+                                                  ("POST", "/rest/api/3/issue/LST-96/comment")]
+    assert b"conteudo do docx" in pedidos[0][3] and pedidos[0][2]["X-Atlassian-Token"] == "no-check"
+    assert json.loads(pedidos[1][3]) == {"update": {"labels": [{"add": "em-qa"}, {"remove": "bloqueado"}]}}
+    assert "aprovado pelo avaliador" in pedidos[2][3].decode()
+    assert pedidos[2][2]["Authorization"].startswith("Basic ")
+    assert "tok-secreto" not in r.stdout + r.stderr
+
+
+def test_jira_rest_sem_credencial_falha_claro(tmp_path: Path):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("JIRA_")}
+    env.update(PYTHONPATH=str(RAIZ_PROJETO), HARNESS_CARD="LST-96", HARNESS_ACAO="aval")
+    r = subprocess.run([sys.executable, "-m", "harness.jira_rest"], input="x", capture_output=True, text=True, env=env, cwd=tmp_path, check=False)
+    assert r.returncode == 2 and "JIRA_API_TOKEN" in r.stderr

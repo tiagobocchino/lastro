@@ -4,8 +4,8 @@
 
 **Blocked by:** 05, 07
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] Card piloto chega a em-qa pelo harness com relatório no Jira
 - [ ] Custo do piloto (voltas, tokens, tempo) registrado no card
-- [ ] AGENTS.md e skills de fluxo atualizados; nota de memória com as lições do piloto
+- [ ] AGENTS.md e skills de fluxo atualizados (feito); nota de memória com as lições do piloto (depois do piloto)

@@ -143,6 +143,7 @@ def _tokens(saida: str) -> str:
 
 
 def _construir(raiz: Path, cmd: str, prompt: str, env: dict, tempo: int) -> str:
+    cmd = cmd.replace("{agente}", env.get("HARNESS_AGENTE") or "general-purpose")  # `claude --agent {agente}`
     try:
         p = subprocess.run(cmd, shell=True, cwd=raiz, input=prompt, capture_output=True, text=True, timeout=tempo,
                            env={**os.environ, **env}, check=False)
@@ -151,14 +152,15 @@ def _construir(raiz: Path, cmd: str, prompt: str, env: dict, tempo: int) -> str:
     return p.stdout
 
 
-def _env(card: Card, crit: dict, volta: int) -> dict:
-    return {"HARNESS_CARD": card.chave, "HARNESS_CRITERIO": crit["id"], "HARNESS_VOLTA": str(volta)}
+def _env(card: Card, crit: dict, volta: int, rota: dict | None = None) -> dict:
+    agente = ((rota or {}).get("agente") or {}).get("nome") or ""
+    return {"HARNESS_CARD": card.chave, "HARNESS_CRITERIO": crit["id"], "HARNESS_VOLTA": str(volta), "HARNESS_AGENTE": agente}
 
 
 def _volta_local(raiz: Path, card: Card, rota: dict, crit: dict, progresso: Path, construtor: str, tempo: int) -> dict:
     """Um critério só: o construtor trabalha direto no checkout da branch do card."""
     inicio = time.monotonic()
-    saida = _construir(raiz, construtor, _prompt(card, rota, crit, progresso), _env(card, crit, _voltas(progresso) + 1), tempo)
+    saida = _construir(raiz, construtor, _prompt(card, rota, crit, progresso), _env(card, crit, _voltas(progresso) + 1, rota), tempo)
     mudou = bool(_sujos(raiz))
     res = portao(raiz, card)
     return {"crit": crit, "res": res, "mudou": mudou, "tokens": _tokens(saida), "duracao": f"{time.monotonic() - inicio:.0f}s"}
@@ -177,7 +179,7 @@ def _no_worktree(raiz: Path, pasta: Path, card: Card, rota: dict, crit: dict, pr
     for nome in ("rota.json", ARQUIVO):  # estado do harness não é versionado: o worktree recebe uma cópia
         if (card.pasta / nome).exists():
             (pasta / rel / nome).write_text((card.pasta / nome).read_text(encoding="utf-8"), encoding="utf-8")
-    saida = _construir(pasta, construtor, _prompt(card, rota, crit, progresso), _env(card, crit, volta), tempo)
+    saida = _construir(pasta, construtor, _prompt(card, rota, crit, progresso), _env(card, crit, volta, rota), tempo)
     mudou = bool(_sujos(pasta))
     res = portao(pasta, abrir(pasta, card.chave))
     meu = next(c for c in json.loads((pasta / rel / ARQUIVO).read_text(encoding="utf-8")) if c["id"] == crit["id"])
