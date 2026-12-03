@@ -1,0 +1,521 @@
+{
+ "titulo": "LST-84 · Problemas de tela das capturas da vitrine",
+ "subtitulo": "13 itens do portal, logo do rodapé e faixa de conectores com logos",
+ "autoria": "Claude (QA com Playwright e axe) · para revisão do Tiago",
+ "data": "3 de dezembro de 2026",
+ "resumo": [
+  "Os 13 problemas achados nas capturas da vitrine (LST-83) foram tratados: 12 corrigidos e 1 (cota do financeiro) descartado com motivo e com o texto esclarecido. Junto foram a logo do rodapé com a geometria oficial do símbolo e, a pedido do Tiago, a faixa \"conectores já mapeados\" com as logos oficiais em carrossel.",
+  "Portal: 14/14 (axe WCAG 2.1 AA, rolagem lateral e console em 375 e 1440 px). Landing: 23/23. Suíte: 508 testes passando."
+ ],
+ "limites": "Rodou no servidor local da vitrine (porta 8002), não em produção: a branch LST-84 só vai ao ar com o merge na main, que pede o aval do Tiago. A análise 2 da vitrine foi rodada antes da correção do LIMIT 50 e guarda 50 linhas; análises novas saem completas. Omie só tem logo em bitmap pequeno no site (ampliada); a versão grande fica em um CDN que a sessão não alcança. Google Planilhas e Excel aparecem com ícone e nome (sem wordmark oficial nas fontes).",
+ "fontes": [
+  [
+   "docs/testes/LST-84/capturar_vitrine.js",
+   "Capturas do portal (mesmo roteiro do LST-83, sem contornos)."
+  ],
+  [
+   "docs/testes/LST-84/qa_portal.cjs",
+   "axe, rolagem e console em 7 telas × 2 larguras."
+  ],
+  [
+   "docs/testes/LST-83/qa.cjs",
+   "QA da landing (320–1440, axe, abas, demo)."
+  ]
+ ],
+ "escopo": "lastro/ (rotulos, painel_html, paineis, indicadores, inicio, api, bi, emails, construtores, modulos, web/) e site/ (logo, faixa de conectores) na branch LST-84.",
+ "testes": [
+  {
+   "id": "L84-01",
+   "cenario": "Item 1 · Início no desktop: alerta não espreme mais",
+   "situacao": "passou",
+   "resultado": "`.atencao` mira só o primeiro botão; \"criar ação\" no tamanho natural. Teste tests/test_portal_js.py.",
+   "evidencia": [
+    "capturas/inicio.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-02",
+   "cenario": "Item 2 · Rótulos com acento (VALOR ORÇADO)",
+   "situacao": "passou",
+   "resultado": "lastro/rotulos.py (legivel) no Início, painel, indicadores, Power BI, BI rápido e tela da análise (\"total de valor orçado\", cabeçalho \"Valor orçado (R$)\"). tests/test_rotulos.py e test_paineis.",
+   "evidencia": [
+    "capturas/inicio.png",
+    "capturas/analise2.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-03",
+   "cenario": "Item 3 · Número do KPI numa linha em 1440 px",
+   "situacao": "passou",
+   "resultado": "Cartões do painel e do Início com tamanho pelo cartão e sem quebra; conferido no DOM em 375 e 1440 (1 linha, cabe).",
+   "evidencia": [
+    "capturas/dashboard-todos.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-04",
+   "cenario": "Item 4 · Comparativo com filtro de ano",
+   "situacao": "passou",
+   "resultado": "Com ANO=2026 o cartão mostra 2025 (era \"sem dados de 2025\"); Python e script do painel iguais. test_comparativo_do_ano_ignora_data_futura_e_respeita_o_filtro_de_ano.",
+   "evidencia": [
+    "capturas/dashboard.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-05",
+   "cenario": "Item 5 · Linha de 2027 na base de exemplo",
+   "situacao": "passou",
+   "resultado": "A linha fica (é a data no futuro que o auditor acusa de propósito); o comparativo para no último dia com dado: \"2026 até jun\", não \"2027 até mar -98,6%\".",
+   "evidencia": [
+    "capturas/dashboard-todos.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-06",
+   "cenario": "Item 6 · Barras do Pergunte proporcionais",
+   "situacao": "passou",
+   "resultado": "Uma grade só para todas as linhas (a coluna do valor mudava por linha).",
+   "evidencia": [
+    "capturas/pergunte.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-07",
+   "cenario": "Item 7 · R$ em todo valor em dinheiro",
+   "situacao": "passou",
+   "resultado": "rotulos.eh_moeda (formato declarado ou soma/média de coluna com nome de dinheiro) no painel, indicadores, Início, e-mails e análise.",
+   "evidencia": [
+    "capturas/indicadores.png",
+    "capturas/inicio.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-08",
+   "cenario": "Item 8 · Resposta sem LIMIT 50",
+   "situacao": "passou",
+   "resultado": "Até 1000 grupos; acima disso a tela avisa que cortou. Vale para análises novas: a análise 2 da vitrine foi rodada antes e guarda as 50 linhas.",
+   "evidencia": [
+    "capturas/analise2.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-09",
+   "cenario": "Item 9 · Nome de quem aprovou",
+   "situacao": "passou",
+   "resultado": "GET /api/demandas/{id} traz nomes; selo e rastro mostram \"Rui\". test_detalhe_da_analise_traz_o_nome_de_quem_aprovou.",
+   "evidencia": [
+    "capturas/analise.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-10",
+   "cenario": "Item 10 · Blocos recolhidos compactos",
+   "situacao": "passou",
+   "resultado": "details.dobra sem a margem do título quando fechado, com linha separadora.",
+   "evidencia": [
+    "capturas/analise.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-11",
+   "cenario": "Item 11 · Kanban do CRM com Ganho visível em 1440",
+   "situacao": "passou",
+   "resultado": "Colunas de 168 px mínimo: as 6 etapas cabem.",
+   "evidencia": [
+    "capturas/crm.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-12",
+   "cenario": "Item 12 · Mensagem do BI com maiúscula",
+   "situacao": "passou",
+   "resultado": "As 4 mensagens de BI indisponível começam com maiúscula.",
+   "evidencia": [
+    "capturas/bi.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-13",
+   "cenario": "Item 13 · Cota do financeiro",
+   "situacao": "passou",
+   "resultado": "Descartado mudar a regra: cota de uso conta pela data de registro; pela data do lançamento daria para burlar com datas retroativas. Texto agora diz \"lançamentos registrados no mês\".",
+   "evidencia": [
+    "capturas/financeiro.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-logo",
+   "cenario": "Logo do rodapé e do topo com a geometria oficial",
+   "situacao": "passou",
+   "resultado": "Quadrado de ouro 26,5/11, traço 5, espaçamento -3%. Sem rolagem lateral em 320/375/1440.",
+   "evidencia": [
+    "landing/capturas/pagina-1440.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-faixa",
+   "cenario": "Faixa de conectores com logos em carrossel (pedido do Tiago)",
+   "situacao": "passou",
+   "resultado": "9 logos oficiais limpas (SVG sem script; Omie em webp), esteira contínua com pausa no hover; lista parada com menos movimento. Sem rolagem lateral, 0 imagem quebrada.",
+   "evidencia": [
+    "landing/capturas/faixa-1440.png",
+    "landing/capturas/faixa-1440-rm.png"
+   ],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-pytest",
+   "cenario": "Suíte completa",
+   "situacao": "passou",
+   "resultado": "508 passaram, 59 pulados (uv run pytest -q).",
+   "evidencia": [],
+   "vinculo": "LST-84"
+  },
+  {
+   "id": "L84-inicio-375",
+   "cenario": "inicio em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-84 · portal"
+  },
+  {
+   "id": "L84-analise-1-375",
+   "cenario": "analise-1 em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-84 · portal"
+  },
+  {
+   "id": "L84-analise-2-375",
+   "cenario": "analise-2 em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-84 · portal"
+  },
+  {
+   "id": "L84-crm-375",
+   "cenario": "crm em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-84 · portal"
+  },
+  {
+   "id": "L84-financeiro-375",
+   "cenario": "financeiro em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-84 · portal"
+  },
+  {
+   "id": "L84-indicadores-375",
+   "cenario": "indicadores em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-84 · portal"
+  },
+  {
+   "id": "L84-bi-375",
+   "cenario": "bi em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-84 · portal"
+  },
+  {
+   "id": "L84-inicio-1440",
+   "cenario": "inicio em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-84 · portal"
+  },
+  {
+   "id": "L84-analise-1-1440",
+   "cenario": "analise-1 em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-84 · portal"
+  },
+  {
+   "id": "L84-analise-2-1440",
+   "cenario": "analise-2 em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-84 · portal"
+  },
+  {
+   "id": "L84-crm-1440",
+   "cenario": "crm em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-84 · portal"
+  },
+  {
+   "id": "L84-financeiro-1440",
+   "cenario": "financeiro em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-84 · portal"
+  },
+  {
+   "id": "L84-indicadores-1440",
+   "cenario": "indicadores em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-84 · portal"
+  },
+  {
+   "id": "L84-bi-1440",
+   "cenario": "bi em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-84 · portal"
+  },
+  {
+   "id": "L84-landing-320-rol",
+   "cenario": "Sem rolagem lateral em 320 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0; passam: DIV.esteira, UL., LI., IMG., LI.",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-320-axe",
+   "cenario": "axe WCAG 2.1 AA em 320 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-320-img",
+   "cenario": "Imagens e reveal em 320 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-320-con",
+   "cenario": "Console limpo em 320 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-375-rol",
+   "cenario": "Sem rolagem lateral em 375 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0; passam: DIV.esteira, UL., LI., IMG., LI.",
+   "evidencia": [
+    "landing/capturas/pagina-375.png"
+   ],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-375-axe",
+   "cenario": "axe WCAG 2.1 AA em 375 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-375-img",
+   "cenario": "Imagens e reveal em 375 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-375-con",
+   "cenario": "Console limpo em 375 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-375-abas",
+   "cenario": "Abas dos módulos pelo teclado em 375 px",
+   "situacao": "passou",
+   "resultado": "painéis na ordem: mod-inicio → mod-indicadores → mod-analises → mod-crm → mod-tarefas → mod-financeiro; depois do último, o foco volta a aba-inicio",
+   "evidencia": [
+    "landing/capturas/modulos-crm-375.png"
+   ],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-768-rol",
+   "cenario": "Sem rolagem lateral em 768 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0; passam: DIV.esteira, UL., LI., IMG., LI.com-texto",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-768-axe",
+   "cenario": "axe WCAG 2.1 AA em 768 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-768-img",
+   "cenario": "Imagens e reveal em 768 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-768-con",
+   "cenario": "Console limpo em 768 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-1024-rol",
+   "cenario": "Sem rolagem lateral em 1024 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0; passam: DIV.esteira, UL., LI.com-texto, SPAN., LI.com-texto",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-1024-axe",
+   "cenario": "axe WCAG 2.1 AA em 1024 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-1024-img",
+   "cenario": "Imagens e reveal em 1024 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-1024-con",
+   "cenario": "Console limpo em 1024 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-1440-rol",
+   "cenario": "Sem rolagem lateral em 1440 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0; passam: DIV.esteira, UL., UL., LI., IMG.",
+   "evidencia": [
+    "landing/capturas/pagina-1440.png"
+   ],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-1440-axe",
+   "cenario": "axe WCAG 2.1 AA em 1440 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-1440-img",
+   "cenario": "Imagens e reveal em 1440 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-1440-con",
+   "cenario": "Console limpo em 1440 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-1440-abas",
+   "cenario": "Abas dos módulos pelo teclado em 1440 px",
+   "situacao": "passou",
+   "resultado": "painéis na ordem: mod-inicio → mod-indicadores → mod-analises → mod-crm → mod-tarefas → mod-financeiro; depois do último, o foco volta a aba-inicio",
+   "evidencia": [
+    "landing/capturas/modulos-crm-1440.png"
+   ],
+   "vinculo": "LST-84 · landing"
+  },
+  {
+   "id": "L84-landing-demo",
+   "cenario": "Demonstração: aceite obrigatório, planilha de exemplo, perguntas e painel",
+   "situacao": "passou",
+   "resultado": "sem aceite: \"Marque a caixa de aceite para continuar.\"; chegou a: fim",
+   "evidencia": [
+    "landing/capturas/demo-perguntas.png",
+    "landing/capturas/demo-painel.png"
+   ],
+   "vinculo": "LST-84 · landing"
+  }
+ ],
+ "nao_aprovacao": [],
+ "sugestoes": [],
+ "mais_testes": [
+  {
+   "id": "M1",
+   "titulo": "Lighthouse depois do deploy",
+   "texto": "Medir a landing em produção com a faixa nova (as logos são leves e lazy)."
+  },
+  {
+   "id": "M2",
+   "titulo": "Rodar de novo a análise 2",
+   "texto": "Para a vitrine mostrar a tabela completa de mês × segmento."
+  }
+ ],
+ "decisoes": [
+  [
+   "Tiago",
+   "Aval para o merge na main (deploy no Render)."
+  ],
+  [
+   "Tiago",
+   "Se quer liberar cdn.omie.com.br para trocar a logo da Omie pela versão grande."
+  ]
+ ],
+ "encaminhamento": "Card em revisão. Pronto para o merge na main assim que o Tiago der o aval."
+}
