@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import httpx
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -32,6 +32,7 @@ from .cofre import abrir_cofre
 from .conectores import EXTENSOES
 from .config import carregar
 from .espelho import abrir_espelho
+from .limite_login import LimiteLogin
 from .politica import PermissaoNegada
 from .rotulos import eh_moeda, legivel
 from .saas import oauth
@@ -166,11 +167,23 @@ def config_publica() -> dict:
     return {"contas_demo": os.environ.get("LASTRO_AMBIENTE", "local") != "producao"}
 
 
+limite_login = LimiteLogin()
+
+
 @app.post("/api/login")
-def login(dados: Login) -> dict:
+def login(dados: Login, request: Request) -> dict:
+    ip = _ip(request)
+    espera = limite_login.espera(dados.email, ip)
+    if espera:  # LST-76: barrado mesmo com a senha certa, e fica no rastro da empresa dona do e-mail
+        tenant = banco.tenant_do_email(dados.email)
+        if tenant:
+            banco.repo(tenant, dados.email.lower(), "admin").registrar(dados.email.lower(), "login_barrado", {"ip": ip, "espera_s": espera})
+        raise HTTPException(429, f"muitas tentativas; tente de novo em {espera} s", headers={"Retry-After": str(espera)})
     u = banco.autenticar(dados.email, dados.senha)
     if not u:
+        limite_login.falhou(dados.email, ip)
         raise HTTPException(401, "e-mail ou senha inválidos")
+    limite_login.acertou(dados.email)
     trocar = bool(u.get("trocar_senha"))
     return {"token": emitir_token(cfg.segredo, u["email"], u["tenant_id"], u["papel"], trocar_senha=trocar),
             "nome": u["nome"], "papel": u["papel"], "tenant": u["tenant_id"], "empresa": u.get("empresa") or u["tenant_id"],

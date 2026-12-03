@@ -495,6 +495,10 @@ class BancoSqlite:
         u = autenticar(self.con, email, senha)
         return dict(u) if u else None
 
+    def tenant_do_email(self, email: str) -> str | None:
+        r = self.con.execute("SELECT tenant_id FROM usuarios WHERE email=?", (email.lower(),)).fetchone()
+        return r["tenant_id"] if r else None
+
     # ---- contas (LST-32) -----------------------------------------------------------------
     def senha_provisoria(self, tenant: str, email: str, nome: str, papel: str) -> str:
         email = email.lower()

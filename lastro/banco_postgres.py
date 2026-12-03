@@ -131,6 +131,11 @@ class BancoPostgres:
             return u
         return None
 
+    def tenant_do_email(self, email: str) -> str | None:
+        with self._dono() as con:
+            r = con.execute("SELECT tenant_id FROM usuarios WHERE email=%s", (email.lower(),)).fetchone()
+        return r["tenant_id"] if r else None
+
     # ---- contas (LST-32): conexão de dono, sempre filtrando pela empresa ---------------------
     def senha_provisoria(self, tenant: str, email: str, nome: str, papel: str) -> str:
         email = email.lower()

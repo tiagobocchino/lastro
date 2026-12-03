@@ -58,8 +58,9 @@ def test_upload_acima_do_limite_volta_413(monkeypatch, tmp_path):
 
     monkeypatch.setenv("LASTRO_HOME", str(tmp_path))
     monkeypatch.setenv("LASTRO_UPLOAD_MAX_MB", "1")
-    import lastro.api as api
     from fastapi.testclient import TestClient
+
+    from lastro import api
 
     importlib.reload(api)
     api.banco.criar_tenant("acme", "Acme")
@@ -71,3 +72,51 @@ def test_upload_acima_do_limite_volta_413(monkeypatch, tmp_path):
     assert r.status_code == 413
     ok = c.post("/api/fontes", headers={"Authorization": f"Bearer {tok}"}, files={"arquivo": ("y.csv", b"a,b\n1,2\n", "text/csv")})
     assert ok.status_code == 200
+
+
+@pytest.fixture
+def api_login(monkeypatch, tmp_path):
+    import importlib
+
+    monkeypatch.setenv("LASTRO_HOME", str(tmp_path))
+    monkeypatch.delenv("LASTRO_BANCO_URL", raising=False)
+    from fastapi.testclient import TestClient
+
+    from lastro import api
+    from lastro.limite_login import LimiteLogin
+
+    importlib.reload(api)
+    api.banco.criar_tenant("acme", "Acme")
+    api.banco.criar_usuario("acme", "adm@acme", "Adm", "admin", "senha-certa-123")
+    agora = [1000.0]
+    api.limite_login = LimiteLogin(relogio=lambda: agora[0])
+    return api, TestClient(api.app), agora
+
+
+def test_login_limite_por_email_com_espera_crescente(api_login):
+    """LST-76 (SEG-03 do LST-73): 30 senhas erradas seguidas davam 401 e a certa entrava logo depois."""
+    api, c, agora = api_login
+    errado = {"email": "adm@acme", "senha": "errada"}
+    assert [c.post("/api/login", json=errado).status_code for _ in range(5)] == [401] * 5
+    r = c.post("/api/login", json={"email": "adm@acme", "senha": "senha-certa-123"})
+    assert r.status_code == 429 and int(r.headers["retry-after"]) == 60  # mesmo com a senha certa
+    agora[0] += 61
+    assert c.post("/api/login", json=errado).status_code == 401  # 6ª errada: a espera dobra
+    r = c.post("/api/login", json=errado)
+    assert r.status_code == 429 and int(r.headers["retry-after"]) == 120
+    agora[0] += 121
+    assert c.post("/api/login", json={"email": "ADM@acme", "senha": "senha-certa-123"}).status_code == 200
+    assert c.post("/api/login", json=errado).status_code == 401  # acertou: zera a conta do e-mail
+    acoes = [r[0] for r in api.banco.con.execute("SELECT acao FROM eventos WHERE tenant_id='acme'").fetchall()]
+    assert "login_barrado" in acoes  # a tentativa barrada fica no rastro da empresa
+
+
+def test_login_limite_por_ip(api_login):
+    _, c, agora = api_login
+    cab = {"x-forwarded-for": "203.0.113.9"}
+    for i in range(20):
+        assert c.post("/api/login", headers=cab, json={"email": f"x{i}@fora", "senha": "x"}).status_code == 401
+    assert c.post("/api/login", headers=cab, json={"email": "adm@acme", "senha": "senha-certa-123"}).status_code == 429
+    assert c.post("/api/login", headers={"x-forwarded-for": "198.51.100.7"}, json={"email": "adm@acme", "senha": "senha-certa-123"}).status_code == 200
+    agora[0] += 901
+    assert c.post("/api/login", headers=cab, json={"email": "adm@acme", "senha": "senha-certa-123"}).status_code == 200
