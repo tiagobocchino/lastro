@@ -129,7 +129,7 @@
       <h3>3. O seu painel</h3>
       ${r.erro ? `<p class="alerta">${esc(r.erro)}</p>` : `
       <span class="selo">demonstração · conferência automática ${r.auditoria.aprovada ? "aprovada" : "com alertas"} · sem revisão humana</span>
-      <iframe class="painel-ifr" id="t-ifr" title="Painel gerado com a sua planilha" sandbox></iframe>
+      <iframe class="painel-ifr" id="t-ifr" title="Painel gerado com a sua planilha" sandbox="allow-scripts"></iframe>
       <div class="acoes"><button class="cta" type="button" id="t-baixar">baixar o painel (HTML)</button></div>`}
       ${reciboHtml(r.recibo)}
       <div class="convite">

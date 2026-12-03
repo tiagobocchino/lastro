@@ -1952,9 +1952,19 @@ def _erro_demo(e: Exception) -> HTTPException:
 
 
 def _ip(request: Request) -> str:
-    """No Render o endereço do visitante vem no primeiro X-Forwarded-For; localmente, no socket."""
-    encaminhado = request.headers.get("x-forwarded-for", "")
-    return encaminhado.split(",")[0].strip() or (request.client.host if request.client else "desconhecido")
+    """IP do visitante para os limites (login e demo), do mais confiável ao menos (LST-82).
+
+    O começo do X-Forwarded-For é do visitante: ele escreve o que quiser e o proxy do Render só acrescenta no fim.
+    Por isso: CF-Connecting-IP e True-Client-IP (a Cloudflare na frente do Render reescreve), depois o último
+    X-Forwarded-For (o que o proxy viu) e, sem proxy (local), o socket."""
+    for cabecalho in ("cf-connecting-ip", "true-client-ip"):
+        valor = request.headers.get(cabecalho, "").strip()
+        if valor:
+            return valor
+    encaminhado = [x.strip() for x in request.headers.get("x-forwarded-for", "").split(",") if x.strip()]
+    if encaminhado:
+        return encaminhado[-1]
+    return request.client.host if request.client else "desconhecido"
 
 
 @app.post("/api/demo/sessoes")

@@ -1,0 +1,191 @@
+{
+ "url": "http://127.0.0.1:8000",
+ "quando": "2026-12-03T21:44:34.659Z",
+ "resumo": {
+  "passou": 14
+ },
+ "passos": [
+  {
+   "fluxo": "F6",
+   "passo": "01-secao-teste",
+   "largura": 1440,
+   "esperado": "site abre e a seção #teste tem exemplo, aceite e analisar",
+   "obtido": "botões presentes",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-01-secao-teste-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "02-sem-aceite",
+   "largura": 1440,
+   "esperado": "usar o exemplo sem aceite → pede o aceite",
+   "obtido": "mensagem: \"Marque a caixa de aceite para continuar.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-02-sem-aceite-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "03-analisar-sem-arquivo",
+   "largura": 1440,
+   "esperado": "aceite marcado + analisar sem arquivo → pede planilha ou exemplo",
+   "obtido": "mensagem: \"Escolha uma planilha ou use a de exemplo.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-03-analisar-sem-arquivo-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "04-grill",
+   "largura": 1440,
+   "esperado": "usar o exemplo (com aceite) → perfil da planilha e perguntas com sugestão",
+   "obtido": "4 perguntas; 612 linhas e 9 colunas:; erro \"\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-04-grill-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "05-painel",
+   "largura": 1440,
+   "esperado": "montar painel → selo, iframe do painel e recibo do apagamento",
+   "obtido": "selo \"demonstração · conferência automática aprovada · sem revisão humana\"; iframe com 750 caracteres; recibo: Apagamos tudo às 18:44 (Brasília) 22 arquivos · 8 tabelas · 103 KB · conferido: a pasta da análise não existe mais",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-05-painel-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "05b-filtro-painel",
+   "largura": 1440,
+   "esperado": "trocar o filtro do painel (1º select do iframe) muda os números",
+   "obtido": "filtro \"Ana Souza\" escolhido; conteúdo mudou; o HTML tem 2 <script> e o iframe tem sandbox=\"allow-scripts\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-05b-filtro-painel-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "06-desistir",
+   "largura": 1440,
+   "esperado": "nova sessão com o exemplo e desistir e apagar → recibo de análise cancelada",
+   "obtido": "\"Análise cancelada\"; Apagamos tudo às 18:44 (Brasília) 3 arquivos · 0 tabelas · 45 KB · conferido: a pasta da análise não existe mais",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-06-desistir-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "01-secao-teste",
+   "largura": 375,
+   "esperado": "site abre e a seção #teste tem exemplo, aceite e analisar",
+   "obtido": "botões presentes",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-01-secao-teste-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "02-sem-aceite",
+   "largura": 375,
+   "esperado": "usar o exemplo sem aceite → pede o aceite",
+   "obtido": "mensagem: \"Marque a caixa de aceite para continuar.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-02-sem-aceite-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "03-analisar-sem-arquivo",
+   "largura": 375,
+   "esperado": "aceite marcado + analisar sem arquivo → pede planilha ou exemplo",
+   "obtido": "mensagem: \"Escolha uma planilha ou use a de exemplo.\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-03-analisar-sem-arquivo-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "04-grill",
+   "largura": 375,
+   "esperado": "usar o exemplo (com aceite) → perfil da planilha e perguntas com sugestão",
+   "obtido": "4 perguntas; 612 linhas e 9 colunas:; erro \"\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-04-grill-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "05-painel",
+   "largura": 375,
+   "esperado": "montar painel → selo, iframe do painel e recibo do apagamento",
+   "obtido": "selo \"demonstração · conferência automática aprovada · sem revisão humana\"; iframe com 750 caracteres; recibo: Apagamos tudo às 18:44 (Brasília) 22 arquivos · 8 tabelas · 103 KB · conferido: a pasta da análise não existe mais",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-05-painel-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "05b-filtro-painel",
+   "largura": 375,
+   "esperado": "trocar o filtro do painel (1º select do iframe) muda os números",
+   "obtido": "filtro \"Ana Souza\" escolhido; conteúdo mudou; o HTML tem 2 <script> e o iframe tem sandbox=\"allow-scripts\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-05b-filtro-painel-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F6",
+   "passo": "06-desistir",
+   "largura": 375,
+   "esperado": "nova sessão com o exemplo e desistir e apagar → recibo de análise cancelada",
+   "obtido": "\"Análise cancelada\"; Apagamos tudo às 18:44 (Brasília) 3 arquivos · 0 tabelas · 45 KB · conferido: a pasta da análise não existe mais",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F6-06-desistir-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  }
+ ]
+}

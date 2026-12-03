@@ -1,0 +1,243 @@
+{
+ "titulo": "LST-82 · Filtros do painel da demonstração e limite por IP",
+ "subtitulo": "TEL-09 e TEL-15 do QA do LST-73",
+ "autoria": "Claude (testes automáticos e QA com Playwright e axe) · para revisão do Tiago",
+ "data": "3 de dezembro de 2026",
+ "resumo": [
+  "Os filtros do painel da demonstração no site não respondiam: o iframe tinha `sandbox` sem `allow-scripts` e o navegador bloqueava os scripts do painel. Agora o iframe usa `sandbox=\"allow-scripts\"`, sem `allow-same-origin`: o painel roda isolado, sem acesso à página nem aos cookies do site. Escolher um vendedor muda os números em 375 e 1440 px.",
+  "O limite da demo e o de login por IP usavam o primeiro valor do X-Forwarded-For, que o visitante escreve. Agora o IP vem do CF-Connecting-IP ou True-Client-IP (a Cloudflare na frente do Render reescreve), senão do último X-Forwarded-For (o que o proxy do Render acrescenta), senão do socket.",
+  "O título \"Valor orçado\" já saía com acento desde o LST-84; ficou um teste para não voltar."
+ ],
+ "limites": "Rodou no servidor local. A documentação do Render não abre nesta rede, então a ordem dos cabeçalhos segue o comportamento descrito em buscas (o proxy do Render acrescenta no fim do X-Forwarded-For e a Cloudflare reescreve os seus cabeçalhos). Depois do deploy é preciso conferir em produção que cabeçalhos forjados não escapam do limite e que visitantes diferentes não caem no mesmo IP. No roteiro F6, corrigi uma espera que terminava cedo demais (a mensagem do passo anterior ainda estava na tela).",
+ "fontes": [
+  [
+   "lastro/api.py",
+   "_ip por ordem de confiança."
+  ],
+  [
+   "site/demo.js",
+   "iframe com sandbox=\"allow-scripts\"."
+  ],
+  [
+   "tests/test_demo.py",
+   "quatro testes novos."
+  ],
+  [
+   "docs/testes/LST-73/roteiros/fluxos.cjs",
+   "F6 com espera corrigida no passo 04."
+  ]
+ ],
+ "escopo": "lastro/api.py, site/demo.js, tests/test_demo.py e o roteiro F6, na branch LST-82.",
+ "testes": [
+  {
+   "id": "L82-U1",
+   "cenario": "X-Forwarded-For forjado não escapa do limite da demo (e CF-Connecting-IP vale quando existe)",
+   "situacao": "passou",
+   "resultado": "tests/test_demo.py::test_ip_forjado_no_x_forwarded_for_nao_escapa_do_limite (falhava antes).",
+   "evidencia": [],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-U2",
+   "cenario": "Ordem de confiança do IP: CF-Connecting-IP, True-Client-IP, último X-Forwarded-For, socket",
+   "situacao": "passou",
+   "resultado": "tests/test_demo.py::test_ip_do_visitante_por_ordem_de_confianca (falhava antes).",
+   "evidencia": [],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-U3",
+   "cenario": "Título do painel da demo com acento (\"Valor orçado\")",
+   "situacao": "passou",
+   "resultado": "tests/test_demo.py::test_titulo_acentuado_no_painel_da_demo. Já estava certo desde o LST-84 (rótulos legíveis); o teste trava o comportamento.",
+   "evidencia": [],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-U4",
+   "cenario": "Iframe da demo com sandbox=\"allow-scripts\" e sem allow-same-origin",
+   "situacao": "passou",
+   "resultado": "tests/test_demo.py::test_iframe_da_demo_roda_os_scripts_do_painel_sem_mesma_origem (falhava antes).",
+   "evidencia": [],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-U5",
+   "cenario": "Suíte completa sem regressão",
+   "situacao": "passou",
+   "resultado": "uv run pytest -q: 518 passaram, 59 pulados.",
+   "evidencia": [],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-F6-01-secao-teste-1440",
+   "cenario": "Fluxo F6 (demo no site) · site abre e a seção #teste tem exemplo, aceite e analisar · 1440 px",
+   "situacao": "passou",
+   "resultado": "botões presentes",
+   "evidencia": [
+    "fluxos/capturas/F6-01-secao-teste-1440.png"
+   ],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-F6-02-sem-aceite-1440",
+   "cenario": "Fluxo F6 (demo no site) · usar o exemplo sem aceite → pede o aceite · 1440 px",
+   "situacao": "passou",
+   "resultado": "mensagem: \"Marque a caixa de aceite para continuar.\"",
+   "evidencia": [
+    "fluxos/capturas/F6-02-sem-aceite-1440.png"
+   ],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-F6-03-analisar-sem-arquivo-1440",
+   "cenario": "Fluxo F6 (demo no site) · aceite marcado + analisar sem arquivo → pede planilha ou exemplo · 1440 px",
+   "situacao": "passou",
+   "resultado": "mensagem: \"Escolha uma planilha ou use a de exemplo.\"",
+   "evidencia": [
+    "fluxos/capturas/F6-03-analisar-sem-arquivo-1440.png"
+   ],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-F6-04-grill-1440",
+   "cenario": "Fluxo F6 (demo no site) · usar o exemplo (com aceite) → perfil da planilha e perguntas com sugestão · 1440 px",
+   "situacao": "passou",
+   "resultado": "4 perguntas; 612 linhas e 9 colunas:; erro \"\"",
+   "evidencia": [
+    "fluxos/capturas/F6-04-grill-1440.png"
+   ],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-F6-05-painel-1440",
+   "cenario": "Fluxo F6 (demo no site) · montar painel → selo, iframe do painel e recibo do apagamento · 1440 px",
+   "situacao": "passou",
+   "resultado": "selo \"demonstração · conferência automática aprovada · sem revisão humana\"; iframe com 750 caracteres; recibo: Apagamos tudo às 18:44 (Brasília) 22 arquivos · 8 tabelas · 103 KB · conferido: a pasta da análise não existe mais",
+   "evidencia": [
+    "fluxos/capturas/F6-05-painel-1440.png"
+   ],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-F6-05b-filtro-painel-1440",
+   "cenario": "Fluxo F6 (demo no site) · trocar o filtro do painel (1º select do iframe) muda os números · 1440 px",
+   "situacao": "passou",
+   "resultado": "filtro \"Ana Souza\" escolhido; conteúdo mudou; o HTML tem 2 <script> e o iframe tem sandbox=\"allow-scripts\"",
+   "evidencia": [
+    "fluxos/capturas/F6-05b-filtro-painel-1440.png"
+   ],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-F6-06-desistir-1440",
+   "cenario": "Fluxo F6 (demo no site) · nova sessão com o exemplo e desistir e apagar → recibo de análise cancelada · 1440 px",
+   "situacao": "passou",
+   "resultado": "\"Análise cancelada\"; Apagamos tudo às 18:44 (Brasília) 3 arquivos · 0 tabelas · 45 KB · conferido: a pasta da análise não existe mais",
+   "evidencia": [
+    "fluxos/capturas/F6-06-desistir-1440.png"
+   ],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-F6-01-secao-teste-375",
+   "cenario": "Fluxo F6 (demo no site) · site abre e a seção #teste tem exemplo, aceite e analisar · 375 px",
+   "situacao": "passou",
+   "resultado": "botões presentes",
+   "evidencia": [
+    "fluxos/capturas/F6-01-secao-teste-375.png"
+   ],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-F6-02-sem-aceite-375",
+   "cenario": "Fluxo F6 (demo no site) · usar o exemplo sem aceite → pede o aceite · 375 px",
+   "situacao": "passou",
+   "resultado": "mensagem: \"Marque a caixa de aceite para continuar.\"",
+   "evidencia": [
+    "fluxos/capturas/F6-02-sem-aceite-375.png"
+   ],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-F6-03-analisar-sem-arquivo-375",
+   "cenario": "Fluxo F6 (demo no site) · aceite marcado + analisar sem arquivo → pede planilha ou exemplo · 375 px",
+   "situacao": "passou",
+   "resultado": "mensagem: \"Escolha uma planilha ou use a de exemplo.\"",
+   "evidencia": [
+    "fluxos/capturas/F6-03-analisar-sem-arquivo-375.png"
+   ],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-F6-04-grill-375",
+   "cenario": "Fluxo F6 (demo no site) · usar o exemplo (com aceite) → perfil da planilha e perguntas com sugestão · 375 px",
+   "situacao": "passou",
+   "resultado": "4 perguntas; 612 linhas e 9 colunas:; erro \"\"",
+   "evidencia": [
+    "fluxos/capturas/F6-04-grill-375.png"
+   ],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-F6-05-painel-375",
+   "cenario": "Fluxo F6 (demo no site) · montar painel → selo, iframe do painel e recibo do apagamento · 375 px",
+   "situacao": "passou",
+   "resultado": "selo \"demonstração · conferência automática aprovada · sem revisão humana\"; iframe com 750 caracteres; recibo: Apagamos tudo às 18:44 (Brasília) 22 arquivos · 8 tabelas · 103 KB · conferido: a pasta da análise não existe mais",
+   "evidencia": [
+    "fluxos/capturas/F6-05-painel-375.png"
+   ],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-F6-05b-filtro-painel-375",
+   "cenario": "Fluxo F6 (demo no site) · trocar o filtro do painel (1º select do iframe) muda os números · 375 px",
+   "situacao": "passou",
+   "resultado": "filtro \"Ana Souza\" escolhido; conteúdo mudou; o HTML tem 2 <script> e o iframe tem sandbox=\"allow-scripts\"",
+   "evidencia": [
+    "fluxos/capturas/F6-05b-filtro-painel-375.png"
+   ],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-F6-06-desistir-375",
+   "cenario": "Fluxo F6 (demo no site) · nova sessão com o exemplo e desistir e apagar → recibo de análise cancelada · 375 px",
+   "situacao": "passou",
+   "resultado": "\"Análise cancelada\"; Apagamos tudo às 18:44 (Brasília) 3 arquivos · 0 tabelas · 45 KB · conferido: a pasta da análise não existe mais",
+   "evidencia": [
+    "fluxos/capturas/F6-06-desistir-375.png"
+   ],
+   "vinculo": "LST-82"
+  },
+  {
+   "id": "L82-L1",
+   "cenario": "QA da landing (320 a 1440 px, axe, imagens, abas, demonstração)",
+   "situacao": "passou",
+   "resultado": "23/23 passaram.",
+   "evidencia": [],
+   "vinculo": "LST-82"
+  }
+ ],
+ "nao_aprovacao": [],
+ "sugestoes": [
+  {
+   "id": "S1",
+   "titulo": "Chave do Render na sessão",
+   "texto": "Com a chave do Render, o MCP confirma o deploy e os logs mostram os cabeçalhos que chegam ao app."
+  }
+ ],
+ "mais_testes": [
+  {
+   "id": "M1",
+   "titulo": "Produção: IP forjado",
+   "texto": "Mandar logins errados com X-Forwarded-For e CF-Connecting-IP forjados e e-mails inexistentes: o 21º precisa dar 429."
+  }
+ ],
+ "decisoes": [
+  [
+   "Tiago",
+   "Aval para o merge na main (deploy no Render)."
+  ]
+ ],
+ "encaminhamento": "Card em revisão. Pronto para o merge na main assim que o Tiago der o aval."
+}
