@@ -249,8 +249,8 @@
    "situacao": "passou",
    "resultado": "Páginas abertas e capturadas com Playwright em 1440 px; padrão a padrão em docs/ux/referencias-landing-dez.md. Copiados padrões, não texto, marca nem imagem.",
    "evidencia": [
-    "referencias/webstacks.webp",
-    "referencias/productled.webp"
+    "referencias/webstacks.jpg",
+    "referencias/productled.jpg"
    ],
    "vinculo": "Referências"
   }
