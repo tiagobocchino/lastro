@@ -1,0 +1,143 @@
+{
+ "url": "http://127.0.0.1:8001",
+ "quando": "2026-12-03 20:26:26",
+ "v1": [
+  {
+   "linhas": 100000,
+   "mb": 7.3,
+   "envio": 0.37,
+   "envio_kb": 1,
+   "abrir": 0.39,
+   "abrir_kb": 1,
+   "grill": 0.34,
+   "grill_kb": 1,
+   "executar": 0.74,
+   "executar_kb": 5,
+   "status_pos_execucao": "em_revisao",
+   "auditoria": "{'aprovado_camada1': True, 'checagens': [{'checagem': 'linhas: fonte → silver', 'ok': True, 'detalhe': '100000 na fonte, 50032 na silver (49968 removidas por filtro ou duplicidade)', 'nivel': 'aviso'}, {'checagem': 'linhas: silver → fato', 'ok': True, 'detalhe': '50032 na silver, 50032 no fato', 'ni",
+   "aprovar": 0.01,
+   "aprovar_kb": 5,
+   "dashboard": 0.15,
+   "dashboard_kb": 354,
+   "pergunte": 0.09,
+   "pergunte_kb": 1,
+   "demanda": 2,
+   "situacao": "passou",
+   "total_s": 2.09
+  }
+ ],
+ "v2": [
+  {
+   "rota": "/api/inicio",
+   "clientes": 10,
+   "pedidos": 40,
+   "p50_ms": 60,
+   "p95_ms": 111,
+   "erros": 0
+  },
+  {
+   "rota": "/api/demandas",
+   "clientes": 10,
+   "pedidos": 40,
+   "p50_ms": 56,
+   "p95_ms": 80,
+   "erros": 0
+  },
+  {
+   "rota": "/api/crm/clientes",
+   "clientes": 10,
+   "pedidos": 40,
+   "p50_ms": 57,
+   "p95_ms": 83,
+   "erros": 0
+  },
+  {
+   "rota": "/api/tarefas",
+   "clientes": 10,
+   "pedidos": 40,
+   "p50_ms": 49,
+   "p95_ms": 117,
+   "erros": 0
+  },
+  {
+   "rota": "/api/financeiro/contas",
+   "clientes": 10,
+   "pedidos": 40,
+   "p50_ms": 48,
+   "p95_ms": 75,
+   "erros": 0
+  },
+  {
+   "rota": "/api/indicadores",
+   "clientes": 10,
+   "pedidos": 40,
+   "p50_ms": 53,
+   "p95_ms": 75,
+   "erros": 0
+  },
+  {
+   "rota": "/api/demandas/2/dashboard",
+   "clientes": 10,
+   "pedidos": 40,
+   "p50_ms": 910,
+   "p95_ms": 1045,
+   "erros": 0
+  },
+  {
+   "rota": "/api/inicio",
+   "clientes": 50,
+   "pedidos": 200,
+   "p50_ms": 275,
+   "p95_ms": 430,
+   "erros": 0
+  },
+  {
+   "rota": "/api/demandas",
+   "clientes": 50,
+   "pedidos": 200,
+   "p50_ms": 171,
+   "p95_ms": 318,
+   "erros": 0
+  },
+  {
+   "rota": "/api/crm/clientes",
+   "clientes": 50,
+   "pedidos": 200,
+   "p50_ms": 162,
+   "p95_ms": 321,
+   "erros": 0
+  },
+  {
+   "rota": "/api/tarefas",
+   "clientes": 50,
+   "pedidos": 200,
+   "p50_ms": 159,
+   "p95_ms": 293,
+   "erros": 0
+  },
+  {
+   "rota": "/api/financeiro/contas",
+   "clientes": 50,
+   "pedidos": 200,
+   "p50_ms": 153,
+   "p95_ms": 318,
+   "erros": 0
+  },
+  {
+   "rota": "/api/indicadores",
+   "clientes": 50,
+   "pedidos": 200,
+   "p50_ms": 207,
+   "p95_ms": 364,
+   "erros": 0
+  },
+  {
+   "rota": "/api/demandas/2/dashboard",
+   "clientes": 50,
+   "pedidos": 200,
+   "p50_ms": 4185,
+   "p95_ms": 5959,
+   "erros": 0
+  }
+ ]
+}

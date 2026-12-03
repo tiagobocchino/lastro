@@ -442,3 +442,14 @@ def test_detalhe_da_analise_traz_rotulos_legiveis_e_moeda(api_aprovada):
     d = c.get(f"/api/demandas/{did}", headers=ana).json()
     assert d["rotulos"]["medida"] == "valor vendido" and d["moeda"] is True
     assert d["rotulos"]["colunas"]["total_valor_vendido"] == "Valor vendido"
+
+
+def test_dashboard_simultaneo_da_mesma_demanda(api_aprovada):
+    """LST-77 (VOL-04 a VOL-06 do LST-73): 8 pessoas abrindo o dashboard ao mesmo tempo davam 500 (DuckDB global ocupado)."""
+    from tests.test_reenvio import _ao_mesmo_tempo
+
+    _, c, _, ana, rui, did = api_aprovada
+    c.post(f"/api/demandas/{did}/revisao", headers=rui, json={"aprovado": True, "parecer": "ok"})
+    for _ in range(3):
+        rs = _ao_mesmo_tempo(*[lambda: c.get(f"/api/demandas/{did}/dashboard", headers=ana)] * 8)
+        assert [r.status_code for r in rs] == [200] * 8 and all("14.030.477,92" in r.text for r in rs)

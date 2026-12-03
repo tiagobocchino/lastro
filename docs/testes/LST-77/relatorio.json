@@ -1,0 +1,303 @@
+{
+ "titulo": "LST-77 · Dashboards e base local com acessos simultâneos",
+ "subtitulo": "VOL-04 a VOL-06 do LST-73: 500 no dashboard e no Início com vários usuários ao mesmo tempo",
+ "autoria": "Claude (testes automáticos, roteiro de volume e QA com Playwright e axe) · para revisão do Tiago",
+ "data": "3 de dezembro de 2026",
+ "resumo": [
+  "No QA do LST-73, com 10 clientes simultâneos 34 de 40 pedidos ao Início falharam; com 50, 134 de 200. Duas causas: o DuckDB global (`duckdb.sql`) ocupado por outra thread no catálogo do painel, que vale também para produção, e a conexão SQLite única usada por várias threads, só no modo local.",
+  "O catálogo do painel e o modelo do Power BI passaram a abrir uma conexão DuckDB própria por chamada. A conexão SQLite ganhou um invólucro que serializa cada chamada e devolve as linhas já lidas, com transação (`with con:`) segurando a trava.",
+  "Resultado: o roteiro de volume V2 fez 1680 pedidos em 7 rotas, com 10 e 50 clientes, e saiu com 0 erros. O portal segue limpo em 14 telas."
+ ],
+ "limites": "Rodou no ambiente local (SQLite); produção usa Postgres, então lá só a parte do DuckDB muda. Com 50 clientes o dashboard ainda leva cerca de 4 s (p50) e 6 s (p95): está certo, mas lento; a lentidão é o LST-78. A trava do SQLite enfileira os pedidos no modo local; não é gargalo nos números acima.",
+ "fontes": [
+  [
+   "lastro/paineis.py",
+   "_describe: conexão DuckDB própria por chamada."
+  ],
+  [
+   "lastro/banco.py",
+   "ConexaoSerializada e _Resultado."
+  ],
+  [
+   "docs/testes/LST-73/roteiros/volume.py",
+   "Roteiro de volume V1 e V2 (resultado copiado para docs/testes/LST-77/volume-resultado.json)."
+  ],
+  [
+   "docs/testes/LST-84/qa_portal.cjs",
+   "Regressão do portal em 7 telas × 2 larguras."
+  ]
+ ],
+ "escopo": "lastro/paineis.py, lastro/banco.py e testes novos em tests/test_paineis.py e tests/test_reenvio.py, na branch LST-77.",
+ "testes": [
+  {
+   "id": "L77-U1",
+   "cenario": "8 threads com barreira abrindo o dashboard da mesma demanda (3 rodadas)",
+   "situacao": "passou",
+   "resultado": "tests/test_paineis.py::test_dashboard_simultaneo_da_mesma_demanda: 24 de 24 com 200 e o mesmo número auditado (14.030.477,92). Antes: falhava (DuckDB global ocupado).",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-U2",
+   "cenario": "8 threads com barreira em /api/inicio e /api/demandas no SQLite (3 rodadas)",
+   "situacao": "passou",
+   "resultado": "tests/test_reenvio.py::test_inicio_e_demandas_simultaneos_no_sqlite: 24 de 24 com 200. Antes: InterfaceError no SQLite.",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-U3",
+   "cenario": "Suíte completa sem regressão",
+   "situacao": "passou",
+   "resultado": "uv run pytest -q: 512 passaram, 59 pulados (Postgres sem URL).",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-V2-10-inicio",
+   "cenario": "Volume V2: /api/inicio com 10 clientes simultâneos",
+   "situacao": "passou",
+   "resultado": "40 pedidos, 0 erros; p50 60 ms, p95 111 ms (volume-resultado.json)",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-V2-10-demandas",
+   "cenario": "Volume V2: /api/demandas com 10 clientes simultâneos",
+   "situacao": "passou",
+   "resultado": "40 pedidos, 0 erros; p50 56 ms, p95 80 ms (volume-resultado.json)",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-V2-10-crm-clientes",
+   "cenario": "Volume V2: /api/crm/clientes com 10 clientes simultâneos",
+   "situacao": "passou",
+   "resultado": "40 pedidos, 0 erros; p50 57 ms, p95 83 ms (volume-resultado.json)",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-V2-10-tarefas",
+   "cenario": "Volume V2: /api/tarefas com 10 clientes simultâneos",
+   "situacao": "passou",
+   "resultado": "40 pedidos, 0 erros; p50 49 ms, p95 117 ms (volume-resultado.json)",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-V2-10-financeiro-contas",
+   "cenario": "Volume V2: /api/financeiro/contas com 10 clientes simultâneos",
+   "situacao": "passou",
+   "resultado": "40 pedidos, 0 erros; p50 48 ms, p95 75 ms (volume-resultado.json)",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-V2-10-indicadores",
+   "cenario": "Volume V2: /api/indicadores com 10 clientes simultâneos",
+   "situacao": "passou",
+   "resultado": "40 pedidos, 0 erros; p50 53 ms, p95 75 ms (volume-resultado.json)",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-V2-10-dashboard",
+   "cenario": "Volume V2: /api/demandas/2/dashboard com 10 clientes simultâneos",
+   "situacao": "passou",
+   "resultado": "40 pedidos, 0 erros; p50 910 ms, p95 1045 ms (volume-resultado.json)",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-V2-50-inicio",
+   "cenario": "Volume V2: /api/inicio com 50 clientes simultâneos",
+   "situacao": "passou",
+   "resultado": "200 pedidos, 0 erros; p50 275 ms, p95 430 ms (volume-resultado.json)",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-V2-50-demandas",
+   "cenario": "Volume V2: /api/demandas com 50 clientes simultâneos",
+   "situacao": "passou",
+   "resultado": "200 pedidos, 0 erros; p50 171 ms, p95 318 ms (volume-resultado.json)",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-V2-50-crm-clientes",
+   "cenario": "Volume V2: /api/crm/clientes com 50 clientes simultâneos",
+   "situacao": "passou",
+   "resultado": "200 pedidos, 0 erros; p50 162 ms, p95 321 ms (volume-resultado.json)",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-V2-50-tarefas",
+   "cenario": "Volume V2: /api/tarefas com 50 clientes simultâneos",
+   "situacao": "passou",
+   "resultado": "200 pedidos, 0 erros; p50 159 ms, p95 293 ms (volume-resultado.json)",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-V2-50-financeiro-contas",
+   "cenario": "Volume V2: /api/financeiro/contas com 50 clientes simultâneos",
+   "situacao": "passou",
+   "resultado": "200 pedidos, 0 erros; p50 153 ms, p95 318 ms (volume-resultado.json)",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-V2-50-indicadores",
+   "cenario": "Volume V2: /api/indicadores com 50 clientes simultâneos",
+   "situacao": "passou",
+   "resultado": "200 pedidos, 0 erros; p50 207 ms, p95 364 ms (volume-resultado.json)",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-V2-50-dashboard",
+   "cenario": "Volume V2: /api/demandas/2/dashboard com 50 clientes simultâneos",
+   "situacao": "passou",
+   "resultado": "200 pedidos, 0 erros; p50 4185 ms, p95 5959 ms (volume-resultado.json)",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-portal-inicio-375",
+   "cenario": "inicio em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-portal-analise-1-375",
+   "cenario": "analise-1 em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-portal-analise-2-375",
+   "cenario": "analise-2 em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-portal-crm-375",
+   "cenario": "crm em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-portal-financeiro-375",
+   "cenario": "financeiro em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-portal-indicadores-375",
+   "cenario": "indicadores em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-portal-bi-375",
+   "cenario": "bi em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-portal-inicio-1440",
+   "cenario": "inicio em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-portal-analise-1-1440",
+   "cenario": "analise-1 em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-portal-analise-2-1440",
+   "cenario": "analise-2 em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-portal-crm-1440",
+   "cenario": "crm em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-portal-financeiro-1440",
+   "cenario": "financeiro em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-portal-indicadores-1440",
+   "cenario": "indicadores em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  },
+  {
+   "id": "L77-portal-bi-1440",
+   "cenario": "bi em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": [],
+   "vinculo": "LST-77"
+  }
+ ],
+ "nao_aprovacao": [],
+ "sugestoes": [
+  {
+   "id": "S1",
+   "titulo": "Lentidão do dashboard com muitos acessos",
+   "texto": "Guardar o HTML do dashboard por versão do gold (cache) tiraria os ~4 s com 50 clientes. Entra no LST-78."
+  }
+ ],
+ "mais_testes": [
+  {
+   "id": "M1",
+   "titulo": "Conferir em produção depois do deploy",
+   "texto": "Poucos pedidos simultâneos ao dashboard no Render (V4 do LST-73), sem carga."
+  }
+ ],
+ "decisoes": [
+  [
+   "Tiago",
+   "Aval para o merge na main (deploy no Render)."
+  ]
+ ],
+ "encaminhamento": "Card em revisão. Pronto para o merge na main assim que o Tiago der o aval."
+}

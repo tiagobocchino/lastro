@@ -64,6 +64,13 @@ def _nome(coluna: str) -> str:
     return legivel(coluna.strip().lower(), inicial=True)
 
 
+def _describe(arquivo: Path) -> list[tuple]:
+    """Colunas e tipos de um parquet. Conexão própria por chamada: a global do `duckdb.sql` não aceita duas threads
+    ao mesmo tempo ("connection is busy with another call", LST-77)."""
+    with duckdb.connect() as con:
+        return con.execute(f"DESCRIBE SELECT * FROM read_parquet('{_q(arquivo)}')").fetchall()
+
+
 # ---- o que o gold da demanda oferece ---------------------------------------------------
 
 def catalogo(gold: Path, modelo: dict) -> dict:
@@ -71,7 +78,7 @@ def catalogo(gold: Path, modelo: dict) -> dict:
     fato = gold / "fato.parquet"
     if not fato.exists():
         raise PedidoInvalido("esta demanda ainda não tem gold (rode e aprove a demanda primeiro)")
-    tipos = {r[0]: str(r[1]) for r in duckdb.sql(f"DESCRIBE SELECT * FROM read_parquet('{_q(fato)}')").fetchall()}
+    tipos = {r[0]: str(r[1]) for r in _describe(fato)}
     # chave e identificadores (nº do processo, código) identificam a linha: somar não faz sentido
     fora = {ident(c) for c in [modelo.get("chave"), *modelo.get("identificadores", [])] if c}
     numericas = [c for c, t in tipos.items() if not c.endswith("_id") and c not in fora
@@ -670,7 +677,7 @@ def _uuid(*partes: Any) -> str:
 
 def _colunas_gold(gold: Path, tabela: str) -> list[tuple[str, str]]:
     return [(r[0], TIPO_TMDL.get(str(r[1]).split("(")[0], "string"))
-            for r in duckdb.sql(f"DESCRIBE SELECT * FROM read_parquet('{_q(gold / (tabela + '.parquet'))}')").fetchall()]
+            for r in _describe(gold / (tabela + ".parquet"))]
 
 
 def _formato_dax(m: dict) -> str:
