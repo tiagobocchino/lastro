@@ -49,6 +49,6 @@ def test_exporta_fonte_em_csv_e_parquet(api, tmp_path):
 def test_bi_por_sql_avisa_que_precisa_do_postgres(api):
     _, c, cab = api
     adm = cab("adm@acme")
-    assert c.get("/api/bi", headers=adm).json() == {"disponivel": False, "motivo": "o BI pela conexão SQL só existe com o banco Postgres (produção)"}
+    assert c.get("/api/bi", headers=adm).json() == {"disponivel": False, "motivo": "O BI pela conexão SQL só existe com o banco Postgres (produção)"}
     assert c.post("/api/bi/credencial", headers=adm).status_code == 409
     assert c.get("/api/bi", headers=cab("leo@acme")).status_code == 403

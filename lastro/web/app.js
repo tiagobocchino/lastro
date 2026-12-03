@@ -342,7 +342,7 @@ async function abrirDemanda(id) {
   let html = `<p class="rot">análise ${d.id} · <span class="status ${d.status}">${NOMES[d.status] || d.status}</span></p><h1>${esc(d.pergunta)}</h1>`;
   if (d.status === "grill") html += grillHtml(d);
   if (d.status === "pronta") html += `<div class="bloco"><p>Grill respondido. Os agentes vão modelar, construir o pipeline no sandbox, responder e auditar.</p><div class="linha-btn"><button class="btn ouro" id="b-exec">rodar agentes</button></div><p class="erro-msg" id="msg"></p></div>`;
-  const rastro = d.eventos?.length ? rastroHtml(d.eventos) : "";
+  const rastro = d.eventos?.length ? rastroHtml(d.eventos, d.nomes) : "";
   if (d.resposta && d.status === "aprovada") {
     const r = partesResultado(d);
     html += `<nav class="ancoras" aria-label="Nesta análise"><a href="#sec-painel">dashboard</a><a href="#sec-pergunte">pergunte</a><a href="#sec-resposta">resposta</a><a href="#aud">auditoria</a><a href="#como">como chegamos aqui</a><a href="#rastro">rastro</a></nav>
@@ -403,7 +403,7 @@ function partesResultado(d) {
   const tabela = `<div class="tabela" tabindex="0"><table><thead><tr>${r.colunas.map((c) => `<th>${esc(c)}</th>`).join("")}${iv >= 0 ? "<th></th>" : ""}</tr></thead><tbody>${r.linhas.map((l) => `<tr>${l.map((v) => `<td class="${typeof v === "number" ? "n" : ""}">${num(v)}</td>`).join("")}${iv >= 0 && maior ? `<td style="width:28%"><div class="barra" style="width:${(100 * Math.abs(l[iv] || 0) / maior).toFixed(1)}%"></div></td>` : ""}</tr>`).join("")}</tbody></table></div>`;
   const checks = a.checagens.map((c) => `<tr><td class="${c.ok ? "ok" : c.nivel}">${c.ok ? "ok" : c.nivel}</td><td>${esc(c.checagem)}</td><td>${esc(c.detalhe)}</td></tr>`).join("");
   const avisos = a.checagens.filter((c) => !c.ok).length;
-  const selo = `${plural(a.checagens.length, "checagem", "checagens")} · ${plural(avisos, "aviso", "avisos")} · ${a.aprovado_camada1 ? "camada 1 aprovada" : "camada 1 com erro"}${d.revisao?.aprovado ? ` · aprovada por ${esc(d.revisao.revisor.split("@")[0])}` : ""}`;
+  const selo = `${plural(a.checagens.length, "checagem", "checagens")} · ${plural(avisos, "aviso", "avisos")} · ${a.aprovado_camada1 ? "camada 1 aprovada" : "camada 1 com erro"}${d.revisao?.aprovado ? ` · aprovada por ${esc(d.nomes?.[d.revisao.revisor] || d.revisao.revisor.split("@")[0])}` : ""}`;
   const podeRevisar = d.status === "em_revisao" && ["revisor", "admin"].includes(sessao.papel);
   return {
     total: r.total != null ? `<div class="bloco"><p class="rot" style="margin:0">total de ${esc(r.medida)}</p><div class="total">${num(r.total)}</div><p class="quem selo-aud">${selo}</p></div>` : "",
@@ -432,8 +432,8 @@ function detalheLegivel(txt) {
   return Object.entries(o).map(([k, v]) => `${k.replace(/_/g, " ")}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(" · ");
 }
 
-function rastroHtml(eventos) {
-  return `<div class="bloco rastro">${eventos.map((e) => `<div><b>${esc(e.ator.split("@")[0])}</b><span>${esc(e.acao.replace(/_/g, " "))} · ${esc(detalheLegivel(e.detalhe).slice(0, 260))}</span></div>`).join("")}</div>`;
+function rastroHtml(eventos, nomes = {}) {
+  return `<div class="bloco rastro">${eventos.map((e) => `<div><b>${esc(nomes[e.ator] || e.ator.split("@")[0])}</b><span>${esc(e.acao.replace(/_/g, " "))} · ${esc(detalheLegivel(e.detalhe).slice(0, 260))}</span></div>`).join("")}</div>`;
 }
 
 function dobra(id, titulo, corpo, aberto = false) {

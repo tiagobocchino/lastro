@@ -578,11 +578,12 @@ def abrir(dados: NovaDemanda, s: Annotated[Sessao, Depends(sessao)], p: Annotate
 
 
 @app.get("/api/demandas/{did}")
-def ver(did: int, p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+def ver(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     d = p.repo.demanda(did)
     if not d:
         raise HTTPException(404, "demanda não encontrada")
-    return _resumo(d) | {"eventos": p.repo.eventos(did)}
+    nomes = {u["email"]: u["nome"] for u in banco.usuarios(s.tenant)}  # revisor e eventos gravam o e-mail; a tela mostra o nome
+    return _resumo(d) | {"eventos": p.repo.eventos(did), "nomes": nomes}
 
 
 @app.post("/api/demandas/{did}/grill")
@@ -1077,7 +1078,7 @@ def _enviar_planilha(tenant: str, email: str = "lastro") -> dict:
     bi = _bi()
     a = bi.acesso(tenant)
     if not a or not a["ativo"]:
-        raise BIIndisponivel("ligue o BI da empresa antes de enviar para a planilha")
+        raise BIIndisponivel("Ligue o BI da empresa antes de enviar para a planilha")
     http = _cliente_oauth()
     try:
         tabelas = {t: bi.linhas(a["nome"], t) for t in bi.tabelas_publicadas(a["nome"]) if t.startswith(planilha_bi.PREFIXO)}

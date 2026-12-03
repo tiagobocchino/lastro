@@ -412,3 +412,11 @@ def test_gemini_sobrecarregado_tenta_o_modelo_reserva():
     assert nucleo.MODELO_GEMINI_RESERVA != nucleo.MODELO_GEMINI
     # o reserva não repete o principal mesmo quando o modelo vem de fora
     assert [f.model for f in nucleo.modelo_gemini("chave-falsa", nucleo.MODELO_GEMINI_RESERVA).fallbacks] == [nucleo.MODELO_GEMINI]
+
+
+def test_detalhe_da_analise_traz_o_nome_de_quem_aprovou(api_aprovada):
+    """LST-84 item 9: a tela mostrava "aprovada por rui" (pedaço do e-mail); agora mostra o nome cadastrado."""
+    _, c, _, ana, rui, did = api_aprovada
+    c.post(f"/api/demandas/{did}/revisao", headers=rui, json={"aprovado": True, "parecer": "ok"})
+    d = c.get(f"/api/demandas/{did}", headers=ana).json()
+    assert d["nomes"]["rui@acme"] == "Rui" and "ana@outra" not in d["nomes"]
