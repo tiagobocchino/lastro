@@ -364,8 +364,9 @@ footer { margin-top: 112px; border-top: 1px solid var(--linha); color: var(--qui
 .colunas ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px }
 .colunas a { color: var(--tinta); text-decoration: none; display: inline-block; padding-block: 8px }
 .colunas a:hover { color: var(--ouro-tx) }
-.marca-grande { display: flex; align-items: center; gap: .14em; font: 800 clamp(56px, 17vw, 220px)/1 var(--f-disp); letter-spacing: -.03em; color: var(--tinta); padding-block: 8px 32px; overflow: hidden }
-.marca-grande svg { width: 1.12em; height: 1.12em; flex: none; margin-left: -.12em }
+.marca-rodape { display: inline-flex; align-items: center; gap: 8px }
+.marca-rodape svg { width: 20px; height: 20px; flex: none }
+.marca-rodape b { font: 700 16px/1 var(--f-disp); letter-spacing: -.02em; color: var(--tinta) }
 .base { border-top: 1px solid var(--linha); padding-block: 22px 40px; display: flex; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; font-size: 13.5px }
 /* Teste com a sua planilha (LST-43): ids e classes usados pelo demo.js */
 .teste { display: grid; grid-template-columns: 5fr 7fr; gap: 64px; align-items: start }
@@ -851,11 +852,7 @@ footer { margin-top: 112px; border-top: 1px solid var(--linha); color: var(--qui
       <nav aria-labelledby="r-contato"><h2 id="r-contato">contato</h2><ul><li><a href="https://wa.me/5561999520802" target="_blank" rel="noopener">WhatsApp</a></li><li><a href="mailto:lixumlabs@gmail.com">e-mail</a></li></ul></nav>
       <nav aria-labelledby="r-portal"><h2 id="r-portal">portal</h2><ul><li><a href="/web/">entrar no portal</a></li></ul></nav>
     </div>
-    <div class="marca-grande" aria-hidden="true">
-      <svg viewBox="0 0 64 64" fill="none"><rect x="8" y="8" width="32" height="32" rx="3" stroke="var(--tinta)" stroke-width="5"/><rect x="24" y="24" width="32" height="32" rx="3" stroke="var(--prata)" stroke-width="5"/><rect x="26.5" y="26.5" width="11" height="11" fill="var(--ouro)"/></svg>
-      <span>lastro</span>
-    </div>
-    <div class="base"><span>lastro · um produto lixum.labs</span><span>Telas e números desta página vêm da demonstração, com dados fictícios.</span></div>
+    <div class="base"><span class="marca-rodape"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="8" y="8" width="32" height="32" rx="3" stroke="var(--tinta)" stroke-width="5"/><rect x="24" y="24" width="32" height="32" rx="3" stroke="var(--prata)" stroke-width="5"/><rect x="26.5" y="26.5" width="11" height="11" fill="var(--ouro)"/></svg><b>lastro</b><span>· um produto lixum.labs</span></span><span>Telas e números desta página vêm da demonstração, com dados fictícios.</span></div>
   </div>
 </footer>
 
