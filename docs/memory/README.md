@@ -19,3 +19,14 @@ Armadilhas e fatos operacionais. Uma linha por nota.
 - [powerbi-medida-com-nome-de-coluna](powerbi-medida-com-nome-de-coluna.md) — medida e coluna com o mesmo nome (sem diferenciar caixa) impedem o PBIP de abrir; TMDL não tem schema, só o Desktop acusa.
 - [lighthouse-nao-mede-375](lighthouse-nao-mede-375.md) — Lighthouse mobile emula 412 px e deu 100 com o site rolando para o lado em 375; medir scrollWidth no Playwright de 320 a 1440.
 - [empresa-exemplo-nomes-no-banco](empresa-exemplo-nomes-no-banco.md) — alfa/beta/gama/delta trocados direto no banco do BI em 26/11; publicar de novo volta os nomes antigos até recarregar a base pelo simulador atual.
+- [svg-texto-escala-com-largura](svg-texto-escala-com-largura.md) — texto dentro de SVG com viewBox escala com a largura; rótulos de eixo vão em HTML (LST-26).
+- [html-gerado-com-meta-charset](html-gerado-com-meta-charset.md) — HTML sem `<meta charset="utf-8">` fica certo na prévia e quebra acentos no Firebase e em `file://` (LST-14).
+- [caixa-faturamento-e-receita](caixa-faturamento-e-receita.md) — na Caixa, "faturamento" é receita do cliente; custo de nuvem se escreve "cobrança" (LST-15).
+- [postgres-copy-aborta-a-transacao](postgres-copy-aborta-a-transacao.md) — erro no meio de COPY aborta a transação: savepoint por tabela; DuckDB sem fetchmany em relações; schema e papel de BI com nome opaco (LST-33).
+- [bi-parquet-tipos-e-endereco-publico](bi-parquet-tipos-e-endereco-publico.md) — tipo do Parquet vem do Postgres; sem `.pbids`; endereço público vem do pedido, não de LASTRO_URL_PUBLICA (LST-47).
+- [prazo-em-thread-nao-para-a-analise](prazo-em-thread-nao-para-a-analise.md) — prazo com thread não cancela a análise: vaga da fila e apagamento no `finally` da thread (LST-42).
+- [playwright-falso-bug-de-renderizacao](playwright-falso-bug-de-renderizacao.md) — roteiro que preenche antes da renderização final perde o texto; conferir a API antes de abrir bug (LST-28).
+- [reenvio-simultaneo-com-servidor-acordando](reenvio-simultaneo-com-servidor-acordando.md) — Render acordando junta cliques: trava por recurso e status relido dentro da trava; teste com barreira (LST-59).
+- [gemini-cai-sem-avisar](gemini-cai-sem-avisar.md) — Gemini cai por 429/503/modelo desligado: modelo reserva, `motivo_llm` no rastro e tela lendo o rastro (LST-54, LST-57).
+- [css-display-vence-hidden](css-display-vence-hidden.md) — `display` no CSS vence o atributo `hidden`; cada elemento precisa do seu `[hidden]` (LST-62).
+- [migracao-antes-do-push-e-sqlite-antigo](migracao-antes-do-push-e-sqlite-antigo.md) — migração no Supabase antes do push na main; SQLite de card anterior refeito na abertura (LST-61 a LST-69).

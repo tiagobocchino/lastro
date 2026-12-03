@@ -74,4 +74,4 @@ Gabarito × agentes sem diferença inexplicada, PBIP aberto no Power BI Desktop 
 
 - No simulador, as empresas viraram alfa, beta, gama e delta; os totais continuam iguais (2cbcb46).
 - No BI da gimi-teste em produção, a troca foi feita direto no banco, a pedido do Tiago.
-- Publicar o BI de novo volta os nomes antigos até a base ser recarregada pelo simulador atual. Ver `docs/memory/gimi-teste-nomes-no-banco.md`.
+- Publicar o BI de novo volta os nomes antigos até a base ser recarregada pelo simulador atual. Ver `docs/memory/empresa-exemplo-nomes-no-banco.md`.

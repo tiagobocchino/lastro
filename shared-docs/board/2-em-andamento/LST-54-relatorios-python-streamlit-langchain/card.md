@@ -42,5 +42,5 @@ especialista: engenheiro-backend
   - RH sem coluna de valor gerava colunas repetidas na conferência, e uma aba com erro derrubava a outra; agora as abas são isoladas (041b243);
   - o Google desligou o `gemini-2.0-flash`; agora o app usa o `gemini-flash-latest` e cai para palavras-chave se o modelo falhar (033aab6).
 - Layout no padrão do painel de entrega: filtros, 4 cartões com o mesmo período do ano anterior, evolução, ranking top 10 e conferência (7ce52ff). Manual em `docs/infra/streamlit.md`.
-- Empresas da gimi-teste com nomes fictícios (alfa, beta, gama e delta), trocados direto no banco do BI; ver `docs/memory/gimi-teste-nomes-no-banco.md`.
+- Empresas da gimi-teste com nomes fictícios (alfa, beta, gama e delta), trocados direto no banco do BI; ver `docs/memory/empresa-exemplo-nomes-no-banco.md`.
 - **Para fechar:** o Tiago confirma o "Pergunte" com o Gemini respondendo no app publicado.

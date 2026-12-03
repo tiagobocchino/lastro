@@ -1,6 +1,6 @@
 ---
 name: unidade-de-contagem
-description: "Quantos" depende da chave: orçamentos, propostas, projetos e números de controle dão contagens diferentes do mesmo recorte
+description: '"Quantos" depende da chave: orçamentos, propostas, projetos e números de controle dão contagens diferentes do mesmo recorte'
 type: metodo
 tags: [contagem, distinct, projeto, proposta, orçamento, chave, deduplicação, última versão, quantidade]
 ---

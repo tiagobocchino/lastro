@@ -35,10 +35,14 @@ Não tem: carga completa a cada execução.
 
 - `clientes` em `/geral/clientes/`
 - `vendedores` em `/geral/vendedores/`
+- `contas_receber` em `/financas/contareceber/`
+- `contas_pagar` em `/financas/contapagar/`
 
 # Armadilhas
 
 - Erro vem com HTTP 200 e faultstring no corpo.
+- Contas (financas): datas em dd/mm/aaaa; a listagem não traz a data da baixa, só status_titulo (RECEBIDO, PAGO, CANCELADO, EM ABERTO, ATRASADO, A VENCER, VENCE HOJE, PAGTO PARCIAL).
+- Contas rateadas em várias categorias vêm com codigo_categoria vazio e o rateio no array categorias.
 - O nome do array muda por endpoint (clientes_cadastro × cadastro).
 - Teto de 100 por página mesmo pedindo mais.
 - Campos aninhados (enderecoEntrega, info) viram colunas com prefixo na silver.

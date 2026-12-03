@@ -17,7 +17,7 @@ Abra o projeto `lastro-teste` no painel do Supabase.
 | `LASTRO_BANCO_URL` | Botão **Connect** (no topo), aba **Transaction pooler** (porta 6543). Copie a URI e troque `[YOUR-PASSWORD]` pela senha do banco. Não lembra a senha? **Database → Settings → Reset database password**. Use o pooler: o Render não alcança o endereço direto do banco, que é só IPv6. |
 | `LASTRO_STORAGE_URL` | `https://dghpdlhztkoyfyqmyjbx.supabase.co` |
 | `LASTRO_STORAGE_CHAVE` | **Project Settings → API Keys → Secret keys**. Crie uma chave chamada `lastro-render` e copie o valor (`sb_secret_…`). |
-| `LASTRO_URL_PUBLICA` | o endereço que o Render der ao serviço. Se o nome `lastro-api` já tiver dono, ele ganha sufixo: o do Lastro é `https://lastro-api-73zx.onrender.com`. Troque em Environment se preciso. |
+| `LASTRO_URL_PUBLICA` | o endereço que o Render der ao serviço. Se o nome `lastro-api` já tiver dono, ele ganha sufixo: o do Lastro é `https://lastro-api-73zx.onrender.com`. Desde o LST-47 o endereço público vem do próprio pedido (`x-forwarded-host`); a variável só vale quando o pedido não traz host. Em 25/11 ela apontava para um host inexistente: confira no painel antes de culpar o código. |
 
 Esses valores são senhas. Cole só no Render: nada de mandar na conversa, nem no GitHub.
 

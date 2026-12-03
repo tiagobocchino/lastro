@@ -21,7 +21,7 @@
 
 ### 1. Uma tabela pronta por demanda (vale para tudo, custo baixo)
 
-- Em cada publicação, além do esquema estrela, o BI ganha `painel_<n>_<assunto>`: fato já ligada às dimensões, nomes de coluna legíveis, data como `date`, "NAO DEFINIDO" no lugar de nulo e uma coluna `registros = 1` para contar.
+- Em cada publicação, além do esquema estrela, o BI ganha `painel_<n>_<assunto>`: fato já ligada às dimensões, nomes de coluna legíveis, data como `date`, vazio continua vazio (o rótulo para o vazio é regra do cliente, ADR 0011; o "NAO DEFINIDO" saiu no LST-46) e uma coluna `registros = 1` para contar.
 - É o padrão `f_resumo_mensal` que o Tiago já usa no Looker: o usuário escolhe **uma tabela**, sem consulta personalizada e sem relações.
 - O PBIP continua usando o esquema estrela; a tabela larga é para quem monta à mão.
 - Resolve também o achado da contagem: o RH vira "soma de registros".
@@ -31,7 +31,7 @@
 - O Lastro serve cada tabela do BI em `https://<api>/bi/v1/<tabela>.parquet`. O certificado é o do Render, emitido por CA pública e aceito pelo Windows e pela Microsoft.
 - A autenticação é uma **chave de leitura do BI** por empresa: revogável, só leitura, a mesma regra da credencial Postgres. Ela vai no cabeçalho da requisição.
 - O PBIP gerado passa a usar `Parquet.Document(Web.Contents(Api, [RelativePath = ..., Headers = ...]))`, com a URL base fixa. O Serviço atualiza na nuvem **sem gateway**; a credencial no Serviço é "Anônimo" e a chave vai no cabeçalho.
-- O Lastro também gera um arquivo `.pbids` (fonte de dados do Power BI): dois cliques abrem o Desktop com a conexão preenchida.
+- ~~O Lastro também gera um arquivo `.pbids`~~ Saiu no LST-47: o `.pbids` não leva o cabeçalho da chave e a conexão dá 401. Só o PBIP.
 - O Postgres direto fica como opção "avançado/DirectQuery", com o guia de certificado.
 - **A validar no teste do Tiago:** atualização agendada no Serviço com fonte Web e cabeçalho fixo; e o volume, já que o egress do Render no plano gratuito tem limite.
 
@@ -51,7 +51,7 @@
 ## Tela "Conectar ao BI" do portal (como fica para o usuário)
 
 1. O usuário escolhe a ferramenta: **Power BI**, **Data Studio** ou **Outro (Postgres)**.
-2. **Power BI:** baixar o projeto pronto (PBIP) ou o atalho `.pbids`, e copiar a chave de leitura. Sem certificado.
+2. **Power BI:** baixar o projeto pronto (PBIP) e copiar a chave de leitura. Sem certificado.
 3. **Data Studio:** "Enviar para minha planilha Google". A tela mostra o link da planilha e os 3 cliques no Data Studio.
 4. **Postgres:** os dados de hoje, com o guia de certificado.
 5. **Conferência:** para cada tabela, o portal mostra o total de controle, por exemplo "vendido 211.290.267,16". O usuário compara com o cartão do painel e sabe na hora se está certo.
@@ -61,8 +61,8 @@
 
 | Card | Escopo | Depende |
 | --- | --- | --- |
-| A · Tabela pronta por demanda | `painel_<n>_*` na publicação do BI, `registros`, NAO DEFINIDO e testes | — |
-| B · Power BI por HTTPS | endpoint Parquet com chave de leitura, PBIP com `Web.Contents`, `.pbids` e teste no Serviço | A |
+| A · Tabela pronta por demanda | `painel_<n>_*` na publicação do BI, `registros` e testes (vazio continua vazio) | — |
+| B · Power BI por HTTPS | endpoint Parquet com chave de leitura, PBIP com `Web.Contents` (sem `.pbids`) e teste no Serviço | A |
 | C · Data Studio pela planilha Google | envio para planilha do cliente com `drive.file`, a cada publicação, e guia de 3 cliques | A |
 | D · Conectar ao BI, a tela | escolha da ferramenta, conferência por total de controle e tabela de erros conhecidos | B, C |
 | E · Linhagem automática | Mermaid e notebook de conferência por painel | — |
