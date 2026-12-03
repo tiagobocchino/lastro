@@ -2,7 +2,7 @@
 chave: LST-82
 jira: https://adelecrm.atlassian.net/browse/LST-82
 secao: MKT
-status: backlog
+status: em-andamento
 especialista: engenheiro-frontend
 ---
 
