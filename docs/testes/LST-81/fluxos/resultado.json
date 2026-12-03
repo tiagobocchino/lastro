@@ -1,0 +1,303 @@
+{
+ "url": "http://127.0.0.1:8000",
+ "quando": "2026-12-03T20:46:25.588Z",
+ "resumo": {
+  "passou": 18
+ },
+ "passos": [
+  {
+   "fluxo": "F4",
+   "passo": "01-contas",
+   "largura": 1440,
+   "esperado": "admin abre Financeiro → Contas com o formulário de nova conta",
+   "obtido": "formulário aberto; 0 contas · R$ 0,00",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-01-contas-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "02-parcelas-sem-repeticao",
+   "largura": 1440,
+   "esperado": "sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido",
+   "obtido": "repetição \"não repete\": hidden=true, display=none, escondido",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-02-parcelas-sem-repeticao-1440.png",
+    "capturas/F4-02-parcelas-sem-repeticao-form-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": true,
+    "display": "none",
+    "visivel": false,
+    "alto": 0
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "03-parcelas-mensal",
+   "largura": 1440,
+   "esperado": "sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido",
+   "obtido": "repetição \"mensal\": hidden=true, display=none, escondido",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-03-parcelas-mensal-1440.png",
+    "capturas/F4-03-parcelas-mensal-form-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": true,
+    "display": "none",
+    "visivel": false,
+    "alto": 0
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "04-parcelas-parcelado",
+   "largura": 1440,
+   "esperado": "com repetição 'parcelado', o campo Parcelas aparece",
+   "obtido": "repetição \"parcelas\": hidden=false, display=grid, VISÍVEL (75px de altura)",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-04-parcelas-parcelado-1440.png",
+    "capturas/F4-04-parcelas-parcelado-elemento-1440.png",
+    "capturas/F4-04-parcelas-parcelado-form-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": false,
+    "display": "grid",
+    "visivel": true,
+    "alto": 75
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "05-parcelas-volta-nao-repete",
+   "largura": 1440,
+   "esperado": "sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido",
+   "obtido": "repetição \"não repete\": hidden=true, display=none, escondido",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-05-parcelas-volta-nao-repete-1440.png",
+    "capturas/F4-05-parcelas-volta-nao-repete-form-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": true,
+    "display": "none",
+    "visivel": false,
+    "alto": 0
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "06-lancar",
+   "largura": 1440,
+   "esperado": "lançar conta a pagar \"QA LST-73 conta 1440 75908\" → aparece em aberto com o aviso \"Conta lançada.\"",
+   "obtido": "aviso \"Conta lançada.\"; item: QA LST-73 conta 1440 75908 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria − R$ 321,09 paguei editar",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-06-lancar-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "07-baixa",
+   "largura": 1440,
+   "esperado": "paguei → diálogo de baixa → confirmar → conta paga",
+   "obtido": "aviso \"Baixa feita: QA LST-73 conta 1440 75908.\"; item: QA LST-73 conta 1440 75908 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria paga em 03/12/2026 − R$ 321,09 desfazer baixa",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-07-baixa-1440.png",
+    "capturas/F4-07-baixa-dialogo-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "08-estorno",
+   "largura": 1440,
+   "esperado": "desfazer baixa (clique + confirmar) → conta volta a ficar em aberto",
+   "obtido": "botão pediu \"confirmar\"; aviso \"A conta voltou a ficar em aberto.\"; item: QA LST-73 conta 1440 75908 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria − R$ 321,09 paguei editar",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-08-estorno-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "09-fechamento",
+   "largura": 1440,
+   "esperado": "aba Fechamento mostra o mês atual com caixa, comparação e pendências (sem fechar)",
+   "obtido": "mês 2026-12; seções: Caixa de 12/2026 | Contra 11/2026 | Pendências; 1 pendência(s); botão: \"fechar 12/2026\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-09-fechamento-1440.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "01-contas",
+   "largura": 375,
+   "esperado": "admin abre Financeiro → Contas com o formulário de nova conta",
+   "obtido": "formulário aberto; 1 conta · R$ 321,09",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-01-contas-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "02-parcelas-sem-repeticao",
+   "largura": 375,
+   "esperado": "sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido",
+   "obtido": "repetição \"não repete\": hidden=true, display=none, escondido",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-02-parcelas-sem-repeticao-375.png",
+    "capturas/F4-02-parcelas-sem-repeticao-form-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": true,
+    "display": "none",
+    "visivel": false,
+    "alto": 0
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "03-parcelas-mensal",
+   "largura": 375,
+   "esperado": "sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido",
+   "obtido": "repetição \"mensal\": hidden=true, display=none, escondido",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-03-parcelas-mensal-375.png",
+    "capturas/F4-03-parcelas-mensal-form-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": true,
+    "display": "none",
+    "visivel": false,
+    "alto": 0
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "04-parcelas-parcelado",
+   "largura": 375,
+   "esperado": "com repetição 'parcelado', o campo Parcelas aparece",
+   "obtido": "repetição \"parcelas\": hidden=false, display=grid, VISÍVEL (75px de altura)",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-04-parcelas-parcelado-375.png",
+    "capturas/F4-04-parcelas-parcelado-elemento-375.png",
+    "capturas/F4-04-parcelas-parcelado-form-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": false,
+    "display": "grid",
+    "visivel": true,
+    "alto": 75
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "05-parcelas-volta-nao-repete",
+   "largura": 375,
+   "esperado": "sem 'parcelado', o campo Parcelas (label.so-parcelas, hidden) fica escondido",
+   "obtido": "repetição \"não repete\": hidden=true, display=none, escondido",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-05-parcelas-volta-nao-repete-375.png",
+    "capturas/F4-05-parcelas-volta-nao-repete-form-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0,
+   "estado_label": {
+    "hidden": true,
+    "display": "none",
+    "visivel": false,
+    "alto": 0
+   }
+  },
+  {
+   "fluxo": "F4",
+   "passo": "06-lancar",
+   "largura": 375,
+   "esperado": "lançar conta a pagar \"QA LST-73 conta 375 80682\" → aparece em aberto com o aviso \"Conta lançada.\"",
+   "obtido": "aviso \"Conta lançada.\"; item: QA LST-73 conta 375 80682 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria − R$ 321,09 paguei editar",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-06-lancar-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "07-baixa",
+   "largura": 375,
+   "esperado": "paguei → diálogo de baixa → confirmar → conta paga",
+   "obtido": "aviso \"Baixa feita: QA LST-73 conta 375 80682.\"; item: QA LST-73 conta 375 80682 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria paga em 03/12/2026 − R$ 321,09 desfazer baixa",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-07-baixa-375.png",
+    "capturas/F4-07-baixa-dialogo-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "08-estorno",
+   "largura": 375,
+   "esperado": "desfazer baixa (clique + confirmar) → conta volta a ficar em aberto",
+   "obtido": "botão pediu \"confirmar\"; aviso \"A conta voltou a ficar em aberto.\"; item: QA LST-73 conta 375 80682 a pagar · vence 13/12/2026 · Fornecedor QA · sem categoria − R$ 321,09 paguei editar",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-08-estorno-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  },
+  {
+   "fluxo": "F4",
+   "passo": "09-fechamento",
+   "largura": 375,
+   "esperado": "aba Fechamento mostra o mês atual com caixa, comparação e pendências (sem fechar)",
+   "obtido": "mês 2026-12; seções: Caixa de 12/2026 | Contra 11/2026 | Pendências; 2 pendência(s); botão: \"fechar 12/2026\"",
+   "situacao": "passou",
+   "evidencia": [
+    "capturas/F4-09-fechamento-375.png"
+   ],
+   "console": [],
+   "rolagem_horizontal": 0
+  }
+ ]
+}
