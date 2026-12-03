@@ -33,7 +33,7 @@ from .conectores import EXTENSOES
 from .config import carregar
 from .espelho import abrir_espelho
 from .politica import PermissaoNegada
-from .rotulos import eh_moeda
+from .rotulos import eh_moeda, legivel
 from .saas import oauth
 from .servico import Plataforma
 from .somente_leitura import EscritaBloqueada
@@ -546,7 +546,16 @@ def _resumo(d: dict) -> dict:
     return {
         "id": d["id"], "pergunta": d["pergunta"], "status": d["status"], "autor": d["autor"], "grill": d["grill"],
         "respostas": d["respostas"], "resposta": r.get("resposta"), "auditoria": r.get("auditoria"), "modelo": r.get("modelo"), "revisao": r.get("revisao"),
-    }
+    } | _rotulos(r.get("resposta"))
+
+
+def _rotulos(resp: dict | None) -> dict:
+    """Nomes legíveis da resposta para a tela (LST-84): colunas cruas viram rótulo com acento; dinheiro sai com R$."""
+    if not resp:
+        return {}
+    medida = resp.get("medida") or ""
+    cols = {c: legivel(c[6:] if c.startswith("total_") else c, inicial=True) for c in resp.get("colunas") or []}
+    return {"rotulos": {"medida": legivel(medida), "colunas": cols}, "moeda": bool(medida) and eh_moeda({"coluna": medida, "agregacao": "soma"})}
 
 
 def _erro(e: Exception) -> HTTPException:

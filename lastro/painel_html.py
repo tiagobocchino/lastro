@@ -411,9 +411,9 @@ h1 {{ font:700 26px/1.2 var(--f-disp); margin:0 0 4px; text-wrap:balance }} h2 {
 .filtros select {{ min-height:44px; min-width:150px; padding:0 12px; border-radius:8px; background:var(--sup); color:var(--tinta); border:1px solid var(--campo); font:15px var(--f-texto); text-transform:none; letter-spacing:0 }}
 .filtros button {{ min-height:44px; padding:0 14px; border-radius:8px; border:1px solid var(--campo); background:transparent; color:var(--tinta); font:600 14px var(--f-texto); cursor:pointer }}
 .cartoes {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap:12px; margin-bottom:12px }}
-.cartao {{ background:var(--sup); border:1px solid var(--linha); border-radius:10px; padding:14px 16px; display:grid; gap:4px; min-width:0 }}
+.cartao {{ background:var(--sup); border:1px solid var(--linha); border-radius:10px; padding:14px 16px; display:grid; gap:4px; min-width:0; container-type:inline-size }}
 .cartao .rot {{ font:500 11px var(--f-dado); text-transform:uppercase; letter-spacing:.08em; color:var(--quieta) }}
-.cartao b {{ font:700 28px/1.15 var(--f-disp); font-variant-numeric:tabular-nums; overflow-wrap:anywhere }}
+.cartao b {{ font:700 clamp(17px, 11cqi, 28px)/1.15 var(--f-disp); font-variant-numeric:tabular-nums; white-space:nowrap }}  /* LST-84: o número não quebra no meio */
 .sub {{ font-size:13px; margin:4px 0 0 }} .parcial {{ font:500 11px var(--f-dado); color:var(--quieta); text-transform:uppercase }} .ult {{ grid-column:1/-1 }} .delta {{ font:600 13px var(--f-dado) }} .delta.sobe {{ color:var(--ok) }} .delta.desce {{ color:var(--erro) }}
 .grade {{ display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); gap:12px }}
 .bloco.linha {{ order:-1 }} .c3 {{ grid-column:span 3 }} .c4 {{ grid-column:span 4 }} .c8 {{ grid-column:span 8 }} .c12 {{ grid-column:1/-1 }}
@@ -432,7 +432,7 @@ th, td {{ text-align:left; padding:7px 10px; border-bottom:1px solid var(--linha
 .n {{ text-align:right; font-family:var(--f-dado); font-variant-numeric:tabular-nums }}
 tfoot td {{ font-weight:600; border-top:2px solid var(--tinta); border-bottom:0 }}
 @media (max-width: 900px) {{ .c3 {{ grid-column:span 6 }} .c4, .c8 {{ grid-column:1/-1 }} }}
-@media (max-width: 520px) {{ .c3 {{ grid-column:1/-1 }} .filtros select {{ min-width:0; width:100% }} .filtros label {{ flex:1 1 140px }} .cartao b {{ font-size:24px }} }}
+@media (max-width: 520px) {{ .c3 {{ grid-column:1/-1 }} .filtros select {{ min-width:0; width:100% }} .filtros label {{ flex:1 1 140px }} }}
 </style></head><body><main>
 <h1>{_e(spec['titulo'])}</h1>
 <p class="quieta">{_e(origem)}</p>

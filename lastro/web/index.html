@@ -29,7 +29,7 @@ h1 { font: 700 28px/1.15 var(--f-disp); margin: 0 0 6px; text-wrap: balance } h2
 .item span:first-child { font-size: 14px; line-height: 1.35 }
 .status { font: 500 11px var(--f-dado); padding: 2px 8px; border-radius: 99px; justify-self: start; background: var(--linha); color: var(--tinta) }
 .status.grill { background: var(--ouro-f); color: var(--ouro-tx) } .status.em_revisao { background: var(--ouro-f); color: var(--ouro-tx) }
-.status.aprovada { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok) } .status.reprovada { background: color-mix(in srgb, var(--erro) 18%, transparent); color: var(--erro) }
+.status.aprovada { background: color-mix(in srgb, var(--ok) 10%, transparent); color: var(--ok) } .status.reprovada { background: color-mix(in srgb, var(--erro) 10%, transparent); color: var(--erro) }
 .bloco { background: var(--sup); border: 1px solid var(--linha); border-radius: 10px; padding: 18px; display: grid; gap: 14px; min-width: 0 }
 label { display: grid; gap: 6px; font-weight: 500 } label small { color: var(--quieta); font-weight: 400 }
 #emails { margin-bottom: 16px } .linha-check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400 } .linha-check input { width: 20px; height: 20px; margin: 2px 0 0; flex: none }
@@ -142,7 +142,7 @@ a.cartao-mod:hover { border-color: var(--ouro); box-shadow: 0 2px 0 var(--ouro-f
 .tudo-em-dia { display: flex; align-items: center; gap: 10px; color: var(--ok); margin: 0 } .tudo-em-dia .ic { color: var(--ok) }
 .numeros-ini { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px }
 .numero-ini { display: grid; gap: 4px; align-content: start; background: var(--sup); border: 1px solid var(--linha); border-radius: 12px; padding: 18px; color: var(--tinta); text-decoration: none }
-.numero-ini:hover { border-color: var(--ouro) } .numero-ini b { font: 700 30px/1.15 var(--f-disp); font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+.numero-ini:hover { border-color: var(--ouro) } .numero-ini { container-type: inline-size } .numero-ini b { font: 700 clamp(18px, 10.5cqi, 30px)/1.15 var(--f-disp); font-variant-numeric: tabular-nums; white-space: nowrap }
 .numero-ini .pergunta { font-size: 14px; color: var(--tinta); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
 .vazio { display: flex; gap: 16px; align-items: flex-start; background: var(--sup); border: 1px dashed var(--campo); border-radius: 12px; padding: 20px } .vazio p { margin: 4px 0 12px } .vazio.pequeno { padding: 12px; border-style: dashed }
 .cartoes-mod.compacto { margin-top: 0 } .cartoes-mod.compacto .cartao-mod { min-height: 0; padding: 14px }

@@ -14,25 +14,28 @@ const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 // nome → { viewport, passos(page) }
 const DESK = { width: 1440, height: 900 }, FONE = { width: 390, height: 844 };
 const CAPTURAS = {
-  // Contorno só da captura (bug relatado, não corrigido): no Início, o botão "criar ação" herda width:100% de
-  // `.atencao button` e espreme o texto do alerta numa coluna estreita. A versão sem o contorno fica em inicio-bug.png.
-  inicio: { vp: DESK, f: async (p) => { await p.addStyleTag({ content: ".atencao .acao-ini{width:auto}" }); await p.evaluate(() => ir("inicio")); } },
-  "inicio-bug": { vp: DESK, f: (p) => p.evaluate(() => ir("inicio")) },
+  inicio: { vp: DESK, f: (p) => p.evaluate(() => ir("inicio")) },
   indicadores: { vp: DESK, f: async (p) => {
     await p.evaluate(() => ir("indicadores")); await esperar(p);
     await p.evaluate(() => { const y = document.querySelector("article.indicador").getBoundingClientRect().top + scrollY - 24; scrollTo(0, y); });
   } },
   analise: { vp: DESK, f: (p) => p.evaluate(() => ir("analises", 1)) },
+  "dashboard-todos": { vp: DESK, f: async (p) => {
+    await p.evaluate(() => ir("analises", 1)); await esperar(p);
+    await p.evaluate(() => { const y = document.querySelector("iframe.dash").getBoundingClientRect().top + scrollY - 70; scrollTo(0, y); });
+  } },
+  analise2: { vp: DESK, f: async (p) => {
+    await p.evaluate(() => ir("analises", 2)); await esperar(p);
+    await p.evaluate(() => { const y = document.querySelector("#sec-resposta").getBoundingClientRect().top + scrollY - 24; scrollTo(0, y); });
+  } },
   dashboard: { vp: DESK, f: async (p) => {
     await p.evaluate(() => ir("analises", 1)); await esperar(p);
     const f = p.frames().find((x) => x !== p.mainFrame());
-    for (const sel of await f.$$("select")) {  // filtro ANO = 2026: tira da comparação a linha solta de 2027 da base de exemplo
+    for (const sel of await f.$$("select")) {  // filtro ANO = 2026: o comparativo tem de mostrar 2025, não "sem dados"
       if ((await sel.$$eval("option", (o) => o.map((x) => x.value))).includes("2026")) { await sel.selectOption("2026"); break; }
     }
     await pausa(800);
-    // os cartões de KPI quebram o número em duas linhas (bug relatado); a captura começa no gráfico por mês
-    const dentro = await f.evaluate(() => { const h = [...document.querySelectorAll("h2,h3,h4,b,strong,div")].find((e) => e.textContent.trim() === "Valor vendido por mês"); return h.getBoundingClientRect().top; });
-    await p.evaluate((d) => { const y = document.querySelector("iframe.dash").getBoundingClientRect().top + scrollY + d - 70; scrollTo(0, y); }, dentro);
+    await p.evaluate(() => { const y = document.querySelector("iframe.dash").getBoundingClientRect().top + scrollY - 70; scrollTo(0, y); });
   } },
   pergunte: { vp: DESK, f: async (p) => {
     await p.evaluate(() => ir("analises", 1)); await esperar(p);

@@ -400,13 +400,13 @@ function partesResultado(d) {
   const r = d.resposta, a = d.auditoria, m = d.modelo;
   const iv = r.colunas.findIndex((c) => c.startsWith("total_"));
   const maior = iv >= 0 ? Math.max(...r.linhas.map((l) => Math.abs(l[iv] || 0)), 0) : 0;
-  const tabela = `<div class="tabela" tabindex="0"><table><thead><tr>${r.colunas.map((c) => `<th>${esc(c)}</th>`).join("")}${iv >= 0 ? "<th></th>" : ""}</tr></thead><tbody>${r.linhas.map((l) => `<tr>${l.map((v) => `<td class="${typeof v === "number" ? "n" : ""}">${num(v)}</td>`).join("")}${iv >= 0 && maior ? `<td style="width:28%"><div class="barra" style="width:${(100 * Math.abs(l[iv] || 0) / maior).toFixed(1)}%"></div></td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+  const tabela = `<div class="tabela" tabindex="0"><table><thead><tr>${r.colunas.map((c) => `<th>${esc(d.rotulos?.colunas?.[c] ?? c)}${d.moeda && c.startsWith("total_") ? " (R$)" : ""}</th>`).join("")}${iv >= 0 ? "<th></th>" : ""}</tr></thead><tbody>${r.linhas.map((l) => `<tr>${l.map((v) => `<td class="${typeof v === "number" ? "n" : ""}">${num(v)}</td>`).join("")}${iv >= 0 && maior ? `<td style="width:28%"><div class="barra" style="width:${(100 * Math.abs(l[iv] || 0) / maior).toFixed(1)}%"></div></td>` : ""}</tr>`).join("")}</tbody></table></div>`;
   const checks = a.checagens.map((c) => `<tr><td class="${c.ok ? "ok" : c.nivel}">${c.ok ? "ok" : c.nivel}</td><td>${esc(c.checagem)}</td><td>${esc(c.detalhe)}</td></tr>`).join("");
   const avisos = a.checagens.filter((c) => !c.ok).length;
   const selo = `${plural(a.checagens.length, "checagem", "checagens")} · ${plural(avisos, "aviso", "avisos")} · ${a.aprovado_camada1 ? "camada 1 aprovada" : "camada 1 com erro"}${d.revisao?.aprovado ? ` · aprovada por ${esc(d.nomes?.[d.revisao.revisor] || d.revisao.revisor.split("@")[0])}` : ""}`;
   const podeRevisar = d.status === "em_revisao" && ["revisor", "admin"].includes(sessao.papel);
   return {
-    total: r.total != null ? `<div class="bloco"><p class="rot" style="margin:0">total de ${esc(r.medida)}</p><div class="total">${num(r.total)}</div><p class="quem selo-aud">${selo}</p></div>` : "",
+    total: r.total != null ? `<div class="bloco"><p class="rot" style="margin:0">total de ${esc(d.rotulos?.medida ?? r.medida)}</p><div class="total">${d.moeda ? "R$ " : ""}${num(r.total)}</div><p class="quem selo-aud">${selo}</p></div>` : "",
     resposta: `<h2 id="sec-resposta">Resposta</h2><div class="bloco">${d.resposta?.cortada ? `<p class="quem">Mostrando as primeiras ${num(d.resposta.cortada)} linhas; o total considera todas.</p>` : ""}${tabela}</div>`,
     auditoriaTitulo: `Auditoria técnica · camada 1 <span class="${a.aprovado_camada1 ? "ok" : "erro"}" style="font:600 13px var(--f-dado)">${a.aprovado_camada1 ? "aprovada" : "com erro"}</span>`,
     auditoria: `<div class="bloco tabela"><table class="chk"><tbody>${checks}</tbody></table></div>`,

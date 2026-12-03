@@ -434,3 +434,11 @@ def test_comparativo_do_ano_ignora_data_futura_e_respeita_o_filtro_de_ano(demand
     assert comp["ano"] == int(c["ultimo"][:4]) and comp["anterior"] is not None
     com_filtro = painel_html.contas(spec, c, {"ano": str(comp["ano"])})["comparacao"]
     assert com_filtro["anterior"] == pytest.approx(comp["anterior"]) and com_filtro["atual"] == pytest.approx(comp["atual"])
+
+
+def test_detalhe_da_analise_traz_rotulos_legiveis_e_moeda(api_aprovada):
+    """LST-84 itens 2 e 7 na tela da análise: "total de valor_vendido" e cabeçalho "total_valor_vendido" saíam crus."""
+    _, c, _, ana, _, did = api_aprovada
+    d = c.get(f"/api/demandas/{did}", headers=ana).json()
+    assert d["rotulos"]["medida"] == "valor vendido" and d["moeda"] is True
+    assert d["rotulos"]["colunas"]["total_valor_vendido"] == "Valor vendido"
