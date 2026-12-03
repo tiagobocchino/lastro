@@ -36,7 +36,7 @@ const anota = (id, cenario, ok, resultado, evidencia = []) => {
       invisiveis: [...document.querySelectorAll(".rev")].filter((e) => getComputedStyle(e).opacity === "0").length,
       h1: document.querySelectorAll("h1").length,
     }));
-    await page.addScriptTag({ content: AXE });
+    await page.evaluate(AXE + "\n;0")  // via CDP: a CSP (LST-79) barra script inline injetado;
     const axe = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }))
       .violations.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes[0].target.join(" ")}`));
     const cap = `pagina-${largura}.png`;

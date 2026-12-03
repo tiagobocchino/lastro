@@ -51,7 +51,7 @@ async function medir(page, nome, largura, erros) {
     titulo: (document.querySelector("#painel h1, main h1, h1") || {}).textContent || "",
     erroTela: [...document.querySelectorAll(".erro-msg, [role=alert].erro")].map((e) => e.textContent.trim()).filter(Boolean).slice(0, 3),
   }));
-  await page.addScriptTag({ content: AXE });
+  await page.evaluate(AXE + "\n;0")  // via CDP: a CSP (LST-79) barra script inline injetado;
   const axe = await page.evaluate(async () => {
     const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } });
     return r.violations.map((v) => ({ id: v.id, impacto: v.impact, nos: v.nodes.length, alvo: v.nodes[0] && v.nodes[0].target.join(" ") }));

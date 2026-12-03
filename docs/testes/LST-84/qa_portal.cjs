@@ -23,7 +23,7 @@ const anota = (id, cenario, ok, resultado) => { testes.push({ id, cenario, situa
     await p.goto(`${URL}/`); await p.waitForFunction(() => typeof me !== "undefined" && me && me.menu);
     await p.evaluate(js); await p.waitForLoadState("networkidle"); await p.waitForTimeout(800);
     const rol = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    await p.addScriptTag({ content: AXE });
+    await p.evaluate(AXE + "\n;0")  // via CDP: a CSP (LST-79) barra script inline injetado;
     const axe = await p.evaluate(async () => (await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } })).violations.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes[0].target.join(" ")}`));
     anota(`L84-${nome}-${w}`, `${nome} em ${w} px: sem rolagem lateral, axe limpo, console limpo`, rol <= 0 && !axe.length && !erros.length,
       `rolagem ${rol}; axe: ${axe.length ? axe.join("; ") : "0"}; console: ${erros.length ? erros.join(" | ") : "limpo"}`);
