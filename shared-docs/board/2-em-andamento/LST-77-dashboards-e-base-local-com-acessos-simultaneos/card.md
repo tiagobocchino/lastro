@@ -2,7 +2,7 @@
 chave: LST-77
 jira: https://adelecrm.atlassian.net/browse/LST-77
 secao: NUC
-status: backlog
+status: em-andamento
 especialista: engenheiro-de-dados
 ---
 
