@@ -57,140 +57,112 @@
    "id": "L77-V2-10-inicio",
    "cenario": "Volume V2: /api/inicio com 10 clientes simultâneos",
    "situacao": "passou",
-   "resultado": "40 pedidos, 0 erros; p50 60 ms, p95 111 ms",
-   "evidencia": [
-    "volume-resultado.json"
-   ],
+   "resultado": "40 pedidos, 0 erros; p50 60 ms, p95 111 ms (volume-resultado.json)",
+   "evidencia": [],
    "vinculo": "LST-77"
   },
   {
    "id": "L77-V2-10-demandas",
    "cenario": "Volume V2: /api/demandas com 10 clientes simultâneos",
    "situacao": "passou",
-   "resultado": "40 pedidos, 0 erros; p50 56 ms, p95 80 ms",
-   "evidencia": [
-    "volume-resultado.json"
-   ],
+   "resultado": "40 pedidos, 0 erros; p50 56 ms, p95 80 ms (volume-resultado.json)",
+   "evidencia": [],
    "vinculo": "LST-77"
   },
   {
    "id": "L77-V2-10-crm-clientes",
    "cenario": "Volume V2: /api/crm/clientes com 10 clientes simultâneos",
    "situacao": "passou",
-   "resultado": "40 pedidos, 0 erros; p50 57 ms, p95 83 ms",
-   "evidencia": [
-    "volume-resultado.json"
-   ],
+   "resultado": "40 pedidos, 0 erros; p50 57 ms, p95 83 ms (volume-resultado.json)",
+   "evidencia": [],
    "vinculo": "LST-77"
   },
   {
    "id": "L77-V2-10-tarefas",
    "cenario": "Volume V2: /api/tarefas com 10 clientes simultâneos",
    "situacao": "passou",
-   "resultado": "40 pedidos, 0 erros; p50 49 ms, p95 117 ms",
-   "evidencia": [
-    "volume-resultado.json"
-   ],
+   "resultado": "40 pedidos, 0 erros; p50 49 ms, p95 117 ms (volume-resultado.json)",
+   "evidencia": [],
    "vinculo": "LST-77"
   },
   {
    "id": "L77-V2-10-financeiro-contas",
    "cenario": "Volume V2: /api/financeiro/contas com 10 clientes simultâneos",
    "situacao": "passou",
-   "resultado": "40 pedidos, 0 erros; p50 48 ms, p95 75 ms",
-   "evidencia": [
-    "volume-resultado.json"
-   ],
+   "resultado": "40 pedidos, 0 erros; p50 48 ms, p95 75 ms (volume-resultado.json)",
+   "evidencia": [],
    "vinculo": "LST-77"
   },
   {
    "id": "L77-V2-10-indicadores",
    "cenario": "Volume V2: /api/indicadores com 10 clientes simultâneos",
    "situacao": "passou",
-   "resultado": "40 pedidos, 0 erros; p50 53 ms, p95 75 ms",
-   "evidencia": [
-    "volume-resultado.json"
-   ],
+   "resultado": "40 pedidos, 0 erros; p50 53 ms, p95 75 ms (volume-resultado.json)",
+   "evidencia": [],
    "vinculo": "LST-77"
   },
   {
    "id": "L77-V2-10-dashboard",
    "cenario": "Volume V2: /api/demandas/2/dashboard com 10 clientes simultâneos",
    "situacao": "passou",
-   "resultado": "40 pedidos, 0 erros; p50 910 ms, p95 1045 ms",
-   "evidencia": [
-    "volume-resultado.json"
-   ],
+   "resultado": "40 pedidos, 0 erros; p50 910 ms, p95 1045 ms (volume-resultado.json)",
+   "evidencia": [],
    "vinculo": "LST-77"
   },
   {
    "id": "L77-V2-50-inicio",
    "cenario": "Volume V2: /api/inicio com 50 clientes simultâneos",
    "situacao": "passou",
-   "resultado": "200 pedidos, 0 erros; p50 275 ms, p95 430 ms",
-   "evidencia": [
-    "volume-resultado.json"
-   ],
+   "resultado": "200 pedidos, 0 erros; p50 275 ms, p95 430 ms (volume-resultado.json)",
+   "evidencia": [],
    "vinculo": "LST-77"
   },
   {
    "id": "L77-V2-50-demandas",
    "cenario": "Volume V2: /api/demandas com 50 clientes simultâneos",
    "situacao": "passou",
-   "resultado": "200 pedidos, 0 erros; p50 171 ms, p95 318 ms",
-   "evidencia": [
-    "volume-resultado.json"
-   ],
+   "resultado": "200 pedidos, 0 erros; p50 171 ms, p95 318 ms (volume-resultado.json)",
+   "evidencia": [],
    "vinculo": "LST-77"
   },
   {
    "id": "L77-V2-50-crm-clientes",
    "cenario": "Volume V2: /api/crm/clientes com 50 clientes simultâneos",
    "situacao": "passou",
-   "resultado": "200 pedidos, 0 erros; p50 162 ms, p95 321 ms",
-   "evidencia": [
-    "volume-resultado.json"
-   ],
+   "resultado": "200 pedidos, 0 erros; p50 162 ms, p95 321 ms (volume-resultado.json)",
+   "evidencia": [],
    "vinculo": "LST-77"
   },
   {
    "id": "L77-V2-50-tarefas",
    "cenario": "Volume V2: /api/tarefas com 50 clientes simultâneos",
    "situacao": "passou",
-   "resultado": "200 pedidos, 0 erros; p50 159 ms, p95 293 ms",
-   "evidencia": [
-    "volume-resultado.json"
-   ],
+   "resultado": "200 pedidos, 0 erros; p50 159 ms, p95 293 ms (volume-resultado.json)",
+   "evidencia": [],
    "vinculo": "LST-77"
   },
   {
    "id": "L77-V2-50-financeiro-contas",
    "cenario": "Volume V2: /api/financeiro/contas com 50 clientes simultâneos",
    "situacao": "passou",
-   "resultado": "200 pedidos, 0 erros; p50 153 ms, p95 318 ms",
-   "evidencia": [
-    "volume-resultado.json"
-   ],
+   "resultado": "200 pedidos, 0 erros; p50 153 ms, p95 318 ms (volume-resultado.json)",
+   "evidencia": [],
    "vinculo": "LST-77"
   },
   {
    "id": "L77-V2-50-indicadores",
    "cenario": "Volume V2: /api/indicadores com 50 clientes simultâneos",
    "situacao": "passou",
-   "resultado": "200 pedidos, 0 erros; p50 207 ms, p95 364 ms",
-   "evidencia": [
-    "volume-resultado.json"
-   ],
+   "resultado": "200 pedidos, 0 erros; p50 207 ms, p95 364 ms (volume-resultado.json)",
+   "evidencia": [],
    "vinculo": "LST-77"
   },
   {
    "id": "L77-V2-50-dashboard",
    "cenario": "Volume V2: /api/demandas/2/dashboard com 50 clientes simultâneos",
    "situacao": "passou",
-   "resultado": "200 pedidos, 0 erros; p50 4185 ms, p95 5959 ms",
-   "evidencia": [
-    "volume-resultado.json"
-   ],
+   "resultado": "200 pedidos, 0 erros; p50 4185 ms, p95 5959 ms (volume-resultado.json)",
+   "evidencia": [],
    "vinculo": "LST-77"
   },
   {
