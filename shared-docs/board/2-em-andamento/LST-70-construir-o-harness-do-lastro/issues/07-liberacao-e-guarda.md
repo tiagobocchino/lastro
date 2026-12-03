@@ -4,7 +4,7 @@
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** feito (03/12)
 
 - [ ] Relatório com 98% não libera
 - [ ] Diff com DROP TABLE pede aval e não faz merge

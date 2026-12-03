@@ -19,7 +19,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .card import Card, definir_status
+from .card import Card, definir_meta, definir_status
 from .planejar import ARQUIVO
 from .portao import config, mascarar
 
@@ -153,4 +153,6 @@ def em_qa(raiz: Path, card: Card, rel_docx: Path, jira_cmd: str | None) -> tuple
     p = subprocess.run(jira_cmd, shell=True, cwd=raiz, capture_output=True, text=True, check=False, timeout=300,
                        input=f"{card.chave} aprovado pelo avaliador; relatório anexado",
                        env={**os.environ, "HARNESS_CARD": card.chave, "HARNESS_ACAO": "em-qa", "HARNESS_ANEXO": str(rel_docx)})
+    if p.returncode == 0:  # a liberação (T07) só confia em anexo que o Jira confirmou
+        arq.write_text(definir_meta(arq.read_text(encoding="utf-8"), "relatorio_anexado", json.dumps(str(rel_docx.name))), encoding="utf-8")
     return novo, [f"Jira: {'anexo + rótulo em-qa' if p.returncode == 0 else 'FALHOU: ' + mascarar(p.stderr.strip()[-200:])}"]

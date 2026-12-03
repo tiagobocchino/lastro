@@ -41,3 +41,8 @@ especialista: engenheiro-backend
   - **Regra:** se o avaliador mexer fora do relatório, o card é bloqueado.
   - **Coluna de bloqueio:** bloquear agora move o card para `4-bloqueado`. Ao retomar, o laço o devolve a `2-em-andamento`.
   - **Dependência nova:** `python-docx` entrou no grupo dev.
+- **T07 feito (03/12):** liberação (`uv run python -m harness liberar LST-n`, na branch do card).
+  - **Quando faz merge na `main` e push (deploy):** todos os critérios em PASS; o portão verde de novo na hora; ≥ 99% dos casos executados em "passou" com evidência no disco; `relatorio_anexado:` no card, que o avaliador grava só com o Jira confirmando; e a guarda de risco limpa.
+  - **O que a guarda acusa:** SQL destrutivo (DROP, DELETE FROM, TRUNCATE, ALTER … DROP, RLS desligada; fora de testes e documentos); mudança de deploy ou de variáveis (Dockerfile, render.yaml, workflows, .env); arquivo versionado apagado; chave de API no diff.
+  - **Quando acusa:** não faz merge e pede o aval no Jira com a impressão do diff. O Tiago escreve `aval: <impressão>` no card. Se o código mudar depois, a impressão muda e o aval vence. Nenhum agente escreve `aval:`.
+  - **Push:** fica desligado com `liberacao.push: false`, como nos testes.

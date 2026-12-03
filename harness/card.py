@@ -39,14 +39,20 @@ class Card:
         return re.sub(r"- \[[ x]\]", " ", texto)
 
 
-def definir_status(texto: str, status: str) -> str:
-    """Troca (ou cria) `status:` no frontmatter do card.md; o status espelha a coluna do board."""
-    if re.search(r"^status:.*$", texto, flags=re.MULTILINE):
-        return re.sub(r"^status:.*$", f"status: {status}", texto, count=1, flags=re.MULTILINE)
+def definir_meta(texto: str, chave: str, valor: str) -> str:
+    """Troca (ou cria) `chave: valor` no frontmatter do card.md."""
+    padrao = rf"^{re.escape(chave)}:.*$"
+    if re.search(padrao, texto, flags=re.MULTILINE):
+        return re.sub(padrao, lambda _: f"{chave}: {valor}", texto, count=1, flags=re.MULTILINE)
     if texto.startswith("---"):
         _, fm, corpo = texto.split("---", 2)
-        return f"---{fm.rstrip()}\nstatus: {status}\n---{corpo}"
+        return f"---{fm.rstrip()}\n{chave}: {valor}\n---{corpo}"
     return texto
+
+
+def definir_status(texto: str, status: str) -> str:
+    """O status espelha a coluna do board."""
+    return definir_meta(texto, "status", status)
 
 
 def abrir(raiz: Path, chave: str) -> Card:

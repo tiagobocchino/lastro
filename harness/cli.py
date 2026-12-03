@@ -9,6 +9,7 @@ from pathlib import Path
 from .avaliar import AvaliacaoRecusada, avaliar, em_qa, pasta_testes
 from .card import CardNaoEncontrado, abrir
 from .laco import LacoRecusado, laco
+from .liberar import LiberacaoRecusada, liberar
 from .planejar import PlanoRecusado, planejar
 from .portao import SemPlano, config, portao
 from .rotear import rotear
@@ -28,6 +29,8 @@ def main(argv: list[str]) -> int:
     la.add_argument("card")
     av = sub.add_parser("avaliar", help="avaliador de contexto novo (QA + relatório); aprovado anexa ao Jira e põe em-qa (sai 0), reprovado devolve (sai 1)")
     av.add_argument("card")
+    lb = sub.add_parser("liberar", help="merge na base (deploy) com ≥99%% no QA, anexo no Jira e guarda de risco limpa ou aval do Tiago")
+    lb.add_argument("card")
     a = p.parse_args(argv)
     raiz = Path(a.raiz).resolve()
     try:
@@ -55,7 +58,12 @@ def main(argv: list[str]) -> int:
             jira = (config(raiz).get("jira") or {}).get("cmd")
             _, avisos = em_qa(raiz, card, pasta_testes(raiz, a.card) / "relatorio.docx", jira)
             print("\n".join([f"APROVADO: {aval.motivo}", *aval.avisos, *avisos]))
-    except (CardNaoEncontrado, PlanoRecusado, SemPlano, LacoRecusado, AvaliacaoRecusada) as e:
+        elif a.cmd == "liberar":
+            lib = liberar(raiz, a.card)
+            print("\n".join([f"{'LIBERADO' if lib.liberado else 'NÃO LIBERADO'}: {lib.motivo}",
+                             *[f"  guarda: {x}" for x in lib.acusacoes], *lib.avisos]))
+            return 0 if lib.liberado else 1
+    except (CardNaoEncontrado, PlanoRecusado, SemPlano, LacoRecusado, AvaliacaoRecusada, LiberacaoRecusada) as e:
         print(f"erro: {e}", file=sys.stderr)
         return 2
     return 0

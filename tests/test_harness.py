@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -317,6 +318,16 @@ elif modo == "dorme":
 elif modo == "so-c01":
     nome = "c01.txt" if crit == "C01" else "lixo-" + crit.lower() + ".txt"
     pathlib.Path(nome).write_text("x", encoding="utf-8")
+elif modo == "drop":
+    pathlib.Path(crit.lower() + ".txt").write_text("ok", encoding="utf-8")
+    pathlib.Path("migracoes").mkdir(exist_ok=True)
+    pathlib.Path("migracoes/" + crit.lower() + ".sql").write_text("drop table clientes;\n", encoding="utf-8")
+elif modo == "apaga-e-deploy":
+    pathlib.Path(crit.lower() + ".txt").write_text("ok", encoding="utf-8")
+    alvo = pathlib.Path("docs/memory/oauth-refresh.md")
+    if alvo.exists():
+        alvo.unlink()
+    pathlib.Path("Dockerfile").write_text("FROM python:3.13\n", encoding="utf-8")
 elif modo == "mexe-teste":
     pathlib.Path("tests/test_existente.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
 print(json.dumps({"usage": {"input_tokens": 100, "output_tokens": 20}}))
@@ -332,11 +343,15 @@ card = os.environ["HARNESS_CARD"]
 if modo == "mexe-codigo":
     pathlib.Path("codigo.py").write_text("x = 1\n", encoding="utf-8")
 falhou = modo == "reprova-uma-vez" and vez == 1 or modo == "reprova-sempre"
-casos = [{"id": "A-01", "cenario": "tela em 375 px", "situacao": "falhou" if falhou else "passou",
-          "resultado": "rolagem horizontal na tela" if falhou else "sem rolagem", "evidencia": [], "vinculo": "C-02"},
-         {"id": "A-02", "cenario": "tela em 1440 px", "situacao": "passou", "resultado": "ok", "evidencia": [], "vinculo": "C01"}]
+import base64
 pasta = pathlib.Path("docs/testes") / card
-pasta.mkdir(parents=True, exist_ok=True)
+(pasta / "capturas").mkdir(parents=True, exist_ok=True)
+png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+for nome in ("A-01-375.png", "A-02-1440.png"):
+    (pasta / "capturas" / nome).write_bytes(png)
+casos = [{"id": "A-01", "cenario": "tela em 375 px", "situacao": "falhou" if falhou else "passou",
+          "resultado": "rolagem horizontal na tela" if falhou else "sem rolagem", "evidencia": ["capturas/A-01-375.png"], "vinculo": "C-02"},
+         {"id": "A-02", "cenario": "tela em 1440 px", "situacao": "passou", "resultado": "ok", "evidencia": ["capturas/A-02-1440.png"], "vinculo": "C01"}]
 (pasta / "relatorio.json").write_text(json.dumps({"titulo": "QA " + card, "subtitulo": "avaliador", "autoria": "harness",
     "data": "02/12/2026", "resumo": ["ok"], "limites": "-", "fontes": [], "escopo": "-", "testes": casos, "nao_aprovacao": [],
     "sugestoes": [], "mais_testes": [], "decisoes": [], "encaminhamento": "-"}, ensure_ascii=False), encoding="utf-8")
@@ -614,3 +629,117 @@ def test_avaliar_sozinho_recusa_card_sem_tudo_pass(repo_laco):
     assert harness(repo, "planejar", "LST-96").returncode == 0
     r = harness(repo, "avaliar", "LST-96")
     assert r.returncode == 2 and "tudo PASS" in r.stderr
+
+
+# ---- T07: liberação (≥ 99% no QA, anexo no Jira, guarda de risco ou aval do Tiago) ----------------------------------
+
+SEM_PUSH = "liberacao:\n  push: false\n"
+
+
+def _em_qa(repo_laco, modo: str = "acerta", **kw) -> Path:
+    repo, configurar = repo_laco
+    configurar(modo, extra=SEM_PUSH, **kw)
+    r = harness(repo, "laco", "LST-96")
+    assert r.returncode == 0, r.stdout + r.stderr
+    return repo
+
+
+def _arquivos(repo: Path, ref: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "--name-only", ref], capture_output=True, text=True, check=True).stdout
+
+
+def test_liberar_caso_limpo_com_100_faz_merge(repo_laco, tmp_path: Path):
+    repo = _em_qa(repo_laco)
+    r = harness(repo, "liberar", "LST-96")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "LIBERADO" in r.stdout and "100.0%" in r.stdout and "push desligado" in r.stdout
+    assert "c01.txt" in _arquivos(repo, "main") and "c02.txt" in _arquivos(repo, "main")
+    assert "LST-96 liberado" in (tmp_path / "jira.log").read_text(encoding="utf-8")
+
+
+def test_liberar_com_98_por_cento_nao_libera(repo_laco):
+    repo = _em_qa(repo_laco)
+    main_antes = _cabeca(repo, "main")
+    rel = repo / "docs/testes/LST-96/relatorio.json"
+    dados = json.loads(rel.read_text(encoding="utf-8"))
+    dados["testes"] = [{"id": f"A-{i:02d}", "situacao": "passou", "resultado": "ok", "evidencia": ["capturas/A-01-375.png"]}
+                       for i in range(49)] + [{"id": "A-49", "situacao": "inconclusivo", "resultado": "?", "evidencia": []},
+                                              {"id": "A-50", "situacao": "não executado", "resultado": "-", "evidencia": []}]
+    rel.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "relatorio com 98%")
+    r = harness(repo, "liberar", "LST-96")
+    assert r.returncode == 1 and "NÃO LIBERADO" in r.stdout and "98.0%" in r.stdout and "49 de 50" in r.stdout
+    assert _cabeca(repo, "main") == main_antes
+
+
+def test_liberar_caso_sem_evidencia_nao_conta(repo_laco):
+    repo = _em_qa(repo_laco)
+    rel = repo / "docs/testes/LST-96/relatorio.json"
+    dados = json.loads(rel.read_text(encoding="utf-8"))
+    dados["testes"][0]["evidencia"] = ["capturas/nao-existe.png"]
+    rel.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "evidencia sumiu")
+    r = harness(repo, "liberar", "LST-96")
+    assert r.returncode == 1 and "50.0%" in r.stdout
+
+
+def test_liberar_diff_com_drop_table_pede_aval_e_so_libera_com_ele(repo_laco, tmp_path: Path):
+    repo = _em_qa(repo_laco, "drop")
+    main_antes = _cabeca(repo, "main")
+    r = harness(repo, "liberar", "LST-96")
+    assert r.returncode == 1 and "aguarda o aval do Tiago" in r.stdout
+    assert "SQL destrutivo em migracoes/c01.sql: DROP TABLE" in r.stdout
+    assert _cabeca(repo, "main") == main_antes  # nada entrou
+    assert "LST-96 aval" in (tmp_path / "jira.log").read_text(encoding="utf-8")
+    marca = re.search(r"`aval: ([0-9a-f]{12})`", r.stdout).group(1)
+    card = next((repo / "shared-docs/board").glob("*/LST-96-*")) / "card.md"
+    card.write_text(card.read_text(encoding="utf-8").replace("---\n\n#", f"aval: {marca}\n---\n\n#", 1), encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "aval do Tiago")
+    r = harness(repo, "liberar", "LST-96")
+    assert r.returncode == 0, r.stdout
+    assert "migracoes/c01.sql" in _arquivos(repo, "main")
+    assert "aval do Tiago" in (tmp_path / "jira.log").read_text(encoding="utf-8")
+
+
+def test_liberar_aval_vencido_quando_o_codigo_muda(repo_laco):
+    repo = _em_qa(repo_laco, "drop")
+    marca = re.search(r"`aval: ([0-9a-f]{12})`", harness(repo, "liberar", "LST-96").stdout).group(1)
+    card = next((repo / "shared-docs/board").glob("*/LST-96-*")) / "card.md"
+    card.write_text(card.read_text(encoding="utf-8").replace("---\n\n#", f"aval: {marca}\n---\n\n#", 1), encoding="utf-8")
+    (repo / "migracoes/c02.sql").write_text("drop table pedidos;\n", encoding="utf-8")  # mudou depois do aval
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "mais um drop")
+    r = harness(repo, "liberar", "LST-96")
+    assert r.returncode == 1 and "aguarda o aval" in r.stdout
+
+
+def test_liberar_acusa_arquivo_apagado_e_mudanca_de_deploy(repo_laco):
+    repo = _em_qa(repo_laco, "apaga-e-deploy")
+    r = harness(repo, "liberar", "LST-96")
+    assert r.returncode == 1
+    assert "arquivo versionado apagado: docs/memory/oauth-refresh.md" in r.stdout and "deploy ou variáveis mudou: Dockerfile" in r.stdout
+
+
+def test_liberar_sem_anexo_no_jira_nao_libera(repo_laco):
+    repo = _em_qa(repo_laco, com_jira=False)
+    r = harness(repo, "liberar", "LST-96")
+    assert r.returncode == 1 and "não anexado ao Jira" in r.stdout
+
+
+def test_guarda_acusa_chave_mas_nao_campo_de_senha(repo: Path):
+    from harness.liberar import guarda
+
+    _escrever(repo, "app.py", "x = 1\n")
+    _git(repo, "checkout", "-q", "-b", "main")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "base")
+    _git(repo, "checkout", "-q", "-b", "LST-95")
+    _escrever(repo, "app.py", "class Login:\n    senha: str\n    token: str | None = None\n")
+    _git(repo, "commit", "-qam", "modelo")
+    assert guarda(repo, "main", "LST-95") == []
+    _escrever(repo, "app.py", "CHAVE = 'AIzaSyA0123456789abcdefghijklmnopqrstuv'\n")
+    _git(repo, "commit", "-qam", "chave")
+    assert guarda(repo, "main", "LST-95") == ["possível segredo em app.py"]
