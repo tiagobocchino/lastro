@@ -2,7 +2,7 @@
 chave: LST-79
 jira: https://adelecrm.atlassian.net/browse/LST-79
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-backend
 ---
 
@@ -32,3 +32,13 @@ Branch `LST-79` (0de5c73). Relatório em `docs/testes/LST-79/relatorio.docx`, ta
 - Regressão:
   - telas: 100 medições sem nenhum erro de CSP. Só o passo `admin-looker-1` do roteiro falha, como já registrado no LST-81.
   - F6 14/14, landing 23/23, portal 14/14.
+
+## Produção (03/12/2026, merge 9e082ae)
+
+No ar cerca de 60 s depois do push. Evidência em `docs/testes/LST-79/producao/`.
+- Os 5 cabeçalhos aparecem em `/`, `/site/`, `/web/` e `/api/me` atrás da Cloudflare, com o mesmo hash do painel. `/docs` tem 4 cabeçalhos e fica sem CSP.
+- QA Playwright 10/10:
+  - cabeçalhos;
+  - landing e demo (painel no iframe com filtro) em 375 e 1440 px;
+  - tela de login do portal.
+- Nenhuma violação de CSP e console limpo.

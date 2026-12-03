@@ -1,0 +1,20 @@
+[
+ {
+  "id": "L79-P-portal-375",
+  "cenario": "portal (login) em produção em 375 px: abre com a CSP, sem violação",
+  "situacao": "passou",
+  "resultado": "formulário de login visível true; CSP: nenhuma violação; console: limpo",
+  "evidencia": [
+   "capturas/portal-login-375.png"
+  ]
+ },
+ {
+  "id": "L79-P-portal-1440",
+  "cenario": "portal (login) em produção em 1440 px: abre com a CSP, sem violação",
+  "situacao": "passou",
+  "resultado": "formulário de login visível true; CSP: nenhuma violação; console: limpo",
+  "evidencia": [
+   "capturas/portal-login-1440.png"
+  ]
+ }
+]

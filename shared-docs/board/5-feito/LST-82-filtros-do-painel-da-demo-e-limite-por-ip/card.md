@@ -2,7 +2,7 @@
 chave: LST-82
 jira: https://adelecrm.atlassian.net/browse/LST-82
 secao: MKT
-status: em-revisao
+status: feito
 especialista: engenheiro-frontend
 ---
 
@@ -26,3 +26,7 @@ especialista: engenheiro-frontend
 ## Entrega (03/12/2026)
 
 Branch `LST-82`. Iframe da demo com `sandbox="allow-scripts"` (filtro muda os números em 375 e 1440 px); `_ip` por ordem de confiança (CF-Connecting-IP, True-Client-IP, último X-Forwarded-For, socket); teste do título "Valor orçado". Suíte 518 ok; F6 14/14; landing 23/23. Relatório `docs/testes/LST-82/relatorio.docx` (20/20) anexo no Jira. Depois do deploy: conferir em produção que cabeçalhos forjados não escapam do limite. Aguarda aval para o merge na main.
+
+## Produção da correção do True-Client-IP (03/12/2026, merge 9e082ae)
+
+P5 em `docs/testes/LST-82/producao/resultado.json`: 22 logins errados com o mesmo True-Client-IP forjado deram 22 × 401 e nenhum 429. O IP do visitante não vem mais desse cabeçalho.
