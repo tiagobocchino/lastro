@@ -1,14 +1,14 @@
 {
- "titulo": "LST-83 · Landing nova do Lastro com os módulos",
+ "titulo": "LST-83 · Landing nova do Lastro (2ª versão, referências do Tiago)",
  "subtitulo": "site/index.html de 320 a 1440 px, abas dos módulos e demonstração de ponta a ponta",
  "autoria": "Claude (QA com Playwright e axe) · para revisão do Tiago",
  "data": "3 de dezembro de 2026",
  "resumo": [
-  "A landing foi refeita para mostrar os módulos novos: abertura com a tela real de Indicadores e três cartões de prova (auditoria, revisão humana, alerta que vira tarefa), trilho de 5 passos, tour por abas (Início no celular, Indicadores, Análises e Pergunte, CRM e vendas, Tarefas, Financeiro), “Uma segunda-feira com o Lastro”, grade do que vem junto em todo número, sistemas, teste com a planilha, piloto, quem está por trás e perguntas.",
-  "QA com Playwright: 23/23 itens passaram, mais 43 testes do site. Sem rolagem lateral em 320, 375, 768, 1024 e 1440 px; axe WCAG 2.1 AA sem violações; console limpo; abas navegáveis pelas setas; demonstração com a planilha de exemplo chegou ao painel.",
-  "Todas as capturas são do portal real, numa base limpa de vitrine com dados fictícios (Obra Viva Construções). Nenhuma captura foi retocada: a tela Início do desktop tem um bug de layout e por isso a abertura usa Indicadores e a aba Início usa a versão de celular."
+  "A 2ª versão segue as referências escolhidas pelo Tiago, nesta ordem: Webstacks, ProductLed, SaaSFrame e Ceros. A página ficou toda escura, com títulos grandes em dois tons e o ponto final em ouro. A abertura é centralizada, com a tela real e os balões de prova. Na sequência: três dores, quatro etapas com mini esquema, módulos em abas segmentadas, uma segunda-feira com o Lastro, a auditoria mostrada como documento e três cartões de número com barras. Por fim: grade do que vem junto, sistemas, teste com a planilha, três jeitos de começar, quem está por trás, perguntas, um cartão de contato e o rodapé com a marca grande.",
+  "QA com Playwright: 23/23 itens passaram, mais 43 testes do site. Sem rolagem lateral de 320 a 1440 px, axe WCAG 2.1 AA sem violações, console limpo, abas pelo teclado e demonstração de ponta a ponta.",
+  "Telas reais do portal numa base de vitrine com dados fictícios, sem retoque. Os números dos cartões (R$ 181 mil, 2 de 5, 15 checagens) vêm da demonstração."
  ],
- "limites": "Rodou no servidor local da vitrine (porta 8002), não em produção: a branch LST-83 só vai ao ar com o merge na main. Lighthouse não foi medido nesta rodada. As referências vieram de buscas e análises publicadas (a rede da nuvem não abre os sites). Leitor de tela não foi testado de ponta a ponta.",
+ "limites": "Rodou no servidor local da vitrine (porta 8002), não em produção: a branch LST-83 só vai ao ar com o merge na main. Lighthouse não foi medido. O Ceros anima o conteúdo durante a rolagem, e a captura dele mostra só a abertura e o fim. “Três jeitos de começar” não mostra preço: o valor do piloto e da rotina depende de decisão do Tiago.",
  "fontes": [
   [
    "Roteiro docs/testes/LST-83/qa.cjs",
@@ -236,12 +236,23 @@
    "id": "L83-olho",
    "cenario": "Revisão visual das capturas em 375 e 1440 px",
    "situacao": "passou",
-   "resultado": "Duas correções feitas na revisão: a legenda “dados fictícios” ficava atrás dos cartões de prova (subiu para cima da janela no desktop) e o cartão “R$ 181 mil” esticava vazio ao lado da auditoria (a auditoria agora ocupa duas linhas, com “Gente aprova” embaixo). Contraste do contador das abas corrigido (tirada a opacidade).",
+   "resultado": "Três correções na revisão: o brilho atrás da tela da abertura passava da largura e criava rolagem lateral de 1 a 28 px (trazido para dentro); a grade de sistemas deixava uma célula vazia cinza (linhas por célula); o título “sem pagar à parte” prometia preço ainda não decidido (trocado por “Vem junto em todo número”).",
    "evidencia": [
     "capturas/abertura-1440.png",
     "capturas/abertura-375.png"
    ],
    "vinculo": "Visual"
+  },
+  {
+   "id": "L83-ref",
+   "cenario": "Fidelidade às referências escolhidas (Webstacks, ProductLed, SaaSFrame, Ceros)",
+   "situacao": "passou",
+   "resultado": "Páginas abertas e capturadas com Playwright em 1440 px; padrão a padrão em docs/ux/referencias-landing-dez.md. Copiados padrões, não texto, marca nem imagem.",
+   "evidencia": [
+    "referencias/webstacks.webp",
+    "referencias/productled.webp"
+   ],
+   "vinculo": "Referências"
   }
  ],
  "nao_aprovacao": [
@@ -258,6 +269,11 @@
    "id": "L83-S2",
    "titulo": "Preço ou plano grátis",
    "texto": "A página não fala de preço; depende da sua decisão."
+  },
+  {
+   "id": "L83-S3",
+   "titulo": "Preço nos três jeitos de começar",
+   "texto": "Hoje os cartões dizem “grátis”, “por escrito” e “combinado no piloto”. Com o preço decidido, o cartão vira igual ao da ProductLed, com valor."
   }
  ],
  "mais_testes": [
@@ -282,5 +298,5 @@
    "Mostrar ou não preço/plano grátis na página."
   ]
  ],
- "encaminhamento": "Tiago, a landing nova mostra o Lastro como ele está hoje: o número conferido e o que fazer com ele, com uma aba para cada módulo e telas reais com dados fictícios. Passou em todos os 23 itens de QA, de 320 a 1440 px, e a demonstração continua funcionando. Está na branch LST-83, fora do ar, esperando o seu aval para o deploy."
+ "encaminhamento": "Tiago, refiz a landing seguindo as suas quatro referências, na ordem que você deu: página escura e enxuta como a Webstacks, com a narrativa da ProductLed (dores, etapas, documento por dentro, cartões de número e três jeitos de começar), as abas segmentadas da SaaSFrame e os botões em pílula do Ceros. Passou em todos os 23 itens de QA. Está na branch LST-83, fora do ar, esperando o seu aval para o deploy."
 }

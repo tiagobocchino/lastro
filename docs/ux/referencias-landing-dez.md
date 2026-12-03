@@ -2,7 +2,18 @@
 
 **Como foi feito:** busca na web em 03/12. A rede da sessão na nuvem não abre os sites (DNS bloqueado), então ficaram de fora as capturas e a leitura direta. O que está aqui vem dos resumos e análises publicados sobre essas páginas. Copiamos **padrões**, nunca texto, marca ou imagem de ninguém.
 
-## O que as referências mostram
+## 2ª versão: as referências escolhidas pelo Tiago (03/12)
+
+Ordem de preferência dele: Webstacks, ProductLed, SaaSFrame, Ceros (uirip ficou de fora: "cara de IA"). Desta vez as páginas foram abertas e capturadas com Playwright (hosts liberados no ambiente da sessão); capturas em `docs/testes/LST-83/referencias/`.
+
+| Referência | O que tem | Onde entrou no Lastro |
+|---|---|---|
+| Webstacks | fundo quase preto em toda a página, títulos grandes de peso regular em dois tons (branco e cinza), rótulos mono em caixa alta, grade de células com linha de 1 px, FAQ estreito e centralizado | página toda escura; títulos em Bricolage 600 com a segunda parte em cinza; "Vem junto em todo número" e sistemas em células; FAQ centralizado |
+| ProductLed | abertura centralizada com o ponto final em amarelo, ilustração larga com balões; três cartões de dor com ×; quatro etapas numeradas com mini esquema; um "documento" mostrado por dentro; cartões "2x" com barras; três jeitos de trabalhar com um destaque; cartão final com brilho suave; rodapé com colunas e a marca grande | ponto final em ouro; tela real com balões de prova; [01] o problema; [02] como funciona com esquemas; [05] auditoria como documento e três cartões de número com barras; [09] três jeitos de começar; cartão de contato; rodapé com a marca grande |
+| SaaSFrame | selo de status no topo da abertura; abas em controle segmentado | "demonstração no ar · sem cadastro"; abas dos módulos |
+| Ceros | botões em pílula, faixa de nomes, título em dois tons | botões em pílula; faixa "conectores já mapeados" (só sistemas, nada de logo de cliente) |
+
+## O que as referências mostram (1ª versão, por buscas)
 
 | Padrão | Onde aparece | Como entra no Lastro |
 |---|---|---|
