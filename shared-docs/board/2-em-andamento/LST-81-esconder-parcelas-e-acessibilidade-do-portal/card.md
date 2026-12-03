@@ -2,7 +2,7 @@
 chave: LST-81
 jira: https://adelecrm.atlassian.net/browse/LST-81
 secao: NUC
-status: backlog
+status: em-andamento
 especialista: engenheiro-frontend
 ---
 
