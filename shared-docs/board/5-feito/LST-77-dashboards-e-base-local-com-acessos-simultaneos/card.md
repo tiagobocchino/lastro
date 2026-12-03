@@ -2,7 +2,7 @@
 chave: LST-77
 jira: https://adelecrm.atlassian.net/browse/LST-77
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-de-dados
 ---
 
@@ -28,3 +28,5 @@ especialista: engenheiro-de-dados
 ## Entrega (03/12/2026)
 
 Branch `LST-77`. DuckDB com conexão própria por chamada no catálogo do painel e no Power BI; SQLite local atrás de `ConexaoSerializada`. Testes de 8 threads (dashboard; Início + demandas) verdes; suíte 512 ok; volume V2 com 0 erros em 1.120 pedidos (10 e 50 clientes); portal 14/14. Relatório `docs/testes/LST-77/relatorio.docx` (31/31) anexo no Jira. Dashboard com 50 clientes ainda ~4 s (LST-78). Aguarda aval para o merge na main.
+
+No ar em 03/12/2026 (main 80fdfde), com aval do Tiago. Produção: /saude ok e QA da landing 23/23 (demonstração de ponta a ponta). O status do deploy no Render não foi lido (sessão sem chave do Render).
