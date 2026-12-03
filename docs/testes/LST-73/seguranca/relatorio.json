@@ -1,0 +1,60 @@
+{
+ "titulo": "LST-73 · Segurança do Lastro: evidências e cobertura",
+ "subtitulo": "Isolamento, autenticação, papéis, módulos, cabeçalhos, entradas, segredos e BI",
+ "autoria": "Claude (QA com roteiros de API) · para revisão do Tiago",
+ "data": "3 de dezembro de 2026",
+ "resumo": [
+  "O isolamento entre empresas está sólido: a segunda empresa recebeu 404 em todos os 8 caminhos da demo (demanda, arquivo, painel, HTML, conversa, dashboard, exportação, cliente do CRM). Token adulterado, vazio ou inventado é recusado (401). A chave do BI é exigida no local e em produção (401).",
+  "Três falhas a corrigir. (1) Login sem limite de tentativas: 30 senhas erradas seguidas, todas 401, sem bloqueio, e o login certo entrou logo depois. (2) Nenhum cabeçalho de segurança (CSP, X-Frame-Options, HSTS, nosniff, Referrer-Policy), no local e em produção. (3) Com o módulo Análises desligado, a lista de demandas, a demanda e os arquivos continuam respondendo 200.",
+  "Falhas baixas: 16 leituras de listas fora do papel (nomes das fontes, agenda de cargas, catálogo SaaS, base de erros de BI) e o Pergunte aceitando 2 MB de texto. Nenhum segredo aparece no que o portal e o site servem."
+ ],
+ "limites": "“Passou” vale para o alcance descrito. O teste de força bruta, a matriz e as entradas rodaram só no ambiente local (SQLite, empresa demo e uma segunda empresa de QA); em produção foram feitos só os testes sem efeito: cabeçalhos, /api/config, BI sem chave e login trancado. Não houve teste de invasão externo nem análise de dependências.",
+ "fontes": [
+  ["Roteiro docs/testes/LST-73/roteiros/seguranca.py", "Matriz de 22 rotas × 7 papéis, módulos desligados, isolamento, autenticação, cabeçalhos, entradas, segredos e BI."],
+  ["Resultado docs/testes/LST-73/seguranca/resultado.json", "Status de cada papel em cada rota e os achados com evidência."],
+  ["Produção (lastro-api-73zx.onrender.com)", "curl sem login: cabeçalhos de /, /site/, /web/, /api/config; /bi/v1/tabelas sem chave; login do QA depois de trancado."],
+  ["Mapa de funcionalidades do código (03/12)", "133 rotas, papéis e módulos em lastro/modulos.py, rotas que só conferem o login."]
+ ],
+ "escopo": "local (SQLite, 7 papéis na empresa demo + empresa qa-outra) e produção sem login para cabeçalhos, configuração e BI.",
+ "testes": [
+  {"id": "SEG-01", "cenario": "Isolamento: admin de outra empresa pede 8 caminhos da demo", "situacao": "passou", "resultado": "404 em demanda, arquivo, painel, painel HTML, conversa, dashboard, exportação de fonte e cliente do CRM; a lista de demandas da outra empresa não traz nada da demo.", "evidencia": [], "vinculo": "S3"},
+  {"id": "SEG-02", "cenario": "Token adulterado, vazio e inventado em /api/me", "situacao": "passou", "resultado": "401 nos três.", "evidencia": [], "vinculo": "S4"},
+  {"id": "SEG-03", "cenario": "Força bruta: 30 senhas erradas seguidas no admin", "situacao": "falhou", "resultado": "30 respostas 401, nenhum 429 nem bloqueio; o login com a senha certa entrou em seguida (200). Rota /api/login sem limitador (lastro/api.py:166).", "evidencia": [], "vinculo": "S4"},
+  {"id": "SEG-04", "cenario": "Cabeçalhos de segurança no local (/, /site/, /api/me)", "situacao": "falhou", "resultado": "Faltam CSP, X-Frame-Options, HSTS, X-Content-Type-Options e Referrer-Policy nas três respostas.", "evidencia": [], "vinculo": "S5"},
+  {"id": "SEG-05", "cenario": "Cabeçalhos de segurança em produção", "situacao": "falhou", "resultado": "Só server: cloudflare e x-render-origin-server: uvicorn; nenhum dos cinco cabeçalhos, nem HSTS.", "evidencia": [], "vinculo": "S5"},
+  {"id": "SEG-06", "cenario": "Módulos CRM, Tarefas, Financeiro e BI desligados", "situacao": "passou", "resultado": "As rotas de leitura de cada módulo responderam 403 para o admin.", "evidencia": [], "vinculo": "S2"},
+  {"id": "SEG-07", "cenario": "Módulo Análises desligado", "situacao": "falhou", "resultado": "GET /api/demandas, /api/demandas/1 e /api/demandas/1/arquivo/pipeline responderam 200. As rotas de leitura de análises só conferem o login.", "evidencia": [], "vinculo": "S2"},
+  {"id": "SEG-08", "cenario": "Escritas por papel: abrir demanda, conversa, criar cliente, criar tarefa", "situacao": "passou", "resultado": "Cada papel fora da regra recebeu 403; os papéis da regra passaram da autorização (200, ou 400 por campo obrigatório).", "evidencia": [], "vinculo": "S1"},
+  {"id": "SEG-09", "cenario": "Leituras por papel em 18 rotas", "situacao": "falhou", "resultado": "Gravidade baixa: revisor, operador e leitor leem a lista de fontes (nomes); revisor, demandante, operador e leitor leem a agenda de cargas e o catálogo SaaS; quem não é admin nem analista lê a base de erros de BI. O resto respeitou a regra (configurações, usuários, BI, CRM e financeiro só para os papéis certos).", "evidencia": [], "vinculo": "S1"},
+  {"id": "SEG-10", "cenario": "Caminho com ../ no arquivo da demanda", "situacao": "passou", "resultado": "404: o tipo do arquivo só aceita a lista fechada.", "evidencia": [], "vinculo": "S6"},
+  {"id": "SEG-11", "cenario": "Pergunte com 2 MB de texto", "situacao": "falhou", "resultado": "Gravidade baixa: 200 em 0,1 s. Não há limite de tamanho na pergunta nem no corpo JSON.", "evidencia": [], "vinculo": "S6"},
+  {"id": "SEG-12", "cenario": "XSS gravado: cliente com <img onerror> no nome", "situacao": "passou", "resultado": "O cliente foi criado (200), mas a lista de clientes mostrou o nome como texto e window.__xss ficou indefinido em 375 e 1440 px (roteiro de telas).", "evidencia": [], "vinculo": "S6"},
+  {"id": "SEG-13", "cenario": "Segredos no que é servido (/, app.js, site, demo.js, /api/config) e em /api/conta/llm", "situacao": "passou", "resultado": "Nenhuma marca de chave (AIza, sb_secret_, sk-, BREVO, LASTRO_SEGREDO); /api/conta/llm devolve só se há chave e o modelo.", "evidencia": [], "vinculo": "S7"},
+  {"id": "SEG-14", "cenario": "/api/config em produção", "situacao": "passou", "resultado": "contas_demo: false.", "evidencia": [], "vinculo": "S7"},
+  {"id": "SEG-15", "cenario": "/bi/v1/tabelas sem chave e com chave inválida", "situacao": "passou", "resultado": "401 no local (sem chave e inválida) e em produção (sem chave).", "evidencia": [], "vinculo": "S8"},
+  {"id": "SEG-16", "cenario": "CORS de uma origem estranha", "situacao": "passou", "resultado": "Nenhum cabeçalho Access-Control-* devolvido: o navegador bloqueia chamada de outro site.", "evidencia": [], "vinculo": "S5"},
+  {"id": "SEG-17", "cenario": "Login de QA em produção depois de trancado", "situacao": "passou", "resultado": "401; o usuário voltou ao papel analista com senha aleatória descartada.", "evidencia": [], "vinculo": "S4"},
+  {"id": "SEG-18", "cenario": "Limites da demo pública por IP em produção", "situacao": "não executado", "resultado": "Fora do alcance combinado (sem carga em produção); coberto por tests/test_demo.py no local.", "evidencia": [], "vinculo": "S8"}
+ ],
+ "nao_aprovacao": [
+  "Sem limite no login, uma senha fraca pode ser descoberta por tentativa; a regra de 12 caracteres reduz, mas não elimina o risco.",
+  "Sem CSP, qualquer XSS que escape do esc() vira roubo do token, que fica no sessionStorage; hoje nenhum XSS foi achado.",
+  "O token não é revogado no servidor ao sair: vale até expirar (8 h)."
+ ],
+ "sugestoes": [
+  {"id": "SEG-S1", "titulo": "Limite de tentativas no login", "texto": "Por e-mail e por IP: após 5 erros em 15 minutos, 429 com espera crescente; registrar no rastro. Card de bug."},
+  {"id": "SEG-S2", "titulo": "Middleware de cabeçalhos de segurança", "texto": "CSP sem inline (ou com hash), X-Frame-Options DENY (exceto a moldura do dashboard, que é srcdoc), HSTS, nosniff e Referrer-Policy strict-origin-when-cross-origin. Card de bug."},
+  {"id": "SEG-S3", "titulo": "Módulo Análises nas rotas de leitura", "texto": "Conferir _modulo(s, p, 'analises', 'ver') em listar, ver, arquivo, painel, conversa, relatórios e Looker; rever as listas por papel (fontes, cargas, saas, bi/erros). Card de bug."},
+  {"id": "SEG-S4", "titulo": "Limite de tamanho de corpo", "texto": "Pergunte e conversa com até 300 caracteres na entrada (já é o corte do rastro) e limite global de corpo JSON. Vai junto do SEG-S3."}
+ ],
+ "mais_testes": [
+  {"id": "SEG-MT1", "titulo": "Matriz completa", "texto": "Estender a matriz para as 133 rotas e virar teste automatizado em tests/ (hoje não existe teste papel × rota para gestor, analista e leitor)."},
+  {"id": "SEG-MT2", "titulo": "Dependências", "texto": "pip-audit e análise do Dockerfile."},
+  {"id": "SEG-MT3", "titulo": "Força bruta em produção", "texto": "Depois do SEG-S1, conferir o 429 em produção com poucas tentativas."}
+ ],
+ "decisoes": [
+  ["Tiago", "Aprovar os cards de bug de segurança e a ordem de correção (login e cabeçalhos primeiro)."],
+  ["Tiago", "Decidir se as listas de nomes (fontes, cargas, catálogo) devem ficar restritas por papel ou abertas a todos da empresa."]
+ ],
+ "encaminhamento": "Tiago, a separação entre empresas está firme: nenhum caminho da demo abriu para a outra empresa, tokens falsos são recusados e a chave do BI é exigida também em produção. Achei três pontos para corrigir: o login aceita tentativas sem limite, o servidor não manda nenhum cabeçalho de segurança (nem em produção) e, com o módulo Análises desligado, as demandas ainda abrem pela API. Cada um virou card. Nenhum dado foi criado ou apagado em produção."
+}

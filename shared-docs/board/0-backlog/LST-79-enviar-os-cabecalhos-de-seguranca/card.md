@@ -1,0 +1,22 @@
+---
+chave: LST-79
+jira: https://adelecrm.atlassian.net/browse/LST-79
+secao: NUC
+status: backlog
+especialista: engenheiro-backend
+---
+
+# Enviar os cabeçalhos de segurança no portal, no site e na API
+
+**Origem:** SEG-04 e SEG-05 do QA do LST-73 (`docs/testes/LST-73/seguranca/relatorio.docx`). Nenhuma resposta (local e produção) traz Content-Security-Policy, X-Frame-Options, Strict-Transport-Security, X-Content-Type-Options ou Referrer-Policy.
+
+**Por quê:** sem CSP, um XSS que escape do `esc()` leva o token do sessionStorage; sem X-Frame-Options o portal pode ser emoldurado por outro site.
+
+## Critérios de aceite
+
+- [ ] `/`, `/site/`, `/web/` e `/api/me` trazem os 5 cabeçalhos; a moldura do dashboard (srcdoc, sandbox) continua funcionando · prova: `uv run pytest -q tests/test_seguranca.py -k cabecalhos`
+- [ ] CSP sem `unsafe-inline` em script, ou com hash; portal e site sem erro de console em 375 e 1440 px · prova: `QA_URL=http://127.0.0.1:8000 node docs/testes/LST-73/roteiros/telas.cjs` (console vazio no resultado.json)
+
+**Especialista:** engenheiro-backend com engenheiro-frontend
+
+**Gravidade:** média. Correção só depois do ok do Tiago.

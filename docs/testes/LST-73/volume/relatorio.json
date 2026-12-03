@@ -1,0 +1,50 @@
+{
+ "titulo": "LST-73 · Volume e tempo de resposta: evidências e cobertura",
+ "subtitulo": "Bases grandes, carga simultânea no local e tempos medidos em produção",
+ "autoria": "Claude (QA com roteiros de carga) · para revisão do Tiago",
+ "data": "3 de dezembro de 2026",
+ "resumo": [
+  "Bases grandes passam: 100 mil, 500 mil e 2 milhões de linhas (146 MB) foram do envio ao Pergunte em 2,2 s, 3,6 s e 10,3 s, com a auditoria aprovada e as linhas conferidas (2 milhões na fonte, 1.001.608 no fato depois do filtro Fechado).",
+  "Carga simultânea quebra o servidor local: com 10 clientes, 34 de 40 pedidos ao Início falharam; com 50, 134 de 200. A causa é uma conexão compartilhada entre threads: SQLite (só no modo local) e o DuckDB global em lastro/paineis.py:73 e :672 (vale também para produção). Em produção, 5 dashboards simultâneos não falharam.",
+  "Produção é lenta mesmo acordada: Início 12 s, Indicadores 9,6 s, Análises 5,6 s, Tarefas 3 s, /api/me 1,35 s, sempre o mesmo tempo nos 5 pedidos. No local as mesmas rotas levam cerca de 0,1 s. Hipótese a provar: o Render fica na Virgínia e o Supabase em São Paulo, e cada consulta paga a ida e volta (cerca de 120 ms) dezenas de vezes por tela."
+ ],
+ "limites": "Volume pesado só no local (decisão do Tiago): uma máquina de 4 núcleos e 16 GB, SQLite, um processo do uvicorn. Em produção só tempos com 5 pedidos em sequência por rota e um teste de 5 dashboards simultâneos. A hipótese da latência entre regiões não foi provada: falta contar as consultas por pedido.",
+ "fontes": [
+  ["Roteiro docs/testes/LST-73/roteiros/volume.py", "V1 (base grande de ponta a ponta) e V2 (10 e 50 clientes simultâneos por rota)."],
+  ["Resultado docs/testes/LST-73/volume/resultado.json", "Tempos por etapa e p50, p95 e erros por rota."],
+  ["Log do servidor local de volume", "1.076 respostas 500: sqlite3.InterfaceError (1.148), DuckDB ResourceInUse (162) e erros derivados."],
+  ["curl em produção com o login de QA", "5 pedidos em sequência em 9 rotas; 5 dashboards simultâneos."],
+  ["render.yaml", "region: virginia; Supabase lastro-teste em sa-east-1."]
+ ],
+ "escopo": "local (cópia isolada da base demo, porta 8001, upload até 200 MB) e produção com o usuário de QA temporário.",
+ "testes": [
+  {"id": "VOL-01", "cenario": "Base de 100 mil linhas (7,3 MB), envio ao Pergunte", "situacao": "passou", "resultado": "Envio 0,36 s, abrir 0,43 s, grill 0,34 s, executar 0,78 s, dashboard 0,17 s (353 KB), Pergunte 0,07 s; total 2,2 s. 100.000 na fonte, 50.032 no fato.", "evidencia": [], "vinculo": "V1"},
+  {"id": "VOL-02", "cenario": "Base de 500 mil linhas (36,6 MB)", "situacao": "passou", "resultado": "Envio 0,76 s, executar 1,23 s; total 3,6 s. 500.000 na fonte, 250.456 no fato.", "evidencia": [], "vinculo": "V1"},
+  {"id": "VOL-03", "cenario": "Base de 2 milhões de linhas (146 MB)", "situacao": "passou", "resultado": "Envio 2,54 s, executar 3,83 s, dashboard 0,24 s; total 10,3 s; servidor com 412 MB de memória no fim. 2.000.000 na fonte, 1.001.608 no fato. Em produção o envio para em 50 MB (LASTRO_UPLOAD_MAX_MB), cerca de 680 mil linhas neste formato.", "evidencia": [], "vinculo": "V1"},
+  {"id": "VOL-04", "cenario": "10 clientes simultâneos, 7 rotas, 40 pedidos cada (local)", "situacao": "falhou", "resultado": "Erros: Início 34, Análises 37, Indicadores 28, dashboard 11, financeiro 12, tarefas 6, CRM 0. p95 entre 93 ms e 1,7 s (dashboard).", "evidencia": [], "vinculo": "V2"},
+  {"id": "VOL-05", "cenario": "50 clientes simultâneos, 200 pedidos por rota (local)", "situacao": "falhou", "resultado": "Erros: Início 134, Análises 141, Indicadores 147, dashboard 95, financeiro 30, tarefas 33, CRM 26. Dashboard p50 4,1 s e p95 6,1 s.", "evidencia": [], "vinculo": "V2"},
+  {"id": "VOL-06", "cenario": "Causa dos erros de carga", "situacao": "falhou", "resultado": "sqlite3.InterfaceError 'bad parameter or other API misuse' (conexão única com check_same_thread=False, lastro/banco.py:156; só no modo local) e DuckDB 'connection is busy with another call' (duckdb.sql global em lastro/paineis.py:73 e :672; vale para produção).", "evidencia": [], "vinculo": "V2"},
+  {"id": "VOL-07", "cenario": "Produção: 5 pedidos em sequência por rota, servidor acordado", "situacao": "falhou", "resultado": "Médias: /saude 0,5 s; /api/me 1,35 s; /api/inicio 12,0 s; /api/indicadores 9,6 s; /api/demandas 5,6 s; /api/tarefas 3,1 s; /api/crm/clientes 2,2 s; /api/financeiro/contas 2,2 s; dashboard 1,3 s. Telas no Playwright: Início 25 s, Indicadores 10 s.", "evidencia": [], "vinculo": "V4"},
+  {"id": "VOL-08", "cenario": "Produção: 5 dashboards simultâneos", "situacao": "passou", "resultado": "5 respostas 200 entre 2,0 s e 3,2 s; a falha do DuckDB não se repetiu nessa escala.", "evidencia": [], "vinculo": "V4"},
+  {"id": "VOL-09", "cenario": "Listas cheias perto da cota (200 clientes, 300 tarefas, 300 lançamentos)", "situacao": "não executado", "resultado": "Ficou para depois da correção da concorrência: com os erros acima, a medida de tela não seria confiável.", "evidencia": [], "vinculo": "V3"}
+ ],
+ "nao_aprovacao": [
+  "Um cliente com vários usuários abrindo o Início ao mesmo tempo pode receber erro 500 no dashboard (DuckDB) e espera de 12 s no Início.",
+  "O plano grátis do Render tem um processo só: a latência alta somada à concorrência piora a experiência no primeiro cliente real."
+ ],
+ "sugestoes": [
+  {"id": "VOL-S1", "titulo": "Conexão DuckDB por pedido", "texto": "Trocar duckdb.sql(...) por uma conexão local (duckdb.connect() ou con.cursor()) em lastro/paineis.py:73 e :672; teste com threads e barreira, como o do reenvio. Card de bug."},
+  {"id": "VOL-S2", "titulo": "Conexão SQLite por thread no modo local", "texto": "Conexão por pedido ou trava em lastro/banco.py; mesmo card, prioridade menor (produção usa Postgres)."},
+  {"id": "VOL-S3", "titulo": "Diagnosticar a lentidão de produção", "texto": "Contar consultas por pedido no Início, Indicadores e Análises; juntar consultas (menos idas e voltas) e avaliar levar o Render ou o banco para regiões próximas. Card de bug."}
+ ],
+ "mais_testes": [
+  {"id": "VOL-MT1", "titulo": "Repetir V2 depois das correções", "texto": "Meta: 0 erros com 50 clientes no local."},
+  {"id": "VOL-MT2", "titulo": "V3 listas cheias", "texto": "CRM, tarefas e financeiro na cota."},
+  {"id": "VOL-MT3", "titulo": "Base de 680 mil linhas em produção", "texto": "No limite de 50 MB, com aviso ao Tiago antes."}
+ ],
+ "decisoes": [
+  ["Tiago", "Aprovar os cards de concorrência e de lentidão de produção."],
+  ["Tiago", "Decidir se vale mudar a região do Render ou do banco depois do diagnóstico."]
+ ],
+ "encaminhamento": "Tiago, o motor aguenta base grande: 2 milhões de linhas foram do envio ao Pergunte em 10 segundos, com a auditoria conferindo as linhas. O problema é gente usando ao mesmo tempo: o dashboard divide uma conexão do DuckDB entre todos e pode devolver erro, e produção leva 12 s para abrir o Início mesmo acordada. Os dois viraram cards."
+}
