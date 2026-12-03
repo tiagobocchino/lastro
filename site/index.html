@@ -3,11 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Dashboard para empresas com número conferido | Lastro</title>
-<meta name="description" content="Dashboard para empresas a partir do ERP, CRM ou planilha. Cada número passa por auditoria e por um revisor do seu time. Demonstração grátis, sem cadastro.">
+<title>Dashboard para empresas com CRM e financeiro | Lastro</title>
+<meta name="description" content="Dashboard para empresas com cada número conferido, mais CRM, tarefas e financeiro na mesma tela. Lê o seu ERP só em leitura. Teste grátis, sem cadastro.">
 <link rel="canonical" href="https://lastro-api-73zx.onrender.com/site/">
 <meta name="robots" content="index, follow, max-image-preview:large">
-<meta name="claude:viewport-fit-sides" content="cover">
 
 <link rel="icon" type="image/svg+xml" href="marca/simbolo-cotejo-claro.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="marca/favicon-32.png">
@@ -18,15 +17,15 @@
 <meta property="og:locale" content="pt_BR">
 <meta property="og:site_name" content="Lastro">
 <meta property="og:url" content="https://lastro-api-73zx.onrender.com/site/">
-<meta property="og:title" content="Dashboard para empresas com cada número conferido">
-<meta property="og:description" content="Do ERP, do CRM ou da planilha para o Power BI ou o Looker Studio. Auditoria automática e revisão de alguém do seu time antes de o número chegar a você.">
+<meta property="og:title" content="Dashboard para empresas, com o que fazer com cada número">
+<meta property="og:description" content="Números conferidos duas vezes, indicadores com meta e alerta, CRM, tarefas e financeiro na mesma tela. Lê o seu ERP só em leitura.">
 <meta property="og:image" content="https://lastro-api-73zx.onrender.com/site/img/og-lastro.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Painel de dados do Lastro com o total vendido por vendedor, conferido pela auditoria. Dados fictícios da demonstração.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Dashboard para empresas com cada número conferido">
-<meta name="twitter:description" content="Auditoria automática e revisão de alguém do seu time antes de o número chegar a você. Demonstração grátis, sem cadastro.">
+<meta name="twitter:title" content="Dashboard para empresas, com o que fazer com cada número">
+<meta name="twitter:description" content="Números conferidos duas vezes, indicadores com meta e alerta, CRM, tarefas e financeiro na mesma tela. Teste grátis, sem cadastro.">
 <meta name="twitter:image" content="https://lastro-api-73zx.onrender.com/site/img/og-lastro.jpg">
 
 <link rel="preload" as="font" type="font/woff2" href="fontes/bricolage-grotesque-latin-800-normal.woff2" crossorigin>
@@ -60,26 +59,29 @@
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Web",
       "inLanguage": "pt-BR",
-      "description": "Dashboard para empresas a partir do ERP, do CRM ou da planilha, com auditoria automática e revisão de negócio humana antes da entrega. Abre no Power BI ou no Looker Studio.",
-      "keywords": "dashboard para empresas, painel de indicadores, painel de dados, dashboard Power BI, BI para PME",
+      "description": "Dashboard para empresas a partir do ERP, do CRM ou da planilha, com auditoria automática e revisão humana antes da entrega. Inclui indicadores com metas e alertas, CRM, tarefas e financeiro. Abre no Power BI ou no Looker Studio.",
+      "featureList": "Início do dono, análises com auditoria e revisor, Pergunte, indicadores com metas e alertas, CRM e funil em kanban, tarefas com responsável e prazo, contas a pagar e a receber, fluxo de caixa, DRE, fechamento do mês, conectores só leitura, Power BI e Looker Studio, resumo por e-mail",
+      "keywords": "dashboard para empresas, painel de indicadores, CRM para pequenas empresas, controle financeiro, dashboard Power BI, BI para PME",
       "publisher": { "@id": "https://lastro-api-73zx.onrender.com/site/#org" }
     },
     {
       "@type": "FAQPage",
       "@id": "https://lastro-api-73zx.onrender.com/site/#perguntas",
       "mainEntity": [
+        { "@type": "Question", "name": "Preciso usar todos os módulos?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Não. O administrador liga e desliga cada módulo nas Configurações. Quem só quer os números conferidos fica com Início, Análises e Indicadores. CRM, Tarefas e Financeiro entram quando fizerem sentido." } },
+        { "@type": "Question", "name": "Eu já tenho ERP. Vou ter que digitar tudo de novo no financeiro?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Não. Quem usa Omie, Conta Azul ou Bling vê os mesmos números lidos do ERP, sem digitar de novo. O Lastro só lê: a trava fica na própria credencial de acesso." } },
         { "@type": "Question", "name": "Preciso comprar licença para ter o painel de dados?",
           "acceptedAnswer": { "@type": "Answer", "text": "Não para começar. O painel abre no Power BI que você já tem ou no Looker Studio, que é grátis. Além disso, o Lastro usa ferramentas gratuitas e a sua própria nuvem." } },
         { "@type": "Question", "name": "Quem define as regras de negócio?",
           "acceptedAnswer": { "@type": "Answer", "text": "Você. Antes de calcular, o Lastro pergunta qual valor somar e qual data vale. Também pergunta o que conta como repetido, qual recorte usar e quem revisa. Cada pergunta vem com uma sugestão, mas a escolha é sua." } },
         { "@type": "Question", "name": "O que acontece com a planilha da demonstração?",
           "acceptedAnswer": { "@type": "Answer", "text": "Ela fica numa área temporária, só durante a análise. No fim, apagamos tudo e mostramos o recibo, com arquivos, tabelas e tamanho. Se você sair no meio, a varredura apaga o que sobrou em até 15 minutos." } },
-        { "@type": "Question", "name": "Posso subir uma planilha com CPF ou telefone de clientes?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Melhor não: a demonstração pede que você não envie dados pessoais. Mesmo assim, se o Lastro achar uma coluna desse tipo, ele avisa e deixa a coluna fora do painel." } },
         { "@type": "Question", "name": "A demonstração tem a revisão humana?",
           "acceptedAnswer": { "@type": "Answer", "text": "Não. Ela mostra só a conferência automática, e o painel vem marcado assim. A revisão de negócio, por alguém do seu time, entra no piloto." } },
         { "@type": "Question", "name": "Qual planilha eu posso usar?",
-          "acceptedAnswer": { "@type": "Answer", "text": "CSV ou Excel, até 5 MB e 50 mil linhas. A primeira linha precisa ter o nome das colunas. Se não tiver uma à mão, use a planilha de exemplo, com orçamentos de uma construtora fictícia." } }
+          "acceptedAnswer": { "@type": "Answer", "text": "CSV ou Excel, até 5 MB e 50 mil linhas. A primeira linha precisa ter o nome das colunas. Não envie dados pessoais. Se não tiver uma à mão, use a planilha de exemplo, com orçamentos de uma construtora fictícia." } }
       ]
     }
   ]
@@ -95,8 +97,8 @@
 @font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: swap; src: url(fontes/ibm-plex-mono-latin-400-normal.woff2) format('woff2') }
 @font-face { font-family: 'IBM Plex Mono'; font-weight: 500; font-display: swap; src: url(fontes/ibm-plex-mono-latin-500-normal.woff2) format('woff2') }
 
-/* Marca do Lastro (BRAND.md). Método de página: faixas escuras e claras alternadas, seções numeradas,
-   título em dois tons e um CTA principal por tela (estudo em docs/ux/referencia-atenta-labs.md). */
+/* Marca do Lastro (BRAND.md). LST-83: produto como imagem principal, tour por abas e grade bento
+   (estudo em docs/ux/referencias-landing-dez.md), sobre o método de faixas e seções numeradas do LST-55. */
 :root {
   --chao: #EEF1F3; --sup: #FFFFFF; --sup-2: #F6F8F9; --tinta: #111820; --quieta: #56606B; --linha: #D6DCE2;
   --campo: #8C959F; --ouro: #B58324; --ouro-tx: #8A6214; --ouro-f: #F4EAD3; --sobre-ouro: #1A1408;
@@ -111,42 +113,44 @@
 :root[data-theme="dark"] {
   --chao: #0D1116; --sup: #151B22; --sup-2: #1B222B; --tinta: #E7ECF1; --quieta: #98A3AE; --linha: #26303A; --campo: #5E6974;
   --ouro: #E1B24F; --ouro-tx: #E8C06A; --ouro-f: #2E2716; --prata: #AEB7C0; --ok: #7CC4A0; --aviso: #E7C06B; --erro: #F08A7C; color-scheme: dark }
-/* Faixa escura: sempre escura, nos dois temas (um tom abaixo do chão escuro para a alternância aparecer). */
+/* Faixa escura: sempre escura, nos dois temas. */
 .dk {
   --chao: #0A0E12; --sup: #121820; --sup-2: #18202A; --tinta: #E7ECF1; --quieta: #9AA5B0; --linha: #252F39; --campo: #5E6974;
   --ouro: #E1B24F; --ouro-tx: #E8C06A; --ouro-f: #2E2716; --prata: #AEB7C0; --ok: #7CC4A0; --aviso: #E7C06B; --erro: #F08A7C;
   color-scheme: dark; background: var(--chao); color: var(--tinta) }
 
 * { box-sizing: border-box }
+[hidden] { display: none !important }  /* docs/memory/css-display-vence-hidden.md */
 html { scroll-behavior: smooth }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
-body { margin: 0; background: var(--chao); color: var(--tinta); font: 17px/1.65 var(--f-texto); -webkit-font-smoothing: antialiased }
+body { margin: 0; background: var(--chao); color: var(--tinta); font: 17px/1.65 var(--f-texto); -webkit-font-smoothing: antialiased; overflow-x: clip }
 a { color: inherit }
+img { max-width: 100% }
 :focus-visible { outline: 2px solid var(--ouro); outline-offset: 3px; border-radius: 4px }
 p { margin: 0 }
 h1, h2, h3 { font-family: var(--f-disp); margin: 0; text-wrap: balance; letter-spacing: -.02em }
 .casca { max-width: 1200px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
 .pular { position: absolute; left: -999px; top: 8px; z-index: 10; background: var(--ouro); color: var(--sobre-ouro); padding: 10px 14px; border-radius: 6px; font-weight: 600 }
 .pular:focus { left: 16px }
-.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
 
 /* Rótulos */
-.rot { font: 500 12px var(--f-dado); text-transform: uppercase; letter-spacing: .12em; color: var(--quieta) }
 .num { display: block; font: 500 12px var(--f-dado); text-transform: uppercase; letter-spacing: .2em; color: var(--quieta); margin-bottom: 18px }
 .num b { color: var(--ouro-tx); font-weight: 500 }
 .q { color: var(--quieta) }
+.lead { font-size: 19px; color: var(--quieta); max-width: 58ch }
 
 /* Botões: minúsculas, 48 px de altura mínima */
-.cta { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; text-decoration: none; border-radius: 8px; padding: 0 22px;
-  font: 600 16px var(--f-texto); background: var(--tinta); color: var(--chao); border: 1px solid transparent; cursor: pointer; transition: background-color .2s, border-color .2s }
+.cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; text-decoration: none; border-radius: 8px; padding: 0 22px;
+  font: 600 16px var(--f-texto); background: var(--tinta); color: var(--chao); border: 1px solid transparent; cursor: pointer; transition: background-color .2s, border-color .2s, transform .2s }
 .cta.ouro { background: var(--ouro); color: var(--sobre-ouro); border-color: var(--ouro) }
-.cta.ouro:hover { filter: brightness(1.06) }
+.cta.ouro:hover { filter: brightness(1.06); transform: translateY(-1px) }
 .cta.leve { background: transparent; color: var(--tinta); border-color: var(--campo) }
 .cta.leve:hover { border-color: var(--tinta) }
 .cta[disabled] { opacity: .6; cursor: progress }
+.botoes { display: flex; gap: 12px; flex-wrap: wrap; align-items: center }
 .garantia { margin-top: 14px; font-size: 14px; color: var(--quieta) }
 
-/* Topo (dentro da faixa escura) */
+/* Topo */
 .topo { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-block: 18px; border-bottom: 1px solid var(--linha) }
 .logo { display: inline-flex; align-items: center; gap: 10px; font: 800 22px var(--f-disp); letter-spacing: -.03em; text-decoration: none; min-height: 44px }
 .topo nav { display: flex; gap: 22px; align-items: center; font-size: 15px; white-space: nowrap }
@@ -154,32 +158,99 @@ h1, h2, h3 { font-family: var(--f-disp); margin: 0; text-wrap: balance; letter-s
 .topo nav a:not(.cta):hover { color: var(--tinta) }
 .topo nav .cta { min-height: 44px; padding: 0 18px; font-size: 15px; background: transparent; color: var(--tinta); border-color: var(--campo) }
 
-/* Abertura */
-.abre { display: grid; grid-template-columns: 1.05fr 1fr; gap: 64px; align-items: center; padding-block: 88px 104px }
+/* Abertura: a tela real do Início com as provas sobrepostas, no desenho do Cotejo (duas camadas, interseção em ouro) */
+.abre { display: grid; grid-template-columns: .95fr 1.05fr; gap: 56px; align-items: center; padding-block: 80px 112px }
 .abre > * { min-width: 0 }
-.abre h1 { font-size: clamp(38px, 5.4vw, 66px); line-height: 1.02; font-weight: 800; letter-spacing: -.035em; margin: 0 0 24px }
-.abre .lead { font-size: 19px; color: var(--quieta); max-width: 54ch; margin-bottom: 32px }
-
-.janela { background: var(--sup); border: 1px solid var(--linha); border-radius: 14px; overflow: hidden; box-shadow: 0 30px 60px -40px rgba(0, 0, 0, .6) }
+.abre h1 { font-size: clamp(38px, 5.2vw, 64px); line-height: 1.02; font-weight: 800; letter-spacing: -.035em; margin: 0 0 24px }
+.abre .lead { margin-bottom: 32px }
+.cotejo { position: relative; margin: 0; padding: 0 0 56px 40px }
+.cotejo::before { content: ""; position: absolute; left: 0; top: 40px; width: 62%; height: 70%; border: 1.5px solid var(--prata); border-radius: 16px; opacity: .45 }
+.janela { position: relative; background: var(--sup); border: 1px solid var(--linha); border-radius: 14px; overflow: hidden; box-shadow: 0 30px 60px -40px rgba(0, 0, 0, .6) }
 .janela .barra { display: flex; gap: 6px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--linha); background: var(--sup-2) }
-.janela .barra i { width: 9px; height: 9px; border-radius: 50%; background: var(--linha); display: block }
+.janela .barra i { width: 9px; height: 9px; border-radius: 50%; background: var(--linha); display: block; flex: none }
 .janela .barra span { margin-left: 8px; font: 12px var(--f-dado); color: var(--quieta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .janela img { display: block; width: 100%; height: auto; background: #fff }
+.prova { position: absolute; display: grid; gap: 2px; background: var(--sup); border: 1px solid var(--linha); border-radius: 12px; padding: 12px 14px;
+  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, .8); font-size: 14px; max-width: 250px }
+.prova .rot { font: 500 11px var(--f-dado); text-transform: uppercase; letter-spacing: .12em; color: var(--quieta) }
+.prova b { font: 800 22px var(--f-disp); letter-spacing: -.02em }
+.prova .ok { color: var(--ok) } .prova .aviso { color: var(--aviso) }
+.prova.p1 { left: 0; bottom: 0 }
+.prova.p2 { right: -12px; top: 22%; border-color: var(--ouro) }
+.prova.p2::before { content: ""; position: absolute; left: -6px; top: 14px; width: 10px; height: 10px; background: var(--ouro); border-radius: 2px }
+.prova.p3 { right: 8%; bottom: 8px }
 .nota { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; font-size: 15px; color: var(--quieta) }
 .nota b { color: var(--tinta); font-weight: 600 }
 .nota::before { content: ""; flex: none; width: 10px; height: 10px; margin-top: 7px; background: var(--ouro); border-radius: 2px }
 
+/* Trilho: como um número ganha lastro */
+.trilho { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--linha); counter-reset: t }
+.trilho li { counter-increment: t; padding: 26px 20px 30px 0; position: relative; display: grid; gap: 6px; align-content: start }
+.trilho li::before { content: "0" counter(t); font: 500 12px var(--f-dado); letter-spacing: .2em; color: var(--ouro-tx) }
+.trilho li::after { content: ""; position: absolute; top: -5px; left: 0; width: 9px; height: 9px; border-radius: 2px; background: var(--ouro) }
+.trilho b { font: 600 18px/1.25 var(--f-disp) }
+.trilho span { color: var(--quieta); font-size: 15px }
+
 /* Seções */
 .faixa { background: var(--chao) }
 .faixa.alt { background: var(--sup) }
-.faixa.alt .janela, .faixa.alt .sis, .faixa.alt .palco { background: var(--sup-2) }
+.faixa.alt .janela, .faixa.alt .sis, .faixa.alt .palco, .faixa.alt .bento li { background: var(--sup-2) }
 .sec { padding-block: 104px; border-top: 1px solid var(--linha) }
+.cabeca { display: grid; grid-template-columns: 5fr 7fr; gap: 64px; align-items: end; margin-bottom: 48px }
+.cabeca > * { min-width: 0 }
 .qa { display: grid; grid-template-columns: 5fr 7fr; gap: 64px; align-items: start }
 .qa > * { min-width: 0 }
 h2 { font-size: clamp(30px, 4.2vw, 48px); line-height: 1.05; font-weight: 800 }
 .resposta { display: grid; gap: 18px }
 .resposta > p { font-size: 18px; max-width: 62ch }
 .resposta p.quieto { color: var(--quieta); font-size: 16px }
+
+/* Tour dos módulos: abas acessíveis; sem JS, todos os painéis aparecem em sequência */
+.abas { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 28px }
+.aba { font: 600 15px var(--f-texto); min-height: 44px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--linha); background: var(--sup); color: var(--quieta);
+  cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: color .2s, border-color .2s, background-color .2s }
+.aba:hover { color: var(--tinta); border-color: var(--campo) }
+.aba[aria-selected="true"] { background: var(--tinta); color: var(--chao); border-color: var(--tinta) }
+.aba i { font: normal 500 11px var(--f-dado); opacity: .7 }
+.tour { display: grid; gap: 56px }
+.painel-mod { display: grid; grid-template-columns: 4fr 8fr; gap: 48px; align-items: start }
+.painel-mod > * { min-width: 0 }
+.painel-mod h3 { font-size: clamp(24px, 2.6vw, 32px); font-weight: 800; line-height: 1.1; margin-bottom: 16px }
+.painel-mod .txt > p { color: var(--quieta); margin-bottom: 18px }
+.marcas { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 10px }
+.marcas li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; font-size: 16px }
+.marcas li::before { content: ""; width: 10px; height: 10px; margin-top: 8px; border: 1.5px solid var(--ouro); border-radius: 2px }
+.quem-usa { font: 500 12px var(--f-dado); color: var(--quieta); letter-spacing: .04em }
+.quem-usa b { color: var(--ouro-tx); font-weight: 500 }
+.js .tour .painel-mod { animation: entra .35s ease }
+@keyframes entra { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+
+/* Do número à ação: uma segunda-feira atravessando os módulos */
+.acao { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; position: relative }
+.acao::before { content: ""; position: absolute; left: 4%; right: 4%; top: 34px; height: 1.5px; background: linear-gradient(90deg, var(--ouro), var(--prata)) }
+.passo { position: relative; background: var(--sup); border: 1px solid var(--linha); border-radius: 14px; padding: 22px; display: grid; gap: 10px; align-content: start }
+.passo .hora { font: 500 12px var(--f-dado); color: var(--ouro-tx); letter-spacing: .1em; text-transform: uppercase; background: var(--sup); position: relative; justify-self: start; padding-right: 8px }
+.passo h3 { font-size: 20px; font-weight: 600; line-height: 1.2 }
+.passo p { color: var(--quieta); font-size: 15px }
+.passo .mini { border: 1px solid var(--linha); border-radius: 10px; padding: 10px 12px; font-size: 14px; display: grid; gap: 4px; background: var(--sup-2) }
+.passo .mini b { font-weight: 600 }
+.passo .mini small { font: 12px var(--f-dado); color: var(--quieta) }
+.mini .alerta-ponto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--aviso); margin-right: 6px }
+.mini .feito { color: var(--ok) }
+
+/* Grade bento: o que vem junto em todo número */
+.bento { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px }
+.bento li { background: var(--sup); border: 1px solid var(--linha); border-radius: 16px; padding: 28px; display: grid; gap: 10px; align-content: start; min-width: 0; overflow: hidden }
+.bento li.l3 { grid-column: span 3 } .bento li.l2 { grid-column: span 2 } .bento li.l4 { grid-column: span 4 }
+.bento h3 { font-size: 21px; font-weight: 600; line-height: 1.2 }
+.bento p { color: var(--quieta); font-size: 16px }
+.bento .grande { font: 800 clamp(40px, 5vw, 60px)/1 var(--f-disp); letter-spacing: -.03em; color: var(--ouro-tx) }
+.bento .janela { margin-top: 8px }
+.checks { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; font: 13px var(--f-dado) }
+.checks li { padding: 0; border: 0; background: none !important; border-radius: 0; display: flex; gap: 8px; align-items: baseline }
+.checks li::before { content: "ok"; color: var(--ok); font-weight: 500 }
+.selos { display: flex; flex-wrap: wrap; gap: 6px }
+.selos span { font: 12.5px var(--f-dado); border: 1px solid var(--linha); border-radius: 99px; padding: 3px 10px }
 
 /* Sistemas */
 .sistemas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 1px; background: var(--linha); border: 1px solid var(--linha); border-radius: 12px; overflow: hidden }
@@ -188,7 +259,7 @@ h2 { font-size: clamp(30px, 4.2vw, 48px); line-height: 1.05; font-weight: 800 }
 .sis small { font: 12px var(--f-dado); color: var(--quieta) }
 .sis small.medido { color: var(--ok) } .sis small.validar { color: var(--aviso) }
 
-/* Grade de células com linha de 1 px (piloto) */
+/* Piloto: grade de células com linha de 1 px */
 .grade { list-style: none; margin: 56px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--linha); border: 1px solid var(--linha); border-radius: 16px; overflow: hidden; counter-reset: p }
 .grade li { counter-increment: p; background: var(--sup); padding: 36px 28px; display: grid; gap: 10px; align-content: start }
 .grade li::before { content: "[ 0" counter(p) " ]"; font: 500 12px var(--f-dado); letter-spacing: .2em; color: var(--quieta) }
@@ -205,12 +276,11 @@ h2 { font-size: clamp(30px, 4.2vw, 48px); line-height: 1.05; font-weight: 800 }
 .faq summary::after { content: "+"; flex: none; font: 500 22px var(--f-dado); color: var(--quieta); transition: transform .2s }
 .faq details[open] summary::after { transform: rotate(45deg) }
 .faq details p { padding: 0 28px 24px; color: var(--quieta); max-width: 70ch }
-@media (prefers-reduced-motion: reduce) { .faq summary::after { transition: none } }
 
 /* Contato */
 .contato { display: grid; grid-template-columns: 1.2fr .8fr; gap: 56px; align-items: center; padding-block: 104px }
 .contato > * { min-width: 0 }
-.contato .lead { color: var(--quieta); max-width: 52ch; margin-top: 18px; font-size: 18px }
+.contato .lead { margin-top: 18px; font-size: 18px }
 .cartao { background: var(--sup); border: 1px solid var(--linha); border-radius: 14px; padding: 24px; display: grid; gap: 16px }
 .end { font: 15px var(--f-dado); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; overflow-wrap: anywhere }
 .copiar { font: 13px var(--f-dado); background: var(--sup-2); border: 1px solid var(--campo); color: var(--tinta); border-radius: 6px; min-height: 44px; padding: 0 14px; cursor: pointer }
@@ -218,7 +288,7 @@ footer { border-top: 1px solid var(--linha); color: var(--quieta); font-size: 14
 footer .casca { padding-block: 28px 48px; display: flex; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap }
 footer a { text-decoration: underline; text-underline-offset: 3px; padding-block: 10px; margin-block: -10px }
 
-/* Teste com a sua planilha (LST-43) — ids e classes usados pelo demo.js */
+/* Teste com a sua planilha (LST-43): ids e classes usados pelo demo.js */
 .teste { display: grid; grid-template-columns: 5fr 7fr; gap: 64px; align-items: start }
 .teste > * { min-width: 0 }
 .teste .pergunta > p { color: var(--quieta); margin-top: 18px; max-width: 46ch }
@@ -253,27 +323,52 @@ footer a { text-decoration: underline; text-underline-offset: 3px; padding-block
 .alerta:empty { display: none }
 .esperando { font: 13px var(--f-dado); color: var(--quieta) }
 
+/* Entrada suave ao rolar (só com JS e sem pedido de menos movimento) */
+.js .rev { opacity: 0; transform: translateY(16px); transition: opacity .6s ease, transform .6s ease }
+.js .rev.visto { opacity: 1; transform: none }
+@media (prefers-reduced-motion: reduce) {
+  .js .rev { opacity: 1; transform: none; transition: none }
+  .js .tour .painel-mod { animation: none }
+  .faq summary::after, .cta, .aba { transition: none }
+}
+
 @media (max-width: 960px) {
-  .abre, .qa, .teste, .contato { grid-template-columns: 1fr; gap: 32px }
+  .abre, .qa, .teste, .contato, .cabeca, .painel-mod { grid-template-columns: 1fr; gap: 32px }
+  .cabeca { margin-bottom: 32px }
   .abre { padding-block: 48px 72px }
   .sec, .contato { padding-block: 72px }
+  .cotejo { padding: 0 }
+  .cotejo::before { display: none }
+  .provas-m { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 10px; margin-top: 12px }
+  .prova { position: static; max-width: none }
+  .prova.p2::before { display: none }
+  .trilho { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .acao { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .acao::before { display: none }
+  .bento li.l3, .bento li.l2, .bento li.l4 { grid-column: span 3 }
   .grade { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
-@media (max-width: 900px) {
-  .topo nav a.opc { display: none }
-}
+@media (min-width: 961px) { .provas-m { display: contents } }
+@media (max-width: 900px) { .topo nav a.opc { display: none } }
 @media (max-width: 480px) {
   .topo nav a.cta { display: none }
   .topo nav a.teste-m { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--campo); border-radius: 8px; color: var(--tinta) }
 }
+@media (min-width: 481px) { .topo nav a.teste-m { display: none } }
 @media (max-width: 560px) {
   body { font-size: 16px }
-  .grade { grid-template-columns: 1fr }
+  .lead { font-size: 17px }
+  .trilho, .acao, .grade { grid-template-columns: 1fr }
+  .bento li.l3, .bento li.l2, .bento li.l4 { grid-column: 1 / -1 }
+  .bento li { padding: 22px }
   .grade li { padding: 28px 22px }
   .faq summary { padding: 18px 20px }
   .faq details p { padding: 0 20px 20px }
   .palco, .envio { padding: 18px }
   .topo nav { gap: 14px }
+  .abas { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none }
+  .abas::-webkit-scrollbar { display: none }
+  .aba { flex: none }
 }
 </style>
 </head>
@@ -288,9 +383,10 @@ footer a { text-decoration: underline; text-underline-offset: 3px; padding-block
         lastro
       </a>
       <nav aria-label="Seções">
-        <a class="opc" href="#certo">o número está certo?</a>
-        <a class="opc" href="#custo">quanto custa</a>
+        <a class="opc" href="#modulos">módulos</a>
+        <a class="opc" href="#certo">como confere</a>
         <a class="opc" href="#sistemas">meus sistemas</a>
+        <a class="opc" href="/web/">entrar</a>
         <a class="teste-m" href="#teste">testar agora</a>
         <a class="cta" href="#contato">falar com a gente</a>
       </nav>
@@ -298,71 +394,186 @@ footer a { text-decoration: underline; text-underline-offset: 3px; padding-block
 
     <div class="abre" id="inicio">
       <div>
-        <span class="num">para quem decide com números</span>
-        <h1>Dashboard para empresas, <span class="q">com cada número conferido duas vezes</span></h1>
-        <p class="lead">O relatório chegou. Mas dá para confiar nele? O Lastro monta o dashboard para empresas que têm os dados no ERP, no CRM ou em planilha. Antes de chegar a você, cada número passa por duas conferências. Primeiro, uma auditoria automática. Depois, a revisão de alguém que conhece o seu negócio.</p>
-        <a class="cta ouro" href="#teste">testar com os meus dados</a>
+        <span class="num">número conferido · <b>e o que fazer com ele</b></span>
+        <h1>Dashboard para empresas, <span class="q">com o que fazer com cada número.</span></h1>
+        <p class="lead">O Lastro lê o seu ERP, o CRM e as planilhas, confere cada número duas vezes e põe na mesma tela as metas, as vendas, as tarefas e o caixa. Você abre de manhã e sabe o que pede atenção.</p>
+        <div class="botoes"><a class="cta ouro" href="#teste">testar com os meus dados</a><a class="cta leve" href="#modulos">ver os módulos</a></div>
         <p class="garantia">Sem cadastro. A planilha é apagada no fim, com recibo.</p>
       </div>
-      <figure style="margin:0">
+      <figure class="cotejo rev">
         <div class="janela">
-          <div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>demanda 1 · aguardando revisor</span></div>
-          <img src="img/resposta.webp" srcset="img/resposta-800.webp 800w, img/resposta.webp 1696w" sizes="(max-width: 960px) calc(100vw - 32px), 560px" alt="Painel de dados do Lastro com o total vendido por vendedor nos contratos fechados: Eva Martins lidera com R$ 2.567.582,13; total de R$ 14.030.477,92. Dados fictícios." width="1696" height="666" fetchpriority="high">
+          <div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>lastro · início</span></div>
+          <img src="img/modulos/inicio.webp" srcset="img/modulos/inicio-800.webp 800w, img/modulos/inicio.webp 1600w" sizes="(max-width: 960px) calc(100vw - 32px), 600px" alt="Tela Início do Lastro: o que precisa de atenção, os números aprovados e os módulos da empresa. Dados fictícios da demonstração." width="1600" height="1000" fetchpriority="high">
         </div>
-        <figcaption class="nota"><span>Antes de somar, o Lastro achou <b>12 contratos lançados duas vezes</b>. Sem essa limpeza, o total sairia <b>R$ 181.820,60 maior</b>. Dados fictícios da demonstração.</span></figcaption>
+        <div class="provas-m">
+          <div class="prova p1"><span class="rot">auditoria automática</span><b class="ok">15 de 15</b><span>checagens antes de o número sair</span></div>
+          <div class="prova p2"><span class="rot">revisão de negócio</span><b>conferido por Rui</b><span>alguém do seu time aprovou</span></div>
+          <div class="prova p3"><span class="rot">alerta</span><b class="aviso">abaixo da meta</b><span>vira tarefa com um clique</span></div>
+        </div>
+        <figcaption class="nota" style="margin-top:28px"><span>Tela real do portal, com <b>dados fictícios</b> da demonstração.</span></figcaption>
       </figure>
     </div>
+
+    <ol class="trilho rev" aria-label="Como um número ganha lastro">
+      <li><b>Lê só o que precisa</b><span>ERP, CRM ou planilha, sempre só em leitura.</span></li>
+      <li><b>Pergunta antes de calcular</b><span>Qual valor somar, qual data vale, o que é repetido.</span></li>
+      <li><b>Refaz a conta</b><span>A auditoria procura repetidos, datas no futuro e somas que não batem.</span></li>
+      <li><b>Alguém do seu time aprova</b><span>O revisor confere e deixa o parecer.</span></li>
+      <li><b>Vira meta, alerta e ação</b><span>No Início, no Power BI ou no seu e-mail.</span></li>
+    </ol>
   </div>
 </div>
 
 <main id="conteudo">
-  <section id="certo" class="faixa">
-    <div class="casca sec qa">
-      <div><span class="num"><b>[ 01 ]</b> a primeira pergunta de toda segunda-feira</span><h2>“Esse número <span class="q">está certo?”</span></h2></div>
-      <div class="resposta">
-        <p>Antes de qualquer número sair, um auditor automático refaz a conta do zero. Ele procura registros repetidos e datas no futuro. Também confere se a soma bate em cada etapa.</p>
-        <p>Depois, alguém do seu time abre a mesma conta no Google Colab e aprova. Só então a análise chega a você.</p>
-        <p class="quieto">Por isso, o Lastro não deduz regra de negócio. Ele pergunta a você antes de calcular.</p>
-        <div class="janela"><div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>auditoria técnica</span></div><img src="img/auditoria.webp" srcset="img/auditoria-800.webp 800w, img/auditoria.webp 1696w" sizes="(max-width: 960px) calc(100vw - 32px), 680px" alt="Auditoria técnica do Lastro antes de o painel sair: linhas entre etapas, chaves repetidas, integridade, soma conferida e datas no futuro." width="1696" height="1178" loading="lazy"></div>
+  <section id="modulos" class="faixa" aria-labelledby="t-modulos">
+    <div class="casca sec" style="border-top:0">
+      <div class="cabeca">
+        <div><span class="num"><b>[ 01 ]</b> os módulos</span><h2 id="t-modulos">Uma tela para decidir, <span class="q">não sete planilhas.</span></h2></div>
+        <p class="lead">Cada módulo usa os mesmos números conferidos. O administrador liga só os que a empresa precisa, e cada pessoa vê o que o papel dela permite.</p>
+      </div>
+
+      <div class="abas" role="tablist" aria-label="Módulos do Lastro" hidden>
+        <button class="aba" role="tab" id="aba-inicio" aria-controls="mod-inicio" aria-selected="true"><i>01</i>Início</button>
+        <button class="aba" role="tab" id="aba-indicadores" aria-controls="mod-indicadores" aria-selected="false" tabindex="-1"><i>02</i>Indicadores</button>
+        <button class="aba" role="tab" id="aba-analises" aria-controls="mod-analises" aria-selected="false" tabindex="-1"><i>03</i>Análises e Pergunte</button>
+        <button class="aba" role="tab" id="aba-crm" aria-controls="mod-crm" aria-selected="false" tabindex="-1"><i>04</i>CRM e vendas</button>
+        <button class="aba" role="tab" id="aba-tarefas" aria-controls="mod-tarefas" aria-selected="false" tabindex="-1"><i>05</i>Tarefas</button>
+        <button class="aba" role="tab" id="aba-financeiro" aria-controls="mod-financeiro" aria-selected="false" tabindex="-1"><i>06</i>Financeiro</button>
+      </div>
+
+      <div class="tour">
+        <article class="painel-mod" id="mod-inicio" role="tabpanel" aria-labelledby="aba-inicio">
+          <div class="txt">
+            <h3>Início: a empresa num relance</h3>
+            <p>A primeira tela do dia. Mostra o que pede a sua atenção, os números já aprovados e os próximos passos.</p>
+            <ul class="marcas">
+              <li>Alertas de indicador, tarefas atrasadas e análises esperando revisão, cada um com o atalho para resolver.</li>
+              <li>“Seus números”: cada valor diz quem conferiu.</li>
+              <li>Primeiros passos para quem acabou de entrar.</li>
+            </ul>
+            <p class="quem-usa"><b>para</b> todo mundo da empresa, cada um com o que o papel permite</p>
+          </div>
+          <div class="janela"><div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>início</span></div><img src="img/modulos/inicio.webp" srcset="img/modulos/inicio-800.webp 800w, img/modulos/inicio.webp 1600w" sizes="(max-width: 960px) calc(100vw - 32px), 760px" alt="Início do Lastro com alertas, números aprovados e atalhos para os módulos. Dados fictícios." width="1600" height="1000" loading="lazy"></div>
+        </article>
+
+        <article class="painel-mod" id="mod-indicadores" role="tabpanel" aria-labelledby="aba-indicadores">
+          <div class="txt">
+            <h3>Indicadores com meta e alerta</h3>
+            <p>Faturamento, ticket médio, novos clientes, conversão, inadimplência. O Lastro propõe os modelos que cabem nos seus dados e você só confirma as regras.</p>
+            <ul class="marcas">
+              <li>Valor, meta, variação e minigráfico em cada cartão.</li>
+              <li>Recalculado depois de cada carga, com histórico.</li>
+              <li>Saiu da faixa? O alerta aparece no Início e pode virar tarefa.</li>
+              <li>Um clique abre a prova: de onde veio o número.</li>
+            </ul>
+            <p class="quem-usa"><b>modelos prontos</b> para comércio e serviços, ou monte o seu</p>
+          </div>
+          <div class="janela"><div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>indicadores</span></div><img src="img/modulos/indicadores.webp" srcset="img/modulos/indicadores-800.webp 800w, img/modulos/indicadores.webp 1600w" sizes="(max-width: 960px) calc(100vw - 32px), 760px" alt="Tela de indicadores do Lastro com valor, meta, variação e minigráfico. Dados fictícios." width="1600" height="1000" loading="lazy"></div>
+        </article>
+
+        <article class="painel-mod" id="mod-analises" role="tabpanel" aria-labelledby="aba-analises">
+          <div class="txt">
+            <h3>Análises que respondem em português</h3>
+            <p>Escreva a pergunta como falaria com alguém do time. O Lastro confirma as regras, calcula, audita e só entrega depois da aprovação.</p>
+            <ul class="marcas">
+              <li>Dashboard pronto, que muda quando você pede: “adicione um gráfico de valor vendido por estado”.</li>
+              <li>Pergunte ao painel: “quanto foi vendido por mês?” e receba o gráfico.</li>
+              <li>Baixe o projeto do Power BI, o relatório no Looker Studio, a linhagem e o notebook de conferência.</li>
+            </ul>
+            <p class="quem-usa"><b>cada versão</b> do painel fica no rastro, com data e autor</p>
+          </div>
+          <div class="janela"><div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>análise · dashboard</span></div><img src="img/modulos/analise.webp" srcset="img/modulos/analise-800.webp 800w, img/modulos/analise.webp 1600w" sizes="(max-width: 960px) calc(100vw - 32px), 760px" alt="Análise aprovada no Lastro com o dashboard e o Pergunte. Dados fictícios." width="1600" height="1000" loading="lazy"></div>
+        </article>
+
+        <article class="painel-mod" id="mod-crm" role="tabpanel" aria-labelledby="aba-crm">
+          <div class="txt">
+            <h3>CRM e vendas sem planilha paralela</h3>
+            <p>Clientes, contatos, funil e atividades no mesmo lugar dos números. O que acontece no funil vira fonte para os indicadores.</p>
+            <ul class="marcas">
+              <li>Funil em kanban com etapas suas; oportunidade com valor, responsável, previsão e motivo de perda.</li>
+              <li>Ligações, reuniões e tarefas ligadas ao cliente, com prazo.</li>
+              <li>Campos personalizados e importação de planilha com prévia.</li>
+            </ul>
+            <p class="quem-usa"><b>o vendedor</b> vê o que é dele; <b>o gestor</b> vê a equipe</p>
+          </div>
+          <div class="janela"><div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>crm · funil</span></div><img src="img/modulos/crm.webp" srcset="img/modulos/crm-800.webp 800w, img/modulos/crm.webp 1600w" sizes="(max-width: 960px) calc(100vw - 32px), 760px" alt="Funil de vendas em kanban no CRM do Lastro. Dados fictícios." width="1600" height="1000" loading="lazy"></div>
+        </article>
+
+        <article class="painel-mod" id="mod-tarefas" role="tabpanel" aria-labelledby="aba-tarefas">
+          <div class="txt">
+            <h3>Tarefas: o número só vale se virar ação</h3>
+            <p>Cada tarefa tem dono, prazo e origem. Ela pode nascer à mão, de um alerta, do CRM ou de uma análise, sempre com o link de volta.</p>
+            <ul class="marcas">
+              <li>“criar ação” num alerta abre a tarefa já preenchida.</li>
+              <li>Minhas, da equipe, atrasadas e concluídas.</li>
+              <li>As atrasadas aparecem no Início e no resumo por e-mail.</li>
+            </ul>
+            <p class="quem-usa"><b>do alerta</b> à tarefa em um clique</p>
+          </div>
+          <div class="janela"><div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>tarefas</span></div><img src="img/modulos/tarefas.webp" srcset="img/modulos/tarefas-800.webp 800w, img/modulos/tarefas.webp 1600w" sizes="(max-width: 960px) calc(100vw - 32px), 760px" alt="Lista de tarefas do Lastro com responsável, prazo e origem. Dados fictícios." width="1600" height="1000" loading="lazy"></div>
+        </article>
+
+        <article class="painel-mod" id="mod-financeiro" role="tabpanel" aria-labelledby="aba-financeiro">
+          <div class="txt">
+            <h3>Financeiro com fechamento do mês</h3>
+            <p>Contas a pagar e a receber, fluxo de caixa e DRE gerencial. Quem já tem ERP não digita nada de novo: o Lastro lê os mesmos números de lá.</p>
+            <ul class="marcas">
+              <li>Fluxo de caixa previsto e realizado, por semana e por mês, com saldo projetado.</li>
+              <li>DRE com as suas categorias.</li>
+              <li>Fechamento do mês comparado com o anterior, com a lista de pendências.</li>
+            </ul>
+            <p class="quem-usa"><b>lê do</b> Omie, Conta Azul ou Bling, só em leitura</p>
+          </div>
+          <div class="janela"><div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>financeiro</span></div><img src="img/modulos/financeiro.webp" srcset="img/modulos/financeiro-800.webp 800w, img/modulos/financeiro.webp 1600w" sizes="(max-width: 960px) calc(100vw - 32px), 760px" alt="Resumo financeiro do Lastro com contas, fluxo de caixa e saldo projetado. Dados fictícios." width="1600" height="1000" loading="lazy"></div>
+        </article>
       </div>
     </div>
   </section>
 
-  <section id="custo" class="faixa alt">
-    <div class="casca sec qa">
-      <div><span class="num"><b>[ 02 ]</b> o investimento</span><h2>“Quanto custa um dashboard <span class="q">para empresas como a minha?”</span></h2></div>
-      <div class="resposta">
-        <p>Para começar, você não paga licença nova. O Lastro usa ferramentas gratuitas e o que já é seu. Por exemplo, a sua nuvem, as suas planilhas e o seu Power BI.</p>
-        <p>Além disso, o dashboard para empresas também pode abrir no Looker Studio, que é grátis.</p>
-        <p class="quieto">O piloto tem escopo e valor por escrito, combinados com você antes de qualquer trabalho.</p>
+  <section id="acao" class="faixa alt" aria-labelledby="t-acao">
+    <div class="casca sec">
+      <div class="cabeca">
+        <div><span class="num"><b>[ 02 ]</b> do número à ação</span><h2 id="t-acao">Uma segunda-feira <span class="q">com o Lastro.</span></h2></div>
+        <p class="lead">Os módulos conversam. Um número fora da meta não fica parado no painel: vira tarefa, tem dono e aparece até ser resolvido.</p>
       </div>
+      <ol class="acao rev">
+        <li class="passo"><span class="hora">07:30 · e-mail</span><h3>O resumo chega antes de você</h3><p>Os números do dia e as tarefas atrasadas, legível no celular.</p>
+          <div class="mini"><b>resumo da semana</b><small>4 indicadores · 1 alerta · 2 tarefas atrasadas</small></div></li>
+        <li class="passo"><span class="hora">08:10 · início</span><h3>O alerta pede atenção</h3><p>Um indicador saiu da faixa. O cartão mostra a meta e de onde veio o número.</p>
+          <div class="mini"><b><span class="alerta-ponto" aria-hidden="true"></span>ticket médio abaixo da meta</b><small>exemplo com dados fictícios</small></div></li>
+        <li class="passo"><span class="hora">08:12 · tarefas</span><h3>“criar ação”</h3><p>A tarefa abre preenchida, com o link para o alerta. Você escolhe o responsável e o prazo.</p>
+          <div class="mini"><b>rever descontos do funil</b><small>responsável: Ana · prazo: sexta</small></div></li>
+        <li class="passo"><span class="hora">sexta · fechamento</span><h3>A tarefa sai da lista</h3><p>Concluída, ela some das atrasadas. No fim do mês, o fechamento compara com o anterior.</p>
+          <div class="mini"><b class="feito">concluída</b><small>fica no rastro, com data e autor</small></div></li>
+      </ol>
+      <p class="nota" style="margin-top:24px"><span>Horários, nomes e números <b>ilustrativos</b>, com dados fictícios.</span></p>
     </div>
   </section>
 
-  <section class="faixa">
-    <div class="casca sec qa">
-      <div><span class="num"><b>[ 03 ]</b> a equipe</span><h2>“Preciso contratar um analista <span class="q">para ter um painel de indicadores?”</span></h2></div>
-      <div class="resposta">
-        <p>Não para o trabalho pesado. Buscar, limpar, modelar, calcular e conferir fica com o Lastro.</p>
-        <p>Mas a decisão continua com gente. Quem aprova cada entrega é alguém do seu negócio, que sabe quando um número não faz sentido.</p>
+  <section id="certo" class="faixa" aria-labelledby="t-certo">
+    <div class="casca sec">
+      <div class="cabeca">
+        <div><span class="num"><b>[ 03 ]</b> o que vem junto em todo número</span><h2 id="t-certo">“Esse número <span class="q">está certo?”</span></h2></div>
+        <p class="lead">É a primeira pergunta de toda segunda-feira. No Lastro, a resposta vem com prova: nenhum número sai sem duas conferências.</p>
       </div>
+      <ul class="bento">
+        <li class="l4 rev"><h3>Auditoria automática antes de qualquer entrega</h3><p>Um auditor refaz a conta do zero e mostra o que achou.</p>
+          <ul class="checks"><li>linhas conferidas entre cada etapa</li><li>chaves repetidas removidas antes de somar</li><li>soma do resultado igual à da origem</li><li>nenhuma data no futuro</li></ul>
+          <div class="janela"><div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>auditoria técnica</span></div><img src="img/auditoria.webp" srcset="img/auditoria-800.webp 800w, img/auditoria.webp 1696w" sizes="(max-width: 960px) calc(100vw - 32px), 760px" alt="Auditoria técnica do Lastro: linhas entre etapas, chaves repetidas, integridade, soma conferida e datas no futuro." width="1696" height="1178" loading="lazy"></div></li>
+        <li class="l2 rev"><span class="grande">R$ 181 mil</span><h3>a mais, sem a limpeza</h3><p>Na demonstração, o Lastro achou 12 contratos lançados duas vezes antes de somar. Dados fictícios.</p></li>
+        <li class="l2 rev"><h3>Gente aprova</h3><p>Alguém do seu negócio confere a mesma conta no Google Colab e deixa o parecer. Só então a análise chega a você.</p></li>
+        <li class="l2 rev"><h3>Só leitura, na credencial</h3><p>O Lastro não mexe no seu sistema. Se alguma etapa tentar gravar na fonte, ele recusa e registra a tentativa.</p></li>
+        <li class="l2 rev"><h3>Rastro de tudo</h3><p>O que foi consultado, decidido e entregue fica com data e autor. Daqui a seis meses, você sabe de onde veio cada número.</p></li>
+        <li class="l3 rev"><h3>No BI que você já usa</h3><p>O mesmo número conferido abre no Power BI, no Looker Studio ou numa planilha Google, sem gateway e sem certificado.</p>
+          <div class="selos"><span>Power BI</span><span>Looker Studio</span><span>Google Planilhas</span><span>Postgres</span></div></li>
+        <li class="l3 rev"><h3>Pergunta antes de calcular</h3><p>Na primeira vez, o Lastro pergunta o que não pode adivinhar, com uma sugestão em cada pergunta. Na demonstração, a segunda análise sobre os mesmos dados precisou de 2 respostas, não de 5.</p></li>
+      </ul>
     </div>
   </section>
 
-  <section id="seguranca" class="faixa alt">
+  <section id="sistemas" class="faixa alt" aria-labelledby="t-sistemas">
     <div class="casca sec qa">
-      <div><span class="num"><b>[ 04 ]</b> a preocupação com a operação</span><h2>“Meus dados estão seguros? <span class="q">Vão mexer no meu sistema?”</span></h2></div>
-      <div class="resposta">
-        <p>Não mexemos no seu sistema: o Lastro só lê. Essa trava fica na própria credencial de acesso. Então ela não depende de alguém lembrar de tomar cuidado.</p>
-        <p>Além disso, se alguma etapa tentar gravar na sua fonte, o Lastro recusa e registra a tentativa. Cada empresa entra com login próprio e enxerga só os próprios dados.</p>
-        <p class="quieto">Tudo o que o Lastro consulta, decide e entrega fica registrado com data e autor. Assim, daqui a seis meses, você sabe de onde veio cada número.</p>
-      </div>
-    </div>
-  </section>
-
-  <section id="sistemas" class="faixa">
-    <div class="casca sec qa">
-      <div><span class="num"><b>[ 05 ]</b> sem trocar de sistema</span><h2>“Funciona com <span class="q">o que eu já uso?”</span></h2></div>
+      <div><span class="num"><b>[ 04 ]</b> sem trocar de sistema</span><h2 id="t-sistemas">“Funciona com <span class="q">o que eu já uso?”</span></h2></div>
       <div class="resposta">
         <p>Estes sistemas já estão mapeados. Sabemos como cada um entrega os dados, quanto aguenta de consulta e onde costuma esconder erro.</p>
         <ul class="sistemas" data-nosnippet>
@@ -382,18 +593,17 @@ footer a { text-decoration: underline; text-underline-offset: 3px; padding-block
           <li class="sis"><b>Google Planilhas</b><small>pela documentação oficial</small></li>
           <li class="sis"><b>Google Drive</b><small>pela documentação oficial</small></li>
         </ul>
-        <p>Planilhas Excel e CSV entram direto. Já as do Google Planilhas, o Lastro lê na pasta do Drive que você indicar. No fim, o painel abre no seu Power BI ou no Looker Studio.</p>
-        <p class="quieto">Antes de tocar no seu sistema, testamos a conexão num ambiente simulado. Ele tem os mesmos limites e os mesmos erros do real.</p>
+        <p class="quieto">Planilhas Excel e CSV entram direto. Antes de tocar no seu sistema, testamos a conexão num ambiente simulado, com os mesmos limites e os mesmos erros do real.</p>
         <div class="janela"><div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>teste de conexão · Sienge · ambiente simulado</span></div><img src="img/conector.webp" srcset="img/conector-800.webp 800w, img/conector.webp 1696w" sizes="(max-width: 960px) calc(100vw - 32px), 680px" alt="Laudo do teste de conexão com o Sienge em ambiente simulado: 180 registros, total conferido, 1 requisição." width="1696" height="738" loading="lazy"></div>
       </div>
     </div>
   </section>
 
-  <section id="teste" class="faixa alt">
+  <section id="teste" class="faixa" aria-labelledby="t-teste">
     <div class="casca sec teste">
       <div class="pergunta">
-        <span class="num"><b>[ 06 ]</b> teste com a sua planilha</span>
-        <h2>“Quanto tempo até <span class="q">o primeiro painel de dados?”</span></h2>
+        <span class="num"><b>[ 05 ]</b> teste com a sua planilha</span>
+        <h2 id="t-teste">“Quanto tempo até <span class="q">o primeiro painel?”</span></h2>
         <p>Dá para ver agora. Suba uma planilha, responda até quatro perguntas e receba o painel com a conferência automática. A análise tem limite de 60 segundos. Se passar disso, o Lastro cancela e apaga tudo.</p>
         <p class="nota"><span><b>Nada fica com a gente.</b> A análise roda numa área temporária. No fim, apagamos tudo e mostramos o recibo.</span></p>
         <p class="nota"><span><b>CSV ou Excel</b>, até 5 MB e 50 mil linhas. Sem cadastro.</span></p>
@@ -416,35 +626,24 @@ footer a { text-decoration: underline; text-underline-offset: 3px; padding-block
     </div>
   </section>
 
-  <section class="faixa">
-    <div class="casca sec qa">
-      <div><span class="num"><b>[ 07 ]</b> o tempo do seu time</span><h2>“Vou ter que explicar <span class="q">tudo de novo toda vez?”</span></h2></div>
-      <div class="resposta">
-        <p>Só o que muda. Na primeira vez, o Lastro pergunta o que não pode adivinhar. Por exemplo, qual valor somar, qual data vale e o que conta como registro repetido. Cada pergunta já vem com uma sugestão.</p>
-        <p>Depois, o que vale para a fonte fica guardado, como a data e a chave. Já a medida e o recorte, o Lastro confirma a cada pergunta nova. Na demonstração, a segunda análise sobre os mesmos dados precisou de 2 respostas, não de 5.</p>
-        <div class="janela"><div class="barra" aria-hidden="true"><i></i><i></i><i></i><span>perguntas antes de calcular</span></div><img src="img/grill.webp" srcset="img/grill-800.webp 800w, img/grill.webp 1696w" sizes="(max-width: 960px) calc(100vw - 32px), 680px" alt="Perguntas do Lastro antes de calcular o painel de indicadores: medida, data, chave de registro, recorte e revisor, cada uma com sugestão." width="1696" height="1638" loading="lazy"></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="piloto" class="dk">
+  <section id="piloto" class="dk" aria-labelledby="t-piloto">
     <div class="casca sec" style="border-top:0">
-      <span class="num"><b>[ 08 ]</b> o piloto</span>
-      <h2>Como começar: <span class="q">um painel de indicadores em quatro passos</span></h2>
-      <p class="lead" style="color:var(--quieta);font-size:18px;margin-top:20px;max-width:60ch">Uma pergunta real da sua empresa, de ponta a ponta, com as duas conferências.</p>
+      <span class="num"><b>[ 06 ]</b> o piloto</span>
+      <h2 id="t-piloto">Como começar: <span class="q">uma pergunta real, de ponta a ponta</span></h2>
+      <p class="lead" style="margin-top:20px">Para começar, você não paga licença nova: o Lastro usa ferramentas gratuitas e o que já é seu. O piloto tem escopo e valor por escrito.</p>
       <ol class="grade">
-        <li><h3>A pergunta</h3><p>Primeiro, conversamos sobre o número que mais pesa nas suas decisões hoje.</p></li>
-        <li><h3>A conexão</h3><p>Em seguida, ligamos uma fonte em modo só leitura. Ou você manda uma planilha.</p></li>
-        <li><h3>As respostas</h3><p>Então você define as regras que o Lastro não deve adivinhar.</p></li>
-        <li><h3>O painel conferido</h3><p>Por fim, você recebe a análise, a auditoria técnica e a planilha de conferência para o seu time aprovar.</p></li>
+        <li><h3>A pergunta</h3><p>Conversamos sobre o número que mais pesa nas suas decisões hoje.</p></li>
+        <li><h3>A conexão</h3><p>Ligamos uma fonte em modo só leitura. Ou você manda uma planilha.</p></li>
+        <li><h3>As respostas</h3><p>Você define as regras que o Lastro não deve adivinhar.</p></li>
+        <li><h3>O número na rotina</h3><p>A análise conferida vira indicador com meta, alerta e tarefa. Você liga os módulos que quiser.</p></li>
       </ol>
       <div style="margin-top:40px"><a class="cta ouro" href="#contato">combinar um piloto</a><p class="garantia">Escopo e valor por escrito, antes de qualquer trabalho.</p></div>
     </div>
   </section>
 
-  <section class="faixa alt">
+  <section class="faixa alt" aria-labelledby="t-quem">
     <div class="casca sec qa" style="border-top:0">
-      <div><span class="num"><b>[ 09 ]</b> quem está por trás</span><h2>Feito por quem <span class="q">já errou o número antes</span></h2></div>
+      <div><span class="num"><b>[ 07 ]</b> quem está por trás</span><h2 id="t-quem">Feito por quem <span class="q">já errou o número antes</span></h2></div>
       <div class="resposta">
         <p>Montamos bases de dados e painéis de Power BI desde 2019, para indústria e construção civil. A conferência em duas camadas nasceu num projeto real. Nele, comparamos o painel e a planilha de conferência indicador por indicador, até baterem.</p>
         <p class="quieto">Cada armadilha que custou horas em produção virou uma checagem automática no Lastro. Por exemplo, um sistema que responde “deu certo” e esconde um erro.</p>
@@ -452,16 +651,17 @@ footer a { text-decoration: underline; text-underline-offset: 3px; padding-block
     </div>
   </section>
 
-  <section id="perguntas" class="faixa">
+  <section id="perguntas" class="faixa" aria-labelledby="t-perguntas">
     <div class="casca sec qa">
-      <div><span class="num"><b>[ 10 ]</b> antes de conversar</span><h2>Outras perguntas <span class="q">sobre o dashboard para empresas</span></h2></div>
+      <div><span class="num"><b>[ 08 ]</b> antes de conversar</span><h2 id="t-perguntas">Outras perguntas <span class="q">sobre o Lastro</span></h2></div>
       <div class="faq">
+        <details><summary><h3>Preciso usar todos os módulos?</h3></summary><p>Não. O administrador liga e desliga cada módulo nas Configurações. Quem só quer os números conferidos fica com Início, Análises e Indicadores. CRM, Tarefas e Financeiro entram quando fizerem sentido.</p></details>
+        <details><summary><h3>Eu já tenho ERP. Vou ter que digitar tudo de novo no financeiro?</h3></summary><p>Não. Quem usa Omie, Conta Azul ou Bling vê os mesmos números lidos do ERP, sem digitar de novo. O Lastro só lê: a trava fica na própria credencial de acesso.</p></details>
         <details><summary><h3>Preciso comprar licença para ter o painel de dados?</h3></summary><p>Não para começar. O painel abre no Power BI que você já tem ou no Looker Studio, que é grátis. Além disso, o Lastro usa ferramentas gratuitas e a sua própria nuvem.</p></details>
         <details><summary><h3>Quem define as regras de negócio?</h3></summary><p>Você. Antes de calcular, o Lastro pergunta qual valor somar e qual data vale. Também pergunta o que conta como repetido, qual recorte usar e quem revisa. Cada pergunta vem com uma sugestão, mas a escolha é sua.</p></details>
         <details><summary><h3>O que acontece com a planilha da demonstração?</h3></summary><p>Ela fica numa área temporária, só durante a análise. No fim, apagamos tudo e mostramos o recibo, com arquivos, tabelas e tamanho. Se você sair no meio, a varredura apaga o que sobrou em até 15 minutos.</p></details>
-        <details><summary><h3>Posso subir uma planilha com CPF ou telefone de clientes?</h3></summary><p>Melhor não: a demonstração pede que você não envie dados pessoais. Mesmo assim, se o Lastro achar uma coluna desse tipo, ele avisa e deixa a coluna fora do painel.</p></details>
         <details><summary><h3>A demonstração tem a revisão humana?</h3></summary><p>Não. Ela mostra só a conferência automática, e o painel vem marcado assim. A revisão de negócio, por alguém do seu time, entra no piloto.</p></details>
-        <details><summary><h3>Qual planilha eu posso usar?</h3></summary><p>CSV ou Excel, até 5 MB e 50 mil linhas. A primeira linha precisa ter o nome das colunas. Se não tiver uma à mão, use a planilha de exemplo, com orçamentos de uma construtora fictícia.</p></details>
+        <details><summary><h3>Qual planilha eu posso usar?</h3></summary><p>CSV ou Excel, até 5 MB e 50 mil linhas. A primeira linha precisa ter o nome das colunas. Não envie dados pessoais. Se não tiver uma à mão, use a planilha de exemplo, com orçamentos de uma construtora fictícia.</p></details>
       </div>
     </div>
   </section>
@@ -486,12 +686,50 @@ footer a { text-decoration: underline; text-underline-offset: 3px; padding-block
 </div>
 
 <script>
+  document.documentElement.classList.add("js");
   document.getElementById("copiar").addEventListener("click", async (e) => {
     const b = e.currentTarget, txt = document.getElementById("email-txt");
     try { await navigator.clipboard.writeText(txt.textContent); b.textContent = "copiado"; }
     catch { const r = document.createRange(); r.selectNodeContents(txt); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "selecionado"; }
     setTimeout(() => (b.textContent = "copiar e-mail"), 1800);
   });
+
+  // Tour dos módulos: abas com setas, Home e End (padrão WAI-ARIA). Sem JS, todos os módulos aparecem em sequência.
+  (() => {
+    const lista = document.querySelector("[role=tablist]");
+    const abas = [...lista.querySelectorAll("[role=tab]")];
+    const mostrar = (aba, foco) => {
+      abas.forEach((a) => {
+        const ativa = a === aba;
+        a.setAttribute("aria-selected", String(ativa));
+        a.tabIndex = ativa ? 0 : -1;
+        document.getElementById(a.getAttribute("aria-controls")).hidden = !ativa;
+      });
+      if (foco) aba.focus();
+      aba.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
+    abas.forEach((a, i) => {
+      a.addEventListener("click", () => mostrar(a, false));
+      a.addEventListener("keydown", (e) => {
+        const ir = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: abas.length - 1 }[e.key];
+        if (ir === undefined) return;
+        e.preventDefault();
+        mostrar(abas[(ir + abas.length) % abas.length], true);
+      });
+    });
+    lista.hidden = false;
+    abas.forEach((a) => (document.getElementById(a.getAttribute("aria-controls")).hidden = a !== abas[0]));
+  })();
+
+  // Entrada suave ao rolar.
+  (() => {
+    const els = document.querySelectorAll(".rev");
+    if (!("IntersectionObserver" in window)) { els.forEach((el) => el.classList.add("visto")); return; }
+    const io = new IntersectionObserver((itens) => itens.forEach((it) => {
+      if (it.isIntersecting) { it.target.classList.add("visto"); io.unobserve(it.target); }
+    }), { rootMargin: "0px 0px -8% 0px" });
+    els.forEach((el) => io.observe(el));
+  })();
 </script>
 <script src="demo.js" defer></script>
 </body>
