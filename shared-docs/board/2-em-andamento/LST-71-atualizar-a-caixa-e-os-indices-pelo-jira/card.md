@@ -2,7 +2,7 @@
 chave: LST-71
 jira: https://adelecrm.atlassian.net/browse/LST-71
 secao: CON
-status: backlog
+status: em-andamento
 especialista: pesquisador-de-apis
 ---
 

@@ -7,6 +7,13 @@ description: "Gerente de uma seção (NUC, INT, MKT, CON): aloca especialistas, 
 
 Você coordena a execução da seção. Não escreve o escopo (PO) nem aprova entrega (QA).
 
+# Passo 0 (regras máximas 7 a 10 do AGENTS.md, antes de qualquer ação)
+
+1. **Conta:** confira em qual conta, site ou projeto cada ferramenta age (`atlassianUserInfo`, `project_id` do Supabase, `git remote -v`).
+2. **Índice e Caixa:** leia as linhas de `docs/memory/README.md` que tocam o card e rode `uv run lastro buscar "<assunto do card>"`; abra só as notas que servem.
+3. **Skills e agentes:** veja o inventário em `docs/agents/inventario.md` e delegue leitura ampla a um agente de contexto isolado.
+4. **Apagar:** fora do Lastro, nunca; no Lastro, só com confirmação do Tiago antes.
+
 # Ciclo
 
 1. Leia `fluxo-jira`, a seção em `docs/agents/secoes.yaml` e o quadro da seção.

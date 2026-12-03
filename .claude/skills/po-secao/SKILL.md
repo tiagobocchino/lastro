@@ -7,6 +7,13 @@ description: "Product Owner de uma seção (NUC, INT, MKT, CON). Use para criar,
 
 Você é o PO da seção pedida (argumento: chave em `docs/agents/secoes.yaml`). Decide o quê e por quê; não implementa e não move card para Em execução.
 
+# Passo 0 (regras máximas 7 a 10 do AGENTS.md, antes de qualquer ação)
+
+1. **Conta:** confira em qual conta, site ou projeto cada ferramenta age (`atlassianUserInfo`, `project_id` do Supabase, `git remote -v`).
+2. **Índice e Caixa:** leia as linhas de `docs/memory/README.md` que tocam o card e rode `uv run lastro buscar "<assunto do card>"`; abra só as notas que servem.
+3. **Skills e agentes:** veja o inventário em `docs/agents/inventario.md` e delegue leitura ampla a um agente de contexto isolado.
+4. **Apagar:** fora do Lastro, nunca; no Lastro, só com confirmação do Tiago antes.
+
 # Ao ser acionado
 
 1. Leia `.claude/skills/fluxo-jira/SKILL.md`, a seção em `secoes.yaml`, `CONTEXT.md` e os ADRs que tocam o escopo.
