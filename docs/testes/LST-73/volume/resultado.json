@@ -1,0 +1,189 @@
+{
+ "url": "http://127.0.0.1:8001",
+ "quando": "2026-12-03 13:20:37",
+ "v1": [
+  {
+   "linhas": 100000,
+   "mb": 7.3,
+   "envio": 0.36,
+   "envio_kb": 1,
+   "abrir": 0.43,
+   "abrir_kb": 1,
+   "grill": 0.34,
+   "grill_kb": 1,
+   "executar": 0.78,
+   "executar_kb": 5,
+   "status_pos_execucao": "em_revisao",
+   "auditoria": "{'aprovado_camada1': True, 'checagens': [{'checagem': 'linhas: fonte → silver', 'ok': True, 'detalhe': '100000 na fonte, 50032 na silver (49968 removidas por filtro ou duplicidade)', 'nivel': 'aviso'}, {'checagem': 'linhas: silver → fato', 'ok': True, 'detalhe': '50032 na silver, 50032 no fato', 'ni",
+   "aprovar": 0.01,
+   "aprovar_kb": 5,
+   "dashboard": 0.17,
+   "dashboard_kb": 353,
+   "pergunte": 0.07,
+   "pergunte_kb": 1,
+   "demanda": 13,
+   "situacao": "passou",
+   "total_s": 2.16
+  },
+  {
+   "linhas": 500000,
+   "mb": 36.6,
+   "envio": 0.76,
+   "envio_kb": 1,
+   "abrir": 0.71,
+   "abrir_kb": 1,
+   "grill": 0.65,
+   "grill_kb": 1,
+   "executar": 1.23,
+   "executar_kb": 5,
+   "status_pos_execucao": "em_revisao",
+   "auditoria": "{'aprovado_camada1': True, 'checagens': [{'checagem': 'linhas: fonte → silver', 'ok': True, 'detalhe': '500000 na fonte, 250456 na silver (249544 removidas por filtro ou duplicidade)', 'nivel': 'aviso'}, {'checagem': 'linhas: silver → fato', 'ok': True, 'detalhe': '250456 na silver, 250456 no fato',",
+   "aprovar": 0.01,
+   "aprovar_kb": 5,
+   "dashboard": 0.2,
+   "dashboard_kb": 363,
+   "pergunte": 0.07,
+   "pergunte_kb": 1,
+   "demanda": 14,
+   "situacao": "passou",
+   "total_s": 3.63
+  },
+  {
+   "linhas": 2000000,
+   "mb": 146.4,
+   "envio": 2.54,
+   "envio_kb": 1,
+   "abrir": 1.81,
+   "abrir_kb": 1,
+   "grill": 1.79,
+   "grill_kb": 1,
+   "executar": 3.83,
+   "executar_kb": 5,
+   "status_pos_execucao": "em_revisao",
+   "auditoria": "{'aprovado_camada1': True, 'checagens': [{'checagem': 'linhas: fonte → silver', 'ok': True, 'detalhe': '2000000 na fonte, 1001608 na silver (998392 removidas por filtro ou duplicidade)', 'nivel': 'aviso'}, {'checagem': 'linhas: silver → fato', 'ok': True, 'detalhe': '1001608 na silver, 1001608 no fa",
+   "aprovar": 0.01,
+   "aprovar_kb": 6,
+   "dashboard": 0.24,
+   "dashboard_kb": 369,
+   "pergunte": 0.12,
+   "pergunte_kb": 1,
+   "demanda": 15,
+   "situacao": "passou",
+   "total_s": 10.34
+  }
+ ],
+ "v2": [
+  {
+   "rota": "/api/inicio",
+   "clientes": 10,
+   "pedidos": 40,
+   "p50_ms": 119,
+   "p95_ms": 203,
+   "erros": 34
+  },
+  {
+   "rota": "/api/demandas",
+   "clientes": 10,
+   "pedidos": 40,
+   "p50_ms": 134,
+   "p95_ms": 189,
+   "erros": 37
+  },
+  {
+   "rota": "/api/crm/clientes",
+   "clientes": 10,
+   "pedidos": 40,
+   "p50_ms": 73,
+   "p95_ms": 113,
+   "erros": 0
+  },
+  {
+   "rota": "/api/tarefas",
+   "clientes": 10,
+   "pedidos": 40,
+   "p50_ms": 67,
+   "p95_ms": 111,
+   "erros": 6
+  },
+  {
+   "rota": "/api/financeiro/contas",
+   "clientes": 10,
+   "pedidos": 40,
+   "p50_ms": 65,
+   "p95_ms": 93,
+   "erros": 12
+  },
+  {
+   "rota": "/api/indicadores",
+   "clientes": 10,
+   "pedidos": 40,
+   "p50_ms": 99,
+   "p95_ms": 155,
+   "erros": 28
+  },
+  {
+   "rota": "/api/demandas/15/dashboard",
+   "clientes": 10,
+   "pedidos": 40,
+   "p50_ms": 1324,
+   "p95_ms": 1744,
+   "erros": 11
+  },
+  {
+   "rota": "/api/inicio",
+   "clientes": 50,
+   "pedidos": 200,
+   "p50_ms": 468,
+   "p95_ms": 697,
+   "erros": 134
+  },
+  {
+   "rota": "/api/demandas",
+   "clientes": 50,
+   "pedidos": 200,
+   "p50_ms": 400,
+   "p95_ms": 565,
+   "erros": 141
+  },
+  {
+   "rota": "/api/crm/clientes",
+   "clientes": 50,
+   "pedidos": 200,
+   "p50_ms": 196,
+   "p95_ms": 315,
+   "erros": 26
+  },
+  {
+   "rota": "/api/tarefas",
+   "clientes": 50,
+   "pedidos": 200,
+   "p50_ms": 188,
+   "p95_ms": 351,
+   "erros": 33
+  },
+  {
+   "rota": "/api/financeiro/contas",
+   "clientes": 50,
+   "pedidos": 200,
+   "p50_ms": 179,
+   "p95_ms": 328,
+   "erros": 30
+  },
+  {
+   "rota": "/api/indicadores",
+   "clientes": 50,
+   "pedidos": 200,
+   "p50_ms": 474,
+   "p95_ms": 744,
+   "erros": 147
+  },
+  {
+   "rota": "/api/demandas/15/dashboard",
+   "clientes": 50,
+   "pedidos": 200,
+   "p50_ms": 4089,
+   "p95_ms": 6084,
+   "erros": 95
+  }
+ ]
+}

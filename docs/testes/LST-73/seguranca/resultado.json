@@ -1,0 +1,455 @@
+{
+ "url": "http://127.0.0.1:8000",
+ "quando": "2026-12-03 13:15:42",
+ "achados": [
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "revisor acessa GET /api/fontes",
+   "evidencia": "esperado 403 (quem cria análise escolhe a fonte; baixa: lista de nomes); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "operador acessa GET /api/fontes",
+   "evidencia": "esperado 403 (quem cria análise escolhe a fonte; baixa: lista de nomes); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "leitor acessa GET /api/fontes",
+   "evidencia": "esperado 403 (quem cria análise escolhe a fonte; baixa: lista de nomes); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "revisor acessa GET /api/cargas",
+   "evidencia": "esperado 403 (conectores/ver; baixa: agenda de cargas); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "demandante acessa GET /api/cargas",
+   "evidencia": "esperado 403 (conectores/ver; baixa: agenda de cargas); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "operador acessa GET /api/cargas",
+   "evidencia": "esperado 403 (conectores/ver; baixa: agenda de cargas); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "leitor acessa GET /api/cargas",
+   "evidencia": "esperado 403 (conectores/ver; baixa: agenda de cargas); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "revisor acessa GET /api/saas",
+   "evidencia": "esperado 403 (conectores/ver; baixa: catálogo público); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "demandante acessa GET /api/saas",
+   "evidencia": "esperado 403 (conectores/ver; baixa: catálogo público); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "operador acessa GET /api/saas",
+   "evidencia": "esperado 403 (conectores/ver; baixa: catálogo público); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "leitor acessa GET /api/saas",
+   "evidencia": "esperado 403 (conectores/ver; baixa: catálogo público); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "revisor acessa GET /api/bi/erros?texto=erro",
+   "evidencia": "esperado 403 (bi/ver; baixa: base de erros conhecidos); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "demandante acessa GET /api/bi/erros?texto=erro",
+   "evidencia": "esperado 403 (bi/ver; baixa: base de erros conhecidos); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "gestor acessa GET /api/bi/erros?texto=erro",
+   "evidencia": "esperado 403 (bi/ver; baixa: base de erros conhecidos); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "operador acessa GET /api/bi/erros?texto=erro",
+   "evidencia": "esperado 403 (bi/ver; baixa: base de erros conhecidos); recebeu 200"
+  },
+  {
+   "item": "S1",
+   "gravidade": "baixa",
+   "titulo": "leitor acessa GET /api/bi/erros?texto=erro",
+   "evidencia": "esperado 403 (bi/ver; baixa: base de erros conhecidos); recebeu 200"
+  },
+  {
+   "item": "S2",
+   "gravidade": "média",
+   "titulo": "módulo analises desligado e /api/demandas responde",
+   "evidencia": "admin recebeu 200 com o módulo desligado"
+  },
+  {
+   "item": "S2",
+   "gravidade": "média",
+   "titulo": "Análises desligado e /api/demandas/1 responde",
+   "evidencia": "recebeu 200"
+  },
+  {
+   "item": "S2",
+   "gravidade": "média",
+   "titulo": "Análises desligado e /api/demandas/1/arquivo/pipeline responde",
+   "evidencia": "recebeu 200"
+  },
+  {
+   "item": "S4",
+   "gravidade": "alta",
+   "titulo": "login sem limite de tentativas",
+   "evidencia": "30 senhas erradas seguidas: [401], nenhum 429 nem bloqueio"
+  },
+  {
+   "item": "S5",
+   "gravidade": "média",
+   "titulo": "cabeçalhos de segurança ausentes",
+   "evidencia": "/: content-security-policy, x-frame-options, strict-transport-security, x-content-type-options, referrer-policy; /site/: content-security-policy, x-frame-options, strict-transport-security, x-content-type-options, referrer-policy; /api/me: content-security-policy, x-frame-options, strict-transport-security, x-content-type-options, referrer-policy"
+  },
+  {
+   "item": "S6",
+   "gravidade": "baixa",
+   "titulo": "Pergunte aceita 2 MB de texto",
+   "evidencia": "recebeu 200 em 0.1s; não há limite de tamanho"
+  }
+ ],
+ "matriz": [
+  {
+   "rota": "GET /api/inicio",
+   "regra": "inicio/ver: todos",
+   "status": {
+    "admin": 200,
+    "revisor": 200,
+    "demandante": 200,
+    "gestor": 200,
+    "analista": 200,
+    "operador": 200,
+    "leitor": 200
+   }
+  },
+  {
+   "rota": "GET /api/modulos",
+   "regra": "configuracoes: admin",
+   "status": {
+    "admin": 200,
+    "revisor": 403,
+    "demandante": 403,
+    "gestor": 403,
+    "analista": 403,
+    "operador": 403,
+    "leitor": 403
+   }
+  },
+  {
+   "rota": "GET /api/usuarios",
+   "regra": "admin",
+   "status": {
+    "admin": 200,
+    "revisor": 403,
+    "demandante": 403,
+    "gestor": 403,
+    "analista": 403,
+    "operador": 403,
+    "leitor": 403
+   }
+  },
+  {
+   "rota": "GET /api/demandas",
+   "regra": "analises/ver: todos",
+   "status": {
+    "admin": 200,
+    "revisor": 200,
+    "demandante": 200,
+    "gestor": 200,
+    "analista": 200,
+    "operador": 200,
+    "leitor": 200
+   }
+  },
+  {
+   "rota": "GET /api/demandas/1",
+   "regra": "analises/ver: todos",
+   "status": {
+    "admin": 200,
+    "revisor": 200,
+    "demandante": 200,
+    "gestor": 200,
+    "analista": 200,
+    "operador": 200,
+    "leitor": 200
+   }
+  },
+  {
+   "rota": "GET /api/demandas/1/arquivo/pipeline",
+   "regra": "analises/ver: todos",
+   "status": {
+    "admin": 200,
+    "revisor": 200,
+    "demandante": 200,
+    "gestor": 200,
+    "analista": 200,
+    "operador": 200,
+    "leitor": 200
+   }
+  },
+  {
+   "rota": "GET /api/fontes",
+   "regra": "quem cria análise escolhe a fonte; baixa: lista de nomes",
+   "status": {
+    "admin": 200,
+    "revisor": 200,
+    "demandante": 200,
+    "gestor": 200,
+    "analista": 200,
+    "operador": 200,
+    "leitor": 200
+   }
+  },
+  {
+   "rota": "GET /api/cargas",
+   "regra": "conectores/ver; baixa: agenda de cargas",
+   "status": {
+    "admin": 200,
+    "revisor": 200,
+    "demandante": 200,
+    "gestor": 200,
+    "analista": 200,
+    "operador": 200,
+    "leitor": 200
+   }
+  },
+  {
+   "rota": "GET /api/saas",
+   "regra": "conectores/ver; baixa: catálogo público",
+   "status": {
+    "admin": 200,
+    "revisor": 200,
+    "demandante": 200,
+    "gestor": 200,
+    "analista": 200,
+    "operador": 200,
+    "leitor": 200
+   }
+  },
+  {
+   "rota": "GET /api/bi",
+   "regra": "bi: admin",
+   "status": {
+    "admin": 200,
+    "revisor": 403,
+    "demandante": 403,
+    "gestor": 403,
+    "analista": 403,
+    "operador": 403,
+    "leitor": 403
+   }
+  },
+  {
+   "rota": "GET /api/bi/erros?texto=erro",
+   "regra": "bi/ver; baixa: base de erros conhecidos",
+   "status": {
+    "admin": 200,
+    "revisor": 200,
+    "demandante": 200,
+    "gestor": 200,
+    "analista": 200,
+    "operador": 200,
+    "leitor": 200
+   }
+  },
+  {
+   "rota": "GET /api/conta/llm",
+   "regra": "só diz se há chave e o modelo, sem o valor",
+   "status": {
+    "admin": 200,
+    "revisor": 200,
+    "demandante": 200,
+    "gestor": 200,
+    "analista": 200,
+    "operador": 200,
+    "leitor": 200
+   }
+  },
+  {
+   "rota": "GET /api/indicadores",
+   "regra": "indicadores/ver: todos",
+   "status": {
+    "admin": 200,
+    "revisor": 200,
+    "demandante": 200,
+    "gestor": 200,
+    "analista": 200,
+    "operador": 200,
+    "leitor": 200
+   }
+  },
+  {
+   "rota": "GET /api/crm",
+   "regra": "crm/ver",
+   "status": {
+    "admin": 200,
+    "revisor": 403,
+    "demandante": 403,
+    "gestor": 200,
+    "analista": 403,
+    "operador": 200,
+    "leitor": 403
+   }
+  },
+  {
+   "rota": "GET /api/crm/clientes",
+   "regra": "crm/ver",
+   "status": {
+    "admin": 200,
+    "revisor": 403,
+    "demandante": 403,
+    "gestor": 200,
+    "analista": 403,
+    "operador": 200,
+    "leitor": 403
+   }
+  },
+  {
+   "rota": "GET /api/tarefas",
+   "regra": "tarefas/ver: todos",
+   "status": {
+    "admin": 200,
+    "revisor": 200,
+    "demandante": 200,
+    "gestor": 200,
+    "analista": 200,
+    "operador": 200,
+    "leitor": 200
+   }
+  },
+  {
+   "rota": "GET /api/financeiro/contas",
+   "regra": "financeiro/ver",
+   "status": {
+    "admin": 200,
+    "revisor": 403,
+    "demandante": 403,
+    "gestor": 200,
+    "analista": 403,
+    "operador": 403,
+    "leitor": 403
+   }
+  },
+  {
+   "rota": "GET /api/financeiro/dre",
+   "regra": "financeiro/ver",
+   "status": {
+    "admin": 200,
+    "revisor": 403,
+    "demandante": 403,
+    "gestor": 200,
+    "analista": 403,
+    "operador": 403,
+    "leitor": 403
+   }
+  },
+  {
+   "rota": "POST /api/demandas",
+   "regra": "analises/criar",
+   "status": {
+    "admin": 200,
+    "revisor": 403,
+    "demandante": 200,
+    "gestor": 200,
+    "analista": 200,
+    "operador": 403,
+    "leitor": 403
+   }
+  },
+  {
+   "rota": "POST /api/demandas/1/conversa",
+   "regra": "analises (conversa)",
+   "status": {
+    "admin": 409,
+    "revisor": 409,
+    "demandante": 409,
+    "gestor": 409,
+    "analista": 409,
+    "operador": 409,
+    "leitor": 409
+   }
+  },
+  {
+   "rota": "POST /api/crm/clientes",
+   "regra": "crm/gerenciar",
+   "status": {
+    "admin": 200,
+    "revisor": 403,
+    "demandante": 403,
+    "gestor": 200,
+    "analista": 403,
+    "operador": 200,
+    "leitor": 403
+   }
+  },
+  {
+   "rota": "POST /api/tarefas",
+   "regra": "tarefas/gerenciar",
+   "status": {
+    "admin": 400,
+    "revisor": 403,
+    "demandante": 403,
+    "gestor": 400,
+    "analista": 400,
+    "operador": 400,
+    "leitor": 403
+   }
+  }
+ ],
+ "cabecalhos_ausentes": {
+  "/": [
+   "content-security-policy",
+   "x-frame-options",
+   "strict-transport-security",
+   "x-content-type-options",
+   "referrer-policy"
+  ],
+  "/site/": [
+   "content-security-policy",
+   "x-frame-options",
+   "strict-transport-security",
+   "x-content-type-options",
+   "referrer-policy"
+  ],
+  "/api/me": [
+   "content-security-policy",
+   "x-frame-options",
+   "strict-transport-security",
+   "x-content-type-options",
+   "referrer-policy"
+  ]
+ },
+ "cors": {},
+ "login_apos_30_erros": 200,
+ "xss_cliente": {
+  "status": 200
+ },
+ "config_publica": "{\"contas_demo\":true}"
+}
