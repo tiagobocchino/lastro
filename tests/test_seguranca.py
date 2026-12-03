@@ -120,3 +120,66 @@ def test_login_limite_por_ip(api_login):
     assert c.post("/api/login", headers={"x-forwarded-for": "198.51.100.7"}, json={"email": "adm@acme", "senha": "senha-certa-123"}).status_code == 200
     agora[0] += 901
     assert c.post("/api/login", headers=cab, json={"email": "adm@acme", "senha": "senha-certa-123"}).status_code == 200
+
+
+# ---- LST-79: cabeçalhos de segurança ----------------------------------------------------------
+
+CABECALHOS = ("content-security-policy", "x-frame-options", "strict-transport-security",
+              "x-content-type-options", "referrer-policy")
+
+
+@pytest.fixture
+def cliente(api_login):
+    return api_login[1]
+
+
+def _diretivas(csp: str) -> dict[str, list[str]]:
+    return {p.split()[0]: p.split()[1:] for p in (x.strip() for x in csp.split(";")) if p}
+
+
+@pytest.mark.parametrize("rota", ["/", "/site/", "/web/", "/web/app.js", "/api/me", "/saude"])
+def test_cabecalhos_de_seguranca_em_toda_resposta(cliente, rota):
+    r = cliente.get(rota)
+    faltando = [c for c in CABECALHOS if c not in r.headers]
+    assert not faltando, f"{rota} sem {faltando}"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert "max-age=31536000" in r.headers["strict-transport-security"]
+
+
+def test_cabecalhos_csp_sem_unsafe_inline_para_scripts(cliente):
+    d = _diretivas(cliente.get("/").headers["content-security-policy"])
+    assert "'unsafe-inline'" not in d["script-src"] and "'unsafe-eval'" not in d["script-src"]
+    assert d["frame-ancestors"] == ["'none'"]
+    assert d["object-src"] == ["'none'"]
+
+
+def test_cabecalhos_csp_libera_o_script_do_painel_pelo_hash(cliente):
+    """O painel roda no iframe srcdoc com sandbox, que herda a CSP da página: o script dele entra pelo hash."""
+    import base64
+    import hashlib
+
+    from lastro import painel_html
+
+    hash_ = base64.b64encode(hashlib.sha256(painel_html._SCRIPT.encode()).digest()).decode()
+    assert f"'sha256-{hash_}'" in _diretivas(cliente.get("/").headers["content-security-policy"])["script-src"]
+
+
+def test_cabecalhos_site_sem_script_inline_executavel():
+    """Todo script do site vem de arquivo (o JSON-LD não executa): a CSP não precisa de hash para a landing."""
+    import re
+    from pathlib import Path
+
+    html = (Path(__file__).parent.parent / "site" / "index.html").read_text(encoding="utf-8")
+    inline = [m for m in re.finditer(r"<script(?P<attrs>[^>]*)>(?P<corpo>.*?)</script>", html, re.DOTALL)
+              if "src=" not in m["attrs"] and "application/ld+json" not in m["attrs"]]
+    assert not inline, "script inline no site: mover para arquivo"
+
+
+def test_cabecalhos_docs_da_api_continuam_abrindo(cliente):
+    """O /docs do FastAPI usa script de CDN e inline: fica sem CSP, com os outros quatro cabeçalhos."""
+    r = cliente.get("/docs")
+    assert r.status_code == 200
+    assert "content-security-policy" not in r.headers
+    assert r.headers["x-frame-options"] == "DENY"

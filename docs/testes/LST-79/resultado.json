@@ -1,0 +1,108 @@
+{
+ "url": "http://127.0.0.1:8002",
+ "quando": "2026-12-03T23:21:05.719Z",
+ "passou": 12,
+ "total": 12,
+ "testes": [
+  {
+   "id": "L79-cab-/",
+   "cenario": "/ responde com os cinco cabeçalhos e script-src sem unsafe-inline",
+   "situacao": "passou",
+   "resultado": "HTTP 200; faltando: nenhum; script-src 'self' 'sha256-Tt7sXmkWK3JMc8tpQZ2t4rr1IvT5lm1xRlhy+Y6cz9Y='…; X-Frame-Options DENY; HSTS max-age=31536000; includeSubDomains",
+   "evidencia": []
+  },
+  {
+   "id": "L79-cab-/site/",
+   "cenario": "/site/ responde com os cinco cabeçalhos e script-src sem unsafe-inline",
+   "situacao": "passou",
+   "resultado": "HTTP 200; faltando: nenhum; script-src 'self' 'sha256-Tt7sXmkWK3JMc8tpQZ2t4rr1IvT5lm1xRlhy+Y6cz9Y='…; X-Frame-Options DENY; HSTS max-age=31536000; includeSubDomains",
+   "evidencia": []
+  },
+  {
+   "id": "L79-cab-/web/",
+   "cenario": "/web/ responde com os cinco cabeçalhos e script-src sem unsafe-inline",
+   "situacao": "passou",
+   "resultado": "HTTP 404; faltando: nenhum; script-src 'self' 'sha256-Tt7sXmkWK3JMc8tpQZ2t4rr1IvT5lm1xRlhy+Y6cz9Y='…; X-Frame-Options DENY; HSTS max-age=31536000; includeSubDomains",
+   "evidencia": []
+  },
+  {
+   "id": "L79-cab-/api/me",
+   "cenario": "/api/me responde com os cinco cabeçalhos e script-src sem unsafe-inline",
+   "situacao": "passou",
+   "resultado": "HTTP 401; faltando: nenhum; script-src 'self' 'sha256-Tt7sXmkWK3JMc8tpQZ2t4rr1IvT5lm1xRlhy+Y6cz9Y='…; X-Frame-Options DENY; HSTS max-age=31536000; includeSubDomains",
+   "evidencia": []
+  },
+  {
+   "id": "L79-landing-375",
+   "cenario": "landing em 375 px: script da página roda com a CSP (classe js, abas, copiar), sem violação",
+   "situacao": "passou",
+   "resultado": "classe js true; 2ª aba abre o painel true; botão virou \"selecionado\"; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/landing-375.png"
+   ]
+  },
+  {
+   "id": "L79-demo-375",
+   "cenario": "demo em 375 px: painel do exemplo desenha e o filtro responde dentro do iframe, sem violação",
+   "situacao": "passou",
+   "resultado": "iframe com 750 caracteres; filtro mudou o conteúdo; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/demo-375.png"
+   ]
+  },
+  {
+   "id": "L79-portal-375",
+   "cenario": "portal em 375 px: dashboard da análise 1 desenha e o filtro responde, sem violação",
+   "situacao": "passou",
+   "resultado": "iframe com 1217 caracteres; filtro mudou o conteúdo; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/portal-dashboard-375.png"
+   ]
+  },
+  {
+   "id": "L79-painel-375",
+   "cenario": "painel aberto direto em 375 px: CSP na resposta e script do painel roda pelo hash",
+   "situacao": "passou",
+   "resultado": "HTTP 200; 1217 caracteres; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/painel-direto-375.png"
+   ]
+  },
+  {
+   "id": "L79-landing-1440",
+   "cenario": "landing em 1440 px: script da página roda com a CSP (classe js, abas, copiar), sem violação",
+   "situacao": "passou",
+   "resultado": "classe js true; 2ª aba abre o painel true; botão virou \"selecionado\"; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/landing-1440.png"
+   ]
+  },
+  {
+   "id": "L79-demo-1440",
+   "cenario": "demo em 1440 px: painel do exemplo desenha e o filtro responde dentro do iframe, sem violação",
+   "situacao": "passou",
+   "resultado": "iframe com 750 caracteres; filtro mudou o conteúdo; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/demo-1440.png"
+   ]
+  },
+  {
+   "id": "L79-portal-1440",
+   "cenario": "portal em 1440 px: dashboard da análise 1 desenha e o filtro responde, sem violação",
+   "situacao": "passou",
+   "resultado": "iframe com 1217 caracteres; filtro mudou o conteúdo; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/portal-dashboard-1440.png"
+   ]
+  },
+  {
+   "id": "L79-painel-1440",
+   "cenario": "painel aberto direto em 1440 px: CSP na resposta e script do painel roda pelo hash",
+   "situacao": "passou",
+   "resultado": "HTTP 200; 1217 caracteres; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/painel-direto-1440.png"
+   ]
+  }
+ ]
+}

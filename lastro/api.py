@@ -66,6 +66,52 @@ async def cache_estatico(request, call_next):
     return resposta
 
 
+def _politica_csp() -> str:
+    """CSP do site, do portal e dos painéis (LST-79). Script só de arquivo da própria origem, mais o script fixo do painel
+    pelo hash: o painel roda em iframe srcdoc com sandbox, que herda esta política. Estilo inline segue liberado
+    (atributos style= nas telas), e as fontes do painel vêm do Google Fonts."""
+    import base64
+    import hashlib
+
+    from .painel_html import _SCRIPT
+
+    hash_painel = base64.b64encode(hashlib.sha256(_SCRIPT.encode()).digest()).decode()
+    return "; ".join((
+        "default-src 'self'",
+        f"script-src 'self' 'sha256-{hash_painel}'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com",
+        "img-src 'self' data: blob:",
+        "connect-src 'self'",
+        "frame-src 'self' blob:",
+        "frame-ancestors 'none'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+    ))
+
+
+CABECALHOS_SEGURANCA = {
+    "X-Frame-Options": "DENY",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+}
+CSP = _politica_csp()
+SEM_CSP = ("/docs", "/redoc")  # Swagger e ReDoc do FastAPI carregam script de CDN e inline
+
+
+@app.middleware("http")
+async def cabecalhos_seguranca(request, call_next):
+    """Cinco cabeçalhos em toda resposta (LST-79); quem já definiu o seu (ex.: rota específica) mantém."""
+    resposta = await call_next(request)
+    for nome, valor in CABECALHOS_SEGURANCA.items():
+        resposta.headers.setdefault(nome, valor)
+    if not request.url.path.startswith(SEM_CSP):
+        resposta.headers.setdefault("Content-Security-Policy", CSP)
+    return resposta
+
+
 NAO_MEDIR = ("/saude", "/web/", "/site", "/favicon", "/robots.txt", "/sitemap.xml")
 
 

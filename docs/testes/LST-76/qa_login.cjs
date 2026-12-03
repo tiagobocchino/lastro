@@ -28,7 +28,7 @@ const anota = (id, cenario, ok, resultado, evidencia = []) => { testes.push({ id
     const barrada = await p.textContent("#msg"), entrou = await p.evaluate(() => !document.querySelector("#f-login"));
     await p.screenshot({ path: path.join(CAP, `login-barrado-${w}.png`) });
     const rol = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    await p.addScriptTag({ content: AXE });
+    await p.evaluate(AXE + "\n;0")  // via CDP: a CSP (LST-79) barra script inline injetado;
     const axe = await p.evaluate(async () => (await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } })).violations.map((v) => `${v.id} (${v.nodes.length})`));
     anota(`L76-tela-${w}`, `${w} px: 5 senhas erradas de ${conta}, depois a certa: a tela avisa a espera e não entra`,
       msgs.every((m) => /não conferem/.test(m)) && /Muitas tentativas erradas.*60 segundos/.test(barrada) && !entrou && rol <= 0 && !axe.length && !erros.length,

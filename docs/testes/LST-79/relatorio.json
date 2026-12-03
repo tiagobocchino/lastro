@@ -1,0 +1,253 @@
+{
+ "titulo": "LST-79 · Cabeçalhos de segurança (CSP, X-Frame-Options, HSTS, nosniff, Referrer-Policy)",
+ "subtitulo": "SEG do QA do LST-73",
+ "autoria": "Claude (testes automáticos e QA com Playwright) · para revisão do Tiago",
+ "data": "3 de dezembro de 2026",
+ "resumo": [
+  "Toda resposta do Lastro (site, portal, API e painel) agora sai com os cinco cabeçalhos: Content-Security-Policy, X-Frame-Options DENY, Strict-Transport-Security de um ano, X-Content-Type-Options nosniff e Referrer-Policy strict-origin-when-cross-origin.",
+  "A CSP só aceita script de arquivo da própria origem. O script da landing saiu do HTML para site/pagina.js, e o script fixo do painel entra pelo hash sha256, calculado do próprio texto na subida do servidor (se o painel mudar, o hash acompanha).",
+  "O painel roda em iframe srcdoc com sandbox, que herda a CSP da página: no portal, na demo do site e aberto direto pela rota da API, desenhou e o filtro respondeu, sem nenhuma violação de CSP em 375 e 1440 px.",
+  "Estilo inline continua liberado (as telas usam style= em vários pontos) e as fontes do painel vêm do Google Fonts; o critério do card restringe só script."
+ ],
+ "limites": "Rodou no servidor local (vitrine na 8002). Os roteiros de QA injetavam o axe como script inline, que a CSP agora barra; troquei a injeção por page.evaluate (pelo protocolo do navegador, fora da CSP) em telas.cjs, LST-76, LST-83 e LST-84. O /docs e o /redoc do FastAPI ficam sem CSP porque carregam script de CDN. frame-ancestors 'none' e X-Frame-Options DENY impedem que outro site embuta o Lastro em iframe: se a página da lixum.labs no WordPress embutir o site ou o portal, isso para de funcionar (hoje só há links).",
+ "fontes": [
+  [
+   "lastro/api.py",
+   "Middleware cabecalhos_seguranca e a política _politica_csp."
+  ],
+  [
+   "site/pagina.js",
+   "Script da landing, antes inline no index.html."
+  ],
+  [
+   "tests/test_seguranca.py",
+   "Testes -k cabecalhos."
+  ],
+  [
+   "docs/testes/LST-79/qa.cjs",
+   "QA com Playwright: cabeçalhos, landing, demo, portal e painel direto."
+  ]
+ ],
+ "escopo": "lastro/api.py, site/index.html, site/pagina.js, tests/test_seguranca.py e os roteiros de QA, na branch LST-79.",
+ "testes": [
+  {
+   "id": "L79-U1",
+   "cenario": "Cinco cabeçalhos em /, /site/, /web/, /web/app.js, /api/me e /saude",
+   "situacao": "passou",
+   "resultado": "tests/test_seguranca.py::test_cabecalhos_de_seguranca_em_toda_resposta (6 rotas; falhava antes).",
+   "evidencia": [],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-U2",
+   "cenario": "script-src sem unsafe-inline nem unsafe-eval; frame-ancestors e object-src 'none'",
+   "situacao": "passou",
+   "resultado": "test_cabecalhos_csp_sem_unsafe_inline_para_scripts (falhava antes).",
+   "evidencia": [],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-U3",
+   "cenario": "Script do painel (iframe srcdoc com sandbox) liberado pelo hash sha256 calculado do próprio texto",
+   "situacao": "passou",
+   "resultado": "test_cabecalhos_csp_libera_o_script_do_painel_pelo_hash: o hash muda sozinho se o script do painel mudar.",
+   "evidencia": [],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-U4",
+   "cenario": "Landing sem script inline executável (o JSON-LD não executa)",
+   "situacao": "passou",
+   "resultado": "test_cabecalhos_site_sem_script_inline_executavel: o script da página saiu para site/pagina.js.",
+   "evidencia": [],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-U5",
+   "cenario": "/docs do FastAPI continua abrindo (sem CSP, com os outros quatro cabeçalhos)",
+   "situacao": "passou",
+   "resultado": "test_cabecalhos_docs_da_api_continuam_abrindo.",
+   "evidencia": [],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-U6",
+   "cenario": "Suíte completa",
+   "situacao": "passou",
+   "resultado": "528 passed, 59 skipped.",
+   "evidencia": [],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-cab-/",
+   "cenario": "/ responde com os cinco cabeçalhos e script-src sem unsafe-inline",
+   "situacao": "passou",
+   "resultado": "HTTP 200; faltando: nenhum; script-src 'self' 'sha256-Tt7sXmkWK3JMc8tpQZ2t4rr1IvT5lm1xRlhy+Y6cz9Y='…; X-Frame-Options DENY; HSTS max-age=31536000; includeSubDomains",
+   "evidencia": [],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-cab-/site/",
+   "cenario": "/site/ responde com os cinco cabeçalhos e script-src sem unsafe-inline",
+   "situacao": "passou",
+   "resultado": "HTTP 200; faltando: nenhum; script-src 'self' 'sha256-Tt7sXmkWK3JMc8tpQZ2t4rr1IvT5lm1xRlhy+Y6cz9Y='…; X-Frame-Options DENY; HSTS max-age=31536000; includeSubDomains",
+   "evidencia": [],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-cab-/web/",
+   "cenario": "/web/ responde com os cinco cabeçalhos e script-src sem unsafe-inline",
+   "situacao": "passou",
+   "resultado": "HTTP 404; faltando: nenhum; script-src 'self' 'sha256-Tt7sXmkWK3JMc8tpQZ2t4rr1IvT5lm1xRlhy+Y6cz9Y='…; X-Frame-Options DENY; HSTS max-age=31536000; includeSubDomains",
+   "evidencia": [],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-cab-/api/me",
+   "cenario": "/api/me responde com os cinco cabeçalhos e script-src sem unsafe-inline",
+   "situacao": "passou",
+   "resultado": "HTTP 401; faltando: nenhum; script-src 'self' 'sha256-Tt7sXmkWK3JMc8tpQZ2t4rr1IvT5lm1xRlhy+Y6cz9Y='…; X-Frame-Options DENY; HSTS max-age=31536000; includeSubDomains",
+   "evidencia": [],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-landing-375",
+   "cenario": "landing em 375 px: script da página roda com a CSP (classe js, abas, copiar), sem violação",
+   "situacao": "passou",
+   "resultado": "classe js true; 2ª aba abre o painel true; botão virou \"selecionado\"; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/landing-375.png"
+   ],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-demo-375",
+   "cenario": "demo em 375 px: painel do exemplo desenha e o filtro responde dentro do iframe, sem violação",
+   "situacao": "passou",
+   "resultado": "iframe com 750 caracteres; filtro mudou o conteúdo; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/demo-375.png"
+   ],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-portal-375",
+   "cenario": "portal em 375 px: dashboard da análise 1 desenha e o filtro responde, sem violação",
+   "situacao": "passou",
+   "resultado": "iframe com 1217 caracteres; filtro mudou o conteúdo; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/portal-dashboard-375.png"
+   ],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-painel-375",
+   "cenario": "painel aberto direto em 375 px: CSP na resposta e script do painel roda pelo hash",
+   "situacao": "passou",
+   "resultado": "HTTP 200; 1217 caracteres; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/painel-direto-375.png"
+   ],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-landing-1440",
+   "cenario": "landing em 1440 px: script da página roda com a CSP (classe js, abas, copiar), sem violação",
+   "situacao": "passou",
+   "resultado": "classe js true; 2ª aba abre o painel true; botão virou \"selecionado\"; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/landing-1440.png"
+   ],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-demo-1440",
+   "cenario": "demo em 1440 px: painel do exemplo desenha e o filtro responde dentro do iframe, sem violação",
+   "situacao": "passou",
+   "resultado": "iframe com 750 caracteres; filtro mudou o conteúdo; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/demo-1440.png"
+   ],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-portal-1440",
+   "cenario": "portal em 1440 px: dashboard da análise 1 desenha e o filtro responde, sem violação",
+   "situacao": "passou",
+   "resultado": "iframe com 1217 caracteres; filtro mudou o conteúdo; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/portal-dashboard-1440.png"
+   ],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-painel-1440",
+   "cenario": "painel aberto direto em 1440 px: CSP na resposta e script do painel roda pelo hash",
+   "situacao": "passou",
+   "resultado": "HTTP 200; 1217 caracteres; CSP: nenhuma violação; console: limpo",
+   "evidencia": [
+    "capturas/painel-direto-1440.png"
+   ],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-R1",
+   "cenario": "Regressão: roteiro de telas do LST-73 (8 perfis, 375 e 1440 px) com a CSP ligada",
+   "situacao": "passou",
+   "resultado": "100 medições; 0 com violação de CSP; console limpo em 98. As 2 restantes são o passo admin-looker-1 do roteiro (chama telaLooker fora da tela da análise), já registrado no LST-81.",
+   "evidencia": [],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-R2",
+   "cenario": "Regressão: fluxo F6 (demo pública do site) em 375 e 1440 px",
+   "situacao": "passou",
+   "resultado": "14/14 passos; painel no iframe com sandbox e filtro funcionando.",
+   "evidencia": [],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-R3",
+   "cenario": "Regressão: QA da landing do LST-83 (rolagem, axe, console, imagens)",
+   "situacao": "passou",
+   "resultado": "23/23 testes.",
+   "evidencia": [],
+   "vinculo": "LST-79"
+  },
+  {
+   "id": "L79-R4",
+   "cenario": "Regressão: QA do portal do LST-84 (7 telas, axe, console)",
+   "situacao": "passou",
+   "resultado": "14/14 testes.",
+   "evidencia": [],
+   "vinculo": "LST-79"
+  }
+ ],
+ "nao_aprovacao": [],
+ "sugestoes": [
+  {
+   "id": "S1",
+   "titulo": "Fontes do painel sem Google Fonts",
+   "texto": "Servir Bricolage, IBM Plex Sans e Mono da própria origem (já estão em /site/fontes/) também no painel: tira fonts.googleapis.com e fonts.gstatic.com da CSP e o painel baixado abre igual offline."
+  },
+  {
+   "id": "S2",
+   "titulo": "Tirar 'unsafe-inline' do style-src",
+   "texto": "Trocar os style= das telas por classes. É trabalho de varredura no app.js (79 pontos), fora deste card."
+  }
+ ],
+ "mais_testes": [
+  {
+   "id": "M1",
+   "titulo": "Conferir em produção depois do deploy",
+   "texto": "Cabeçalhos em /, /site/, /web/ e /api/me atrás da Cloudflare, e o QA do LST-79 apontado para a URL de produção (só a parte sem login)."
+  }
+ ],
+ "decisoes": [
+  [
+   "Tiago",
+   "Aval para o merge na main (deploy no Render), junto com a correção do True-Client-IP do LST-82."
+  ]
+ ],
+ "encaminhamento": "Card em revisão. Pronto para o merge na main assim que o Tiago der o aval."
+}
