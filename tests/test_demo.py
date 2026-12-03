@@ -537,7 +537,8 @@ def test_ip_do_visitante_por_ordem_de_confianca(api):
         return Request({"type": "http", "headers": [(k.encode(), v.encode()) for k, v in cab.items()], "client": ("10.1.2.3", 5000)})
 
     assert modulo._ip(req({"cf-connecting-ip": "198.51.100.1", "true-client-ip": "198.51.100.2", "x-forwarded-for": "1.1.1.1, 198.51.100.3"})) == "198.51.100.1"
-    assert modulo._ip(req({"true-client-ip": "198.51.100.2", "x-forwarded-for": "1.1.1.1, 198.51.100.3"})) == "198.51.100.2"
+    # True-Client-IP chega ao app como o visitante mandou (produção, 03/12/2026): não conta
+    assert modulo._ip(req({"true-client-ip": "198.51.100.2", "x-forwarded-for": "1.1.1.1, 198.51.100.3"})) == "198.51.100.3"
     assert modulo._ip(req({"x-forwarded-for": "1.1.1.1, 198.51.100.3"})) == "198.51.100.3"
     assert modulo._ip(req({})) == "10.1.2.3"
 

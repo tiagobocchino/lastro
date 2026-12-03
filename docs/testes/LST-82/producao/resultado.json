@@ -1,0 +1,7 @@
+{"url": "https://lastro-api-73zx.onrender.com", "quando": "2026-12-03", "commit": "dd25cc1",
+ "testes": [
+  {"id": "P1", "cenario": "demo.js servido com sandbox=\"allow-scripts\"", "situacao": "passou", "resultado": "no ar 75 s depois do push"},
+  {"id": "P2", "cenario": "CF-Connecting-IP forjado pelo visitante", "situacao": "passou", "resultado": "a Cloudflare recusa a requisição: HTTP 403, \"error code: 1000\"; o cabeçalho não chega ao app forjado"},
+  {"id": "P3", "cenario": "True-Client-IP forjado pelo visitante", "situacao": "falhou", "resultado": "chega ao app (HTTP 401 normal); o _ip do LST-82 confiava nele. Corrigido na branch LST-82: True-Client-IP sai da lista"},
+  {"id": "P4", "cenario": "Limite de 20 erros por IP visto daqui", "situacao": "inconclusivo", "resultado": "a saída de rede desta sessão troca de IP a cada requisição (160.79.106.x, conferido em checkip.amazonaws.com e no /cdn-cgi/trace do próprio onrender.com): cada tentativa conta como um IP diferente, então o limite por IP não pode ser medido daqui"}
+ ]}

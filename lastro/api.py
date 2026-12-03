@@ -1955,12 +1955,12 @@ def _ip(request: Request) -> str:
     """IP do visitante para os limites (login e demo), do mais confiável ao menos (LST-82).
 
     O começo do X-Forwarded-For é do visitante: ele escreve o que quiser e o proxy do Render só acrescenta no fim.
-    Por isso: CF-Connecting-IP e True-Client-IP (a Cloudflare na frente do Render reescreve), depois o último
-    X-Forwarded-For (o que o proxy viu) e, sem proxy (local), o socket."""
-    for cabecalho in ("cf-connecting-ip", "true-client-ip"):
-        valor = request.headers.get(cabecalho, "").strip()
-        if valor:
-            return valor
+    Por isso: CF-Connecting-IP (a Cloudflare na frente do Render recusa a requisição que o traz forjado, erro 1000),
+    depois o último X-Forwarded-For (o que o proxy viu) e, sem proxy (local), o socket. True-Client-IP não entra:
+    em produção ele chega ao app como o visitante mandou (conferido em 03/12/2026)."""
+    valor = request.headers.get("cf-connecting-ip", "").strip()
+    if valor:
+        return valor
     encaminhado = [x.strip() for x in request.headers.get("x-forwarded-for", "").split(",") if x.strip()]
     if encaminhado:
         return encaminhado[-1]
