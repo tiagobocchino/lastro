@@ -14,9 +14,12 @@ import hmac
 import json
 import os
 import sqlite3
+import threading
 import time
 from base64 import urlsafe_b64decode, urlsafe_b64encode
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any, Self
 
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS tenants (id TEXT PRIMARY KEY, nome TEXT NOT NULL, criado_em REAL NOT NULL);
@@ -152,7 +155,76 @@ PAPEIS_QUE_DEMANDAM = {"admin", "gestor", "analista", "demandante"}  # LST-61: g
 PAPEIS_QUE_REVISAM = {"admin", "revisor"}
 
 
-def conectar(caminho: Path) -> sqlite3.Connection:
+class _Resultado:
+    """Cursor já lido: as linhas saem dentro da trava, então outra thread não intercala um fetch no meio."""
+
+    def __init__(self, cur: sqlite3.Cursor) -> None:
+        self.description = cur.description
+        self._linhas = cur.fetchall() if cur.description else []
+        self.lastrowid, self.rowcount, self._i = cur.lastrowid, cur.rowcount, 0
+
+    def fetchone(self) -> Any:
+        if self._i >= len(self._linhas):
+            return None
+        self._i += 1
+        return self._linhas[self._i - 1]
+
+    def fetchall(self) -> list:
+        resto, self._i = self._linhas[self._i:], len(self._linhas)
+        return resto
+
+    def __iter__(self) -> Iterator:
+        return iter(self.fetchall())
+
+
+class ConexaoSerializada:
+    """Uma conexão SQLite para o servidor inteiro, usada por várias threads do FastAPI. O `sqlite3` do Python não aceita
+    duas threads no mesmo objeto ao mesmo tempo ("bad parameter or other API misuse", LST-77): cada chamada passa por
+    uma trava. Só o modo local usa SQLite; produção é Postgres."""
+
+    def __init__(self, con: sqlite3.Connection) -> None:
+        self._con, self._trava = con, threading.RLock()
+
+    def execute(self, sql: str, params: Any = ()) -> _Resultado:
+        with self._trava:
+            return _Resultado(self._con.execute(sql, params))
+
+    def executemany(self, sql: str, params: Any) -> _Resultado:
+        with self._trava:
+            return _Resultado(self._con.executemany(sql, params))
+
+    def executescript(self, sql: str) -> None:
+        with self._trava:
+            self._con.executescript(sql)
+
+    def commit(self) -> None:
+        with self._trava:
+            self._con.commit()
+
+    def rollback(self) -> None:
+        with self._trava:
+            self._con.rollback()
+
+    def close(self) -> None:
+        with self._trava:
+            self._con.close()
+
+    def __enter__(self) -> Self:  # `with con:` é uma transação: a trava fica com esta thread até o fim
+        self._trava.acquire()
+        self._con.__enter__()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        try:
+            self._con.__exit__(*exc)
+        finally:
+            self._trava.release()
+
+    def __getattr__(self, nome: str) -> Any:
+        return getattr(self._con, nome)
+
+
+def conectar(caminho: Path) -> ConexaoSerializada:
     con = sqlite3.connect(caminho, check_same_thread=False)
     con.row_factory = sqlite3.Row
     con.executescript(ESQUEMA)
@@ -175,7 +247,7 @@ def conectar(caminho: Path) -> sqlite3.Connection:
             DROP TABLE indicadores_lst64;
             PRAGMA foreign_keys=ON;
         """)
-    return con
+    return ConexaoSerializada(con)
 
 
 SENHA_MINIMA = 12

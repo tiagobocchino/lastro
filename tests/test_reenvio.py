@@ -97,3 +97,14 @@ def test_login_devolve_o_nome_da_empresa_para_a_tela(api_aprovada):  # noqa: F81
     assert c.post("/api/login", json={"email": "ana@acme", "senha": "senha-longa-de-teste"}).json()["empresa"] == "Acme Exemplo"
     js = (RAIZ / "lastro" / "web" / "app.js").read_text(encoding="utf-8")
     assert "${esc(sessao.tenant)}" not in js and "${esc(me.empresa)}" in js  # LST-62: o cabeçalho usa /api/me
+
+
+def test_inicio_e_demandas_simultaneos_no_sqlite(api_aprovada):  # noqa: F811
+    """LST-77: conexão SQLite única usada por várias threads dava "bad parameter or other API misuse" e 500."""
+    modulo, c, cab, ana, rui, _ = api_aprovada
+    assert not modulo.banco.__class__.__name__.endswith("Postgres")
+    adm = cab("adm@acme")
+    for _ in range(3):
+        rs = _ao_mesmo_tempo(*[lambda h=h: c.get("/api/inicio", headers=h) for h in (ana, rui, adm, ana)],
+                             *[lambda h=h: c.get("/api/demandas", headers=h) for h in (ana, rui, adm, ana)])
+        assert [r.status_code for r in rs] == [200] * 8, [r.text[:120] for r in rs if r.status_code != 200]
