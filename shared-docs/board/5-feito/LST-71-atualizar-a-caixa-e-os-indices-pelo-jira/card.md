@@ -2,7 +2,7 @@
 chave: LST-71
 jira: https://adelecrm.atlassian.net/browse/LST-71
 secao: CON
-status: em-andamento
+status: feito
 especialista: pesquisador-de-apis
 ---
 
@@ -35,4 +35,4 @@ especialista: pesquisador-de-apis
 - **Regra máxima:** já estava no AGENTS.md (regras 7 a 10); entrou como "Passo 0" nas skills `implement`, `po-secao`, `gerente-secao` e `qa-secao`. O passo 0 do harness (`rotear`) já confere conta, memória e Caixa.
 - **Inventário:** `docs/agents/inventario.md`, uma linha por skill e agente.
 - Suíte: 554 passaram, 4 pulados.
-- **Pendente:** aprovação do Tiago.
+- **Aprovado pelo Tiago em 03/12.**

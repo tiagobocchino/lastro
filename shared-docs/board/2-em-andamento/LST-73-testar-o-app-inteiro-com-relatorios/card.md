@@ -2,7 +2,7 @@
 chave: LST-73
 jira: https://adelecrm.atlassian.net/browse/LST-73
 secao: NUC
-status: backlog
+status: em-andamento
 especialista: engenheiro-frontend
 ---
 
