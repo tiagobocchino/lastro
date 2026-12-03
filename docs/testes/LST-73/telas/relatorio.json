@@ -1,0 +1,56 @@
+{
+ "titulo": "LST-73 · Telas e fluxos do Lastro: bugs e melhorias",
+ "subtitulo": "Portal e site em 375 e 1440 px, 7 papéis, 7 fluxos de ponta a ponta",
+ "autoria": "Claude (QA com Playwright e axe) · para revisão do Tiago",
+ "data": "3 de dezembro de 2026",
+ "resumo": [
+  "Os fluxos principais funcionam pela tela, de ponta a ponta. A análise vai do pedido ao Pergunte com aprovação do revisor. CRM, tarefas, financeiro, importação e troca obrigatória de senha também passaram. Foram 90 passos: 76 passaram, 6 falharam (todos do mesmo bug) e 8 ficaram inconclusivos (site, bloqueados pelo limite da demo na reexecução). Não houve rolagem horizontal em nenhuma das 138 medições de tela nem nos 90 passos.",
+  "Dois bugs de tela. (1) No financeiro, o campo Parcelas aparece mesmo com “não repete”, porque `label { display: grid }` vence o atributo `hidden`; aparece no local e em produção. (2) No site, os filtros do painel da demonstração não funcionam: o iframe tem `sandbox` sem `allow-scripts` e o navegador bloqueia os 2 scripts do painel.",
+  "Pontos menores: contraste do selo “aprovada” em 375 px (produção), tabela da análise rolável sem foco por teclado (6 telas, local) e o título “Valor orcado” sem cedilha no painel da demo. Um achado de segurança veio da leitura do código: o limite da demo por IP usa o primeiro X-Forwarded-For, que o visitante controla."
+ ],
+ "limites": "“Passou” vale para as telas e passos descritos. Os fluxos rodaram só no local, com os 7 papéis e dados marcados “QA LST-73”; em produção só as telas de leitura do usuário de QA (38 medições). O filtro do painel da demo foi visto falhar numa rodada cuja captura foi sobrescrita; a causa está provada no código, mas falta a captura. Leitor de tela e navegação só por teclado não foram testados de ponta a ponta.",
+ "fontes": [
+  ["Roteiro docs/testes/LST-73/roteiros/telas.cjs", "38 telas × papéis × 2 larguras com axe (WCAG 2.1 AA), console, rolagem lateral, [hidden] visível e XSS."],
+  ["Roteiro docs/testes/LST-73/roteiros/fluxos.cjs", "Fluxos F1 a F7 pela tela, com o esperado e o obtido em cada passo."],
+  ["Resultados telas/local, telas/producao e fluxos/resultado.json", "100 medições locais, 38 em produção, 90 passos e 108 capturas."],
+  ["Código: lastro/web/index.html:34, lastro/web/app.js:1603, site/demo.js:132, lastro/api.py:1932", "Causa de cada bug."]
+ ],
+ "escopo": "local (portal e site, 7 papéis, empresa demo) e produção (telas de leitura com o usuário de QA temporário).",
+ "testes": [
+  {"id": "TEL-01", "cenario": "F1 · Análise de ponta a ponta: pedido, grill, agentes, auditoria, aprovação com parecer, dashboard, Pergunte e Intérprete", "situacao": "passou", "resultado": "Nas duas larguras: grill com sugestões, 15 checagens na auditoria, parecer do revisor visível para a demandante, dashboard no iframe, Pergunte com “Soma de valor vendido por mês” e gráfico, Intérprete com 1 insight.", "evidencia": ["../fluxos/capturas/F1-08-painel-dashboard-375.png", "../fluxos/capturas/F1-10-pergunte-1440.png"], "vinculo": "F1"},
+  {"id": "TEL-02", "cenario": "F2 · CRM pelo gestor: cliente, oportunidade, mover etapa, atividade; nome com <img onerror>", "situacao": "passou", "resultado": "Fluxo completo. Os 2 clientes com <img onerror> aparecem como texto, nenhum <img> na lista, window.__xss indefinido.", "evidencia": ["../fluxos/capturas/F2-02-xss-lista-375.png"], "vinculo": "F2"},
+  {"id": "TEL-03", "cenario": "F3 · Tarefas: criar com prazo e responsável, marcar feita", "situacao": "passou", "resultado": "A tarefa saiu da equipe e apareceu em Concluídas.", "evidencia": [], "vinculo": "F3"},
+  {"id": "TEL-04", "cenario": "F4 · Financeiro: lançar, baixa, estorno, fechamento sem fechar o mês", "situacao": "passou", "resultado": "Todos os passos do fluxo passaram nas duas larguras.", "evidencia": [], "vinculo": "F4"},
+  {"id": "TEL-05", "cenario": "F4 · Campo Parcelas com repetição “não repete” e “todo mês”", "situacao": "falhou", "resultado": "Campo visível com hidden=true: display grid, 75 px de altura (6 passos, 3 por largura). Causa: label { display: grid } em lastro/web/index.html:34 vence o [hidden] do label.so-parcelas (lastro/web/app.js:1603). Também visto em produção pelo roteiro de telas.", "evidencia": ["../fluxos/capturas/F4-02-parcelas-sem-repeticao-form-375.png", "../fluxos/capturas/F4-02-parcelas-sem-repeticao-elemento-1440.png"], "vinculo": "F4"},
+  {"id": "TEL-06", "cenario": "F5 · Importação de clientes e contas por CSV", "situacao": "passou", "resultado": "Prévia “3 entram” e 3 linhas importadas em cada um.", "evidencia": [], "vinculo": "F5"},
+  {"id": "TEL-07", "cenario": "F6 · Site: seção de teste, aceite e planilha obrigatórios", "situacao": "passou", "resultado": "Sem aceite, pede o aceite; sem arquivo, “Escolha uma planilha ou use a de exemplo.”", "evidencia": ["../fluxos/capturas/F6-03-analisar-sem-arquivo-375.png"], "vinculo": "F6"},
+  {"id": "TEL-08", "cenario": "F6 · Site: grill, painel, filtro do painel e desistir", "situacao": "inconclusivo", "resultado": "Passou na 1ª rodada; a reexecução foi barrada pelo limite de 5 análises por hora da demo (lastro/demo.py:113, comportamento esperado) e as capturas foram sobrescritas.", "evidencia": [], "vinculo": "F6"},
+  {"id": "TEL-09", "cenario": "F6 · Filtro do painel da demonstração", "situacao": "falhou", "resultado": "O iframe do painel usa sandbox sem allow-scripts (site/demo.js:132) e o HTML do painel traz 2 <script>; o console mostrou “Blocked script execution in 'about:srcdoc'” e escolher um vendedor não mudou nada. Causa conferida no código; captura a refazer. Menor: título “Valor orcado” sem cedilha.", "evidencia": [], "vinculo": "F6"},
+  {"id": "TEL-10", "cenario": "F7 · Convite e troca obrigatória de senha", "situacao": "passou", "resultado": "Login com a provisória cai na troca; senhas diferentes recusadas; com a senha forte o portal abre como leitor.", "evidencia": [], "vinculo": "F7"},
+  {"id": "TEL-11", "cenario": "Rolagem horizontal em 375 e 1440 px", "situacao": "passou", "resultado": "Zero em 100 medições locais, 38 em produção e 90 passos de fluxo.", "evidencia": [], "vinculo": "R1"},
+  {"id": "TEL-12", "cenario": "axe WCAG 2.1 AA: contraste", "situacao": "falhou", "resultado": "Gravidade baixa: color-contrast no selo .aprovada.status em produção, 375 px (nova análise e painel 26).", "evidencia": ["producao/capturas/admin-painel-26-375.png"], "vinculo": "R1"},
+  {"id": "TEL-13", "cenario": "axe WCAG 2.1 AA: região rolável", "situacao": "falhou", "resultado": "Gravidade baixa: scrollable-region-focusable na .tabela.bloco do detalhe da análise (6 medições locais): rola, mas não recebe foco pelo teclado.", "evidencia": ["local/capturas/admin-analise-1-375.png"], "vinculo": "R1"},
+  {"id": "TEL-14", "cenario": "Erros de console nas telas", "situacao": "passou", "resultado": "Os erros vistos vieram do roteiro (sessionStorage dentro do iframe sandbox, tela chamada fora do contexto, painel de demanda não aprovada) e não do produto.", "evidencia": [], "vinculo": "R1"},
+  {"id": "TEL-15", "cenario": "Limite da demo por IP com X-Forwarded-For forjado", "situacao": "não executado", "resultado": "Achado na leitura: lastro/api.py:1932 usa o primeiro valor do X-Forwarded-For, que o visitante envia. Se o proxy do Render acrescenta o IP real no fim, o limite pode ser contornado. Não testado (sem aval para forjar cabeçalho).", "evidencia": [], "vinculo": "S8"}
+ ],
+ "nao_aprovacao": [
+  "O campo Parcelas aparecendo sem repetição confunde quem lança uma conta única.",
+  "Na demonstração do site, o visitante vê filtros que não respondem: é a primeira impressão do produto.",
+  "Se o limite por IP da demo cair, um visitante pode gastar a cota de IA da demonstração."
+ ],
+ "sugestoes": [
+  {"id": "TEL-S1", "titulo": "Regra global [hidden] { display: none !important }", "texto": "No portal e no site; resolve o Parcelas e evita a mesma classe de bug (ver docs/memory/css-display-vence-hidden.md). Card de bug.", "evidencia": ["../fluxos/capturas/F4-02-parcelas-sem-repeticao-form-375.png"]},
+  {"id": "TEL-S2", "titulo": "Scripts do painel da demo", "texto": "sandbox=\"allow-scripts\" no iframe da demo (como já é no portal, app.js:849), sem allow-same-origin; corrigir a cedilha do título. Card de bug."},
+  {"id": "TEL-S3", "titulo": "IP real atrás do proxy", "texto": "Usar o último salto confiável do X-Forwarded-For (ou o cabeçalho do Cloudflare) em _ip; teste com cabeçalho forjado. Vai no card de segurança da demo."},
+  {"id": "TEL-S4", "titulo": "Acessibilidade", "texto": "Escurecer o texto do selo aprovada até 4,5:1 e dar tabindex=\"0\" com rótulo à tabela rolável. Vai no card de telas."}
+ ],
+ "mais_testes": [
+  {"id": "TEL-MT1", "titulo": "Refazer F6 com captura", "texto": "QA_ACRESCENTAR=1 node docs/testes/LST-73/roteiros/fluxos.cjs F6, uma hora depois da última rodada."},
+  {"id": "TEL-MT2", "titulo": "Fluxos em produção", "texto": "F1 leve com o usuário de QA, depois do LST-78 (lentidão)."},
+  {"id": "TEL-MT3", "titulo": "Teclado e leitor de tela", "texto": "Navegação só por Tab no fluxo de análise e no financeiro."}
+ ],
+ "decisoes": [
+  ["Tiago", "Aprovar os cards de telas e do IP da demo."]
+ ],
+ "encaminhamento": "Tiago, o portal funciona de ponta a ponta pela tela: análise com aprovação, CRM, tarefas, financeiro, importação e troca de senha passaram nos 7 papéis, sem rolagem lateral no celular. Achei dois bugs que o cliente vê: o campo Parcelas aparece numa conta que não repete, e os filtros do painel da demonstração no site não respondem. Também vi no código que o limite da demo por IP pode ser enganado. Cada um virou card; nada foi corrigido ainda."
+}

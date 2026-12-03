@@ -12,9 +12,13 @@ especialista: engenheiro-frontend
 
 ## Critérios de aceite
 
-- [ ] Roteiro de cobertura a partir do manual de testes e do mapa de funcionalidades
-- [ ] Playwright em 375px e 1440px por tela, com axe, local e produção
-- [ ] Relatório de bugs e melhorias no padrão de evidências e cobertura
-- [ ] Relatório de segurança (RLS, autenticação, papéis, segredos, cabeçalhos, entradas)
-- [ ] Relatório de volume com tempos medidos
-- [ ] Relatórios anexados ao Jira; cada bug vira card
+- [x] Roteiro de cobertura a partir do manual de testes e do mapa de funcionalidades
+- [x] Playwright em 375px e 1440px por tela, com axe, local e produção
+- [x] Relatório de bugs e melhorias no padrão de evidências e cobertura
+- [x] Relatório de segurança (RLS, autenticação, papéis, segredos, cabeçalhos, entradas)
+- [x] Relatório de volume com tempos medidos
+- [x] Relatórios anexados ao Jira; cada bug vira card
+
+## Andamento
+
+- 03/12: QA completo entregue. Relatórios em `docs/testes/LST-73/{telas,seguranca,volume}/relatorio.docx`, anexados no Jira. Bugs viraram os cards LST-76 a LST-82 (Backlog). Produção: nada criado nem apagado; qa@lastro.dev trancado de novo (401). Aguarda o aval do Tiago para fechar e para a ordem das correções.
