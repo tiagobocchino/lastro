@@ -14,3 +14,9 @@ def test_app_js_sem_nomes_repetidos_no_topo():
     nomes += re.findall(r"^(?:const|let|var)\s+(\w+)\s*=", texto, re.MULTILINE)
     repetidos = [n for n, c in Counter(nomes).items() if c > 1]
     assert not repetidos, f"nomes declarados mais de uma vez no app.js: {repetidos}"
+
+
+def test_estilo_do_alerta_nao_pega_o_botao_criar_acao():
+    """LST-84 item 1: `.atencao button{width:100%}` também pegava o "criar ação" (.acao-ini) e espremia o alerta."""
+    css = (APP.parent / "index.html").read_text(encoding="utf-8")
+    assert not re.search(r"\.atencao button\s*[{:]", css), "o estilo do alerta tem de mirar só o primeiro botão do item"

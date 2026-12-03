@@ -19,6 +19,8 @@ from typing import Any
 
 import duckdb
 
+from .rotulos import legivel
+
 MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 LIMITE_CUBO = 15_000  # linhas do cubo embutido (~1 MB); acima disso os filtros saem e o painel fica fixo
 REAGREGAVEL = {"soma", "contagem", "media", "minimo", "maximo", "positivos", "razao"}  # "distintos" não se soma entre grupos
@@ -280,7 +282,7 @@ def contas(spec: dict, c: dict, escolha: dict[str, str] | None = None) -> dict:
 # ---- HTML ------------------------------------------------------------------------------------------
 
 def _rot_filtro(f: str) -> str:
-    return {"ano": "Ano", "company": "Empresa"}.get(f, f.replace("_", " ").capitalize())
+    return {"ano": "Ano", "company": "Empresa"}.get(f, legivel(f, inicial=True))
 
 
 def _delta(var: float | None) -> str:
@@ -340,7 +342,7 @@ def _corpo(v: dict, d: Any, mv: dict) -> str:
     corpo = "".join(f"<tr><td>{_e(x[0])}</td><td class='n'>{fmt(mv, x[1])}</td>{f'<td class=n>{_p1(x[2])}</td>' if pct else ''}</tr>"
                     for x in linhas)
     rodape = f"<tfoot><tr><td>Total</td><td class='n'>{fmt(mv, d['total'])}</td><td class='n'>100%</td></tr></tfoot>" if pct else ""
-    return (f'<div class="rolar"><table><thead><tr><th>{_e(v["eixo"].replace("_", " "))}</th><th class="n">{_e(mv["nome"])}</th>'
+    return (f'<div class="rolar"><table><thead><tr><th>{_e(legivel(v["eixo"]))}</th><th class="n">{_e(mv["nome"])}</th>'
             f'{"<th class=n>% do total</th>" if pct else ""}</tr></thead><tbody>{corpo}</tbody>{rodape}</table></div>')
 
 

@@ -68,7 +68,7 @@ def aprovada(monkeypatch, tmp_path):
 def test_recalcula_com_as_regras_aprovadas_e_acompanha_a_carga(aprovada):
     p, d, dest, fid = aprovada
     medida = indicadores.medida_da_analise(d, None)
-    assert medida == {"coluna": "valor_orcado", "agregacao": "soma", "nome": "Valor orcado"}
+    assert medida == {"coluna": "valor_orcado", "agregacao": "soma", "nome": "Valor orçado"}
     iid = p.repo.criar_indicador("Orçado", d["id"], medida, "total", 1e12, "maior", "adm@acme")
     snap = indicadores.atualizar(p, p.repo.indicador(iid))
     gold = p.pasta_demanda(d["id"]) / "gold" / "fato.parquet"

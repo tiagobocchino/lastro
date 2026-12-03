@@ -14,6 +14,7 @@ import unicodedata
 from typing import Any
 
 from .paineis import SCHEMAS, _json, _tmdl_nome, _uuid
+from .rotulos import legivel
 
 LARGURA, ALTURA = 1280, 720
 TIPO_TMDL = {"bigint": "int64", "integer": "int64", "smallint": "int64", "double precision": "double", "numeric": "double",
@@ -50,8 +51,7 @@ def rotulo(col: str) -> str:
                  "cargo_nome": "Cargo", "motivo_perda": "Motivo da perda", "contrato_status": "Status do contrato"}
     if col in especiais:
         return especiais[col]
-    t = col.replace("_", " ").strip()
-    return t[:1].upper() + t[1:]
+    return legivel(col, inicial=True)
 
 
 def eixos(colunas: dict[str, str], pergunta: str, distintos: dict[str, int] | None = None) -> list[str]:

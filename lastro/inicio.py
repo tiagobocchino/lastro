@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from . import modulos
+from .rotulos import legivel
 
 MAX_NUMEROS = 6
 ALERTA_COTA = 0.8  # avisa quando passa de 80% da cota grátis
@@ -21,7 +22,7 @@ def _numero(d: dict) -> dict | None:
         return None
     medida = (r.get("modelo") or {}).get("medida") or "total"
     rev = r.get("revisao") or {}
-    return {"id": d["id"], "pergunta": d["pergunta"], "valor": total, "medida": medida.replace("_", " "),
+    return {"id": d["id"], "pergunta": d["pergunta"], "valor": total, "medida": legivel(medida),
             "revisor": rev.get("revisor"), "linhas": len((r.get("resposta") or {}).get("linhas") or [])}
 
 

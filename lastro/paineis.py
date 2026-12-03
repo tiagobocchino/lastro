@@ -32,6 +32,7 @@ from .painel_html import (  # noqa: F401  (LST-58: as mesmas contas no Python e 
     com_variacao,
     mes_anterior,
 )
+from .rotulos import legivel
 
 AGREGACOES = {  # nome no painel → (SQL do DuckDB, DAX, rótulo)
     "soma": ("sum", "SUM", "Soma"),
@@ -60,7 +61,7 @@ def _slug(texto: str) -> str:
 
 
 def _nome(coluna: str) -> str:
-    return coluna.replace("_", " ").strip().capitalize()
+    return legivel(coluna.strip().lower(), inicial=True)
 
 
 # ---- o que o gold da demanda oferece ---------------------------------------------------
