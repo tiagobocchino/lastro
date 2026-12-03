@@ -467,7 +467,9 @@ async function F6(nav, largura) {
   }, { cheia: false });
   await passo(page, F, "04-grill", largura, "usar o exemplo (com aceite) → perfil da planilha e perguntas com sugestão", async () => {
     await page.click("#t-exemplo");
-    await page.waitForSelector("#t-perguntas, #t-erro:not(:empty)", { timeout: 90000 });
+    // o #t-erro ainda tem a mensagem do passo 03 e a fila escreve nele: espera as perguntas ou um erro de verdade
+    await page.waitForFunction(() => document.querySelector("#t-perguntas [data-q]")
+      || /análises na última hora|não deu certo|recus/i.test(document.querySelector("#t-erro")?.textContent || ""), null, { timeout: 90000 });
     await page.locator("#palco").scrollIntoViewIfNeeded();
     const n = await page.locator("#t-perguntas [data-q]").count();
     const limite = /já fez \d+ análises/.test(await texto(page, "#t-erro"));  // limite por IP da demo (lastro/demo.py:113): esperado, não é bug
@@ -492,7 +494,7 @@ async function F6(nav, largura) {
     const depois = await f.locator("body").innerText();
     const scripts = await page.evaluate(() => (document.querySelector("#t-ifr").srcdoc.match(/<script/g) || []).length);
     const sandbox = await page.getAttribute("#t-ifr", "sandbox");
-    return { ok: antes !== depois, obtido: `filtro "${op}" escolhido; conteúdo ${antes !== depois ? "mudou" : "NÃO mudou"}; o HTML tem ${scripts} <script> e o iframe tem sandbox="${sandbox}" (sem allow-scripts)` };
+    return { ok: antes !== depois, obtido: `filtro "${op}" escolhido; conteúdo ${antes !== depois ? "mudou" : "NÃO mudou"}; o HTML tem ${scripts} <script> e o iframe tem sandbox="${sandbox}"${/allow-scripts/.test(sandbox) ? "" : " (sem allow-scripts)"}` };
   }, { cheia: false });
   await ctx.close();
   ({ ctx, page } = await abrir(nav, largura));

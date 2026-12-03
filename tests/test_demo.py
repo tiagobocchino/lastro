@@ -509,3 +509,51 @@ def test_erros_que_o_usuario_viu_ficam_registrados_sem_dado_pessoal(api):
     assert [(e["metodo"], e["rota"], e["status"]) for e in erros] == [("POST", "/api/login", 401), ("POST", "/api/demo/sessoes", 400)]
     assert "CSV ou Excel" in erros[1]["mensagem"]
     assert "alguem@empresa.com" not in str(erros)
+
+
+def test_ip_forjado_no_x_forwarded_for_nao_escapa_do_limite(api):
+    """LST-82 (TEL-15 do LST-73): o visitante punha um IP qualquer no começo do X-Forwarded-For e ganhava um limite novo.
+    O proxy do Render acrescenta o IP real no fim; a Cloudflare reescreve o CF-Connecting-IP."""
+    _, c, _ = api
+    for i in range(5):
+        cab = {"x-forwarded-for": f"203.0.113.{i}, 198.51.100.9"}  # 198.51.100.9 é o que o proxy viu
+        s = c.post("/api/demo/sessoes", data={"exemplo": "true"}, headers=cab).json()
+        c.delete(f"/api/demo/sessoes/{s['sessao']}")
+    r = c.post("/api/demo/sessoes", data={"exemplo": "true"}, headers={"x-forwarded-for": "192.0.2.77, 198.51.100.9"})
+    assert r.status_code == 429  # trocar o começo da lista não adianta
+    for i in range(5):
+        cab = {"cf-connecting-ip": "198.51.100.50", "x-forwarded-for": f"203.0.113.{i}, 198.51.100.{60 + i}"}
+        s = c.post("/api/demo/sessoes", data={"exemplo": "true"}, headers=cab).json()
+        c.delete(f"/api/demo/sessoes/{s['sessao']}")
+    r = c.post("/api/demo/sessoes", data={"exemplo": "true"}, headers={"cf-connecting-ip": "198.51.100.50"})
+    assert r.status_code == 429  # com a Cloudflare na frente, vale o CF-Connecting-IP
+
+
+def test_ip_do_visitante_por_ordem_de_confianca(api):
+    modulo, _, _ = api
+    from starlette.requests import Request
+
+    def req(cab: dict) -> Request:
+        return Request({"type": "http", "headers": [(k.encode(), v.encode()) for k, v in cab.items()], "client": ("10.1.2.3", 5000)})
+
+    assert modulo._ip(req({"cf-connecting-ip": "198.51.100.1", "true-client-ip": "198.51.100.2", "x-forwarded-for": "1.1.1.1, 198.51.100.3"})) == "198.51.100.1"
+    assert modulo._ip(req({"true-client-ip": "198.51.100.2", "x-forwarded-for": "1.1.1.1, 198.51.100.3"})) == "198.51.100.2"
+    assert modulo._ip(req({"x-forwarded-for": "1.1.1.1, 198.51.100.3"})) == "198.51.100.3"
+    assert modulo._ip(req({})) == "10.1.2.3"
+
+
+def test_titulo_acentuado_no_painel_da_demo(api):
+    """LST-82: o título saía "Valor orcado"; o rótulo legível (LST-84) põe o acento."""
+    _, c, _ = api
+    s = c.post("/api/demo/sessoes", data={"exemplo": "true"}).json()
+    p = c.post(f"/api/demo/sessoes/{s['sessao']}/painel",
+               json={"respostas": {"planilha:medida": "valor_orcado", "demo:quebra": "vendedor", "demo:formato": "ranking (barras)"}}).json()
+    assert any("orçado" in t for t in p["visuais"]) and not any("orcado" in t for t in p["visuais"]), p["visuais"]
+    assert "Valor orcado" not in p["html"]
+
+
+def test_iframe_da_demo_roda_os_scripts_do_painel_sem_mesma_origem():
+    """LST-82 (TEL-09): `sandbox` sem allow-scripts bloqueava os filtros do painel; allow-same-origin nunca."""
+    js = (RAIZ / "site" / "demo.js").read_text(encoding="utf-8")
+    iframe = js[js.index('<iframe class="painel-ifr"'):].split(">", 1)[0]
+    assert 'sandbox="allow-scripts"' in iframe and "allow-same-origin" not in iframe
