@@ -55,11 +55,11 @@ def test_mudancas_validas_preservam_o_que_existe(demanda):
     cat = paineis.catalogo(gold, d["resultado"]["modelo"])
     spec = paineis.inicial(d, gold)
     s2, frase = paineis.mudar(spec, paineis.interpretar("nova medida média de valor orçado", spec, cat), cat)
-    assert s2["versao"] == 2 and s2["medidas"][-1] == {"id": "valor_orcado_media", "nome": "Média de valor orcado", "coluna": "valor_orcado", "agregacao": "media"}
+    assert s2["versao"] == 2 and s2["medidas"][-1] == {"id": "valor_orcado_media", "nome": "Média de valor orçado", "coluna": "valor_orcado", "agregacao": "media"}
     assert "média" not in frase or "valor_orcado" in frase
     s3, _ = paineis.mudar(s2, paineis.interpretar("Adicione um gráfico de barras de valor orçado média por estado", s2, cat), cat)
     novo = s3["visuais"][-1]
-    assert novo == {"id": "v5", "tipo": "barras", "medida": "valor_orcado_media", "eixo": "estado", "titulo": "Média de valor orcado por estado"}
+    assert novo == {"id": "v5", "tipo": "barras", "medida": "valor_orcado_media", "eixo": "estado", "titulo": "Média de valor orçado por estado"}
     assert s3["visuais"][:4] == spec["visuais"]  # ids e visuais antigos intactos
     s4, _ = paineis.mudar(s3, paineis.interpretar("remova o v3", s3, cat), cat)
     assert [v["id"] for v in s4["visuais"]] == ["v1", "v2", "v4", "v5"]
@@ -362,9 +362,9 @@ def test_pedidos_reais_dos_testadores_ao_designer(demanda):
         spec, frase = paineis.mudar(spec, paineis.interpretar(pedido, spec, cat), cat)
         return frase
 
-    assert "Soma de valor orcado" in aplica("nova medida de valor orçado")  # sem agregação: soma
+    assert "Soma de valor orçado" in aplica("nova medida de valor orçado")  # sem agregação: soma
     frase = aplica("adicione um gráfico de média de valor orçado")  # sem tipo nem eixo: cartão, criando a medida junto
-    assert "kpi" in frase and "medida 'Média de valor orcado'" in frase
+    assert "kpi" in frase and "medida 'Média de valor orçado'" in frase
     assert "barras" in aplica("adicione um gráfico de barras de media de valor orçado por vendedor")
     with pytest.raises(paineis.PedidoInvalido, match="já existe no painel"):  # o clique duplo não duplica mais
         aplica("adicione um gráfico de barras de media de valor orçado por vendedor")
@@ -412,3 +412,33 @@ def test_gemini_sobrecarregado_tenta_o_modelo_reserva():
     assert nucleo.MODELO_GEMINI_RESERVA != nucleo.MODELO_GEMINI
     # o reserva não repete o principal mesmo quando o modelo vem de fora
     assert [f.model for f in nucleo.modelo_gemini("chave-falsa", nucleo.MODELO_GEMINI_RESERVA).fallbacks] == [nucleo.MODELO_GEMINI]
+
+
+def test_detalhe_da_analise_traz_o_nome_de_quem_aprovou(api_aprovada):
+    """LST-84 item 9: a tela mostrava "aprovada por rui" (pedaço do e-mail); agora mostra o nome cadastrado."""
+    _, c, _, ana, rui, did = api_aprovada
+    c.post(f"/api/demandas/{did}/revisao", headers=rui, json={"aprovado": True, "parecer": "ok"})
+    d = c.get(f"/api/demandas/{did}", headers=ana).json()
+    assert d["nomes"]["rui@acme"] == "Rui" and "ana@outra" not in d["nomes"]
+
+
+def test_comparativo_do_ano_ignora_data_futura_e_respeita_o_filtro_de_ano(demanda):
+    """LST-84 itens 4 e 5: a linha de 2027 da base de exemplo (data no futuro de propósito, o auditor acusa) virava
+    "2027 até mar -98,6%"; e com o filtro de ano o cartão dizia "sem dados de 2025"."""
+    from lastro import painel_html
+
+    d, gold = demanda
+    spec = paineis.inicial(d, gold)
+    c = painel_html.cubo(spec, gold)
+    comp = painel_html.contas(spec, c)["comparacao"]
+    assert comp["ano"] == int(c["ultimo"][:4]) and comp["anterior"] is not None
+    com_filtro = painel_html.contas(spec, c, {"ano": str(comp["ano"])})["comparacao"]
+    assert com_filtro["anterior"] == pytest.approx(comp["anterior"]) and com_filtro["atual"] == pytest.approx(comp["atual"])
+
+
+def test_detalhe_da_analise_traz_rotulos_legiveis_e_moeda(api_aprovada):
+    """LST-84 itens 2 e 7 na tela da análise: "total de valor_vendido" e cabeçalho "total_valor_vendido" saíam crus."""
+    _, c, _, ana, _, did = api_aprovada
+    d = c.get(f"/api/demandas/{did}", headers=ana).json()
+    assert d["rotulos"]["medida"] == "valor vendido" and d["moeda"] is True
+    assert d["rotulos"]["colunas"]["total_valor_vendido"] == "Valor vendido"

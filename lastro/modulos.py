@@ -76,7 +76,7 @@ MODULOS: dict[str, Modulo] = {m.id: m for m in (
            cotas=(Cota("tarefas_abertas", 300, "total", "tarefas abertas"),)),
     Modulo("financeiro", "Financeiro", "Contas a pagar e a receber, fluxo de caixa, DRE e fechamento do mês.", "cifrao",
            acoes={"ver": _a("admin", "gestor"), "gerenciar": _a("admin", "gestor"), "configurar": _a("admin")},
-           cotas=(Cota("fin_lancamentos_mes", 300, "mes", "lançamentos no mês"),)),
+           cotas=(Cota("fin_lancamentos_mes", 300, "mes", "lançamentos registrados no mês"),)),
     Modulo("configuracoes", "Configurações", "Módulos e cota, equipe e papéis, conexões e chaves.", "engrenagem",
            essencial=True, padrao=True, acoes={"ver": _a("admin"), "gerenciar": _a("admin")}),
 )}

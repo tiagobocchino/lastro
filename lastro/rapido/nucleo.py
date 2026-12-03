@@ -21,6 +21,7 @@ from typing import Any, Literal
 
 import duckdb
 
+from ..rotulos import legivel
 from ..somente_leitura import verificar
 
 # Dimensões de demonstração: empresa, setor, status do funil, região/UF e tempo. O resto fica nos relatórios de entrega.
@@ -39,7 +40,7 @@ def _sem_acento(t: str) -> str:
 
 
 def nome(col: str) -> str:
-    return NOMES.get(col, col.replace("_", " "))
+    return NOMES.get(col, legivel(col))
 
 
 def assunto(tabela: str) -> str:

@@ -165,7 +165,7 @@ async function telaInicio() {
         : `<p class="tudo-em-dia">${icone("check")}Tudo em dia. Nada pendente para você agora.</p>`}</section>`;
   const numeros = `<section aria-labelledby="t-numeros"><h2 id="t-numeros">Seus números</h2>
       ${d.numeros.length ? `<div class="numeros-ini">${d.numeros.map((n) => `<a class="numero-ini" href="#analises" data-ir="analises" data-alvo="${n.id}">
-          <span class="rot">${esc(n.medida)}</span><b>${num(n.valor)}</b><span class="pergunta">${esc(n.pergunta)}</span><small class="quem">${n.revisor ? `conferido por ${esc(n.revisor)}` : "aprovado"}</small></a>`).join("")}</div>`
+          <span class="rot">${esc(n.medida)}</span><b>${n.moeda ? "R$ " : ""}${num(n.valor)}</b><span class="pergunta">${esc(n.pergunta)}</span><small class="quem">${n.revisor ? `conferido por ${esc(n.revisor)}` : "aprovado"}</small></a>`).join("")}</div>`
         : `<div class="vazio">${icone("grafico", "ic-g")}<div><b>Os números das suas análises aprovadas aparecem aqui.</b><p class="quem">Faça uma pergunta sobre os seus dados; depois da conferência e da aprovação, o número fica nesta tela.</p>
           ${pode("analises", "criar") ? `<button class="btn" data-ir="analises">${icone("mais")}fazer uma análise</button>` : ""}</div></div>`}</section>`;
   $("#cockpit").removeAttribute("aria-busy");
@@ -342,7 +342,7 @@ async function abrirDemanda(id) {
   let html = `<p class="rot">análise ${d.id} · <span class="status ${d.status}">${NOMES[d.status] || d.status}</span></p><h1>${esc(d.pergunta)}</h1>`;
   if (d.status === "grill") html += grillHtml(d);
   if (d.status === "pronta") html += `<div class="bloco"><p>Grill respondido. Os agentes vão modelar, construir o pipeline no sandbox, responder e auditar.</p><div class="linha-btn"><button class="btn ouro" id="b-exec">rodar agentes</button></div><p class="erro-msg" id="msg"></p></div>`;
-  const rastro = d.eventos?.length ? rastroHtml(d.eventos) : "";
+  const rastro = d.eventos?.length ? rastroHtml(d.eventos, d.nomes) : "";
   if (d.resposta && d.status === "aprovada") {
     const r = partesResultado(d);
     html += `<nav class="ancoras" aria-label="Nesta análise"><a href="#sec-painel">dashboard</a><a href="#sec-pergunte">pergunte</a><a href="#sec-resposta">resposta</a><a href="#aud">auditoria</a><a href="#como">como chegamos aqui</a><a href="#rastro">rastro</a></nav>
@@ -400,14 +400,14 @@ function partesResultado(d) {
   const r = d.resposta, a = d.auditoria, m = d.modelo;
   const iv = r.colunas.findIndex((c) => c.startsWith("total_"));
   const maior = iv >= 0 ? Math.max(...r.linhas.map((l) => Math.abs(l[iv] || 0)), 0) : 0;
-  const tabela = `<div class="tabela" tabindex="0"><table><thead><tr>${r.colunas.map((c) => `<th>${esc(c)}</th>`).join("")}${iv >= 0 ? "<th></th>" : ""}</tr></thead><tbody>${r.linhas.map((l) => `<tr>${l.map((v) => `<td class="${typeof v === "number" ? "n" : ""}">${num(v)}</td>`).join("")}${iv >= 0 && maior ? `<td style="width:28%"><div class="barra" style="width:${(100 * Math.abs(l[iv] || 0) / maior).toFixed(1)}%"></div></td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+  const tabela = `<div class="tabela" tabindex="0"><table><thead><tr>${r.colunas.map((c) => `<th>${esc(d.rotulos?.colunas?.[c] ?? c)}${d.moeda && c.startsWith("total_") ? " (R$)" : ""}</th>`).join("")}${iv >= 0 ? "<th></th>" : ""}</tr></thead><tbody>${r.linhas.map((l) => `<tr>${l.map((v) => `<td class="${typeof v === "number" ? "n" : ""}">${num(v)}</td>`).join("")}${iv >= 0 && maior ? `<td style="width:28%"><div class="barra" style="width:${(100 * Math.abs(l[iv] || 0) / maior).toFixed(1)}%"></div></td>` : ""}</tr>`).join("")}</tbody></table></div>`;
   const checks = a.checagens.map((c) => `<tr><td class="${c.ok ? "ok" : c.nivel}">${c.ok ? "ok" : c.nivel}</td><td>${esc(c.checagem)}</td><td>${esc(c.detalhe)}</td></tr>`).join("");
   const avisos = a.checagens.filter((c) => !c.ok).length;
-  const selo = `${plural(a.checagens.length, "checagem", "checagens")} · ${plural(avisos, "aviso", "avisos")} · ${a.aprovado_camada1 ? "camada 1 aprovada" : "camada 1 com erro"}${d.revisao?.aprovado ? ` · aprovada por ${esc(d.revisao.revisor.split("@")[0])}` : ""}`;
+  const selo = `${plural(a.checagens.length, "checagem", "checagens")} · ${plural(avisos, "aviso", "avisos")} · ${a.aprovado_camada1 ? "camada 1 aprovada" : "camada 1 com erro"}${d.revisao?.aprovado ? ` · aprovada por ${esc(d.nomes?.[d.revisao.revisor] || d.revisao.revisor.split("@")[0])}` : ""}`;
   const podeRevisar = d.status === "em_revisao" && ["revisor", "admin"].includes(sessao.papel);
   return {
-    total: r.total != null ? `<div class="bloco"><p class="rot" style="margin:0">total de ${esc(r.medida)}</p><div class="total">${num(r.total)}</div><p class="quem selo-aud">${selo}</p></div>` : "",
-    resposta: `<h2 id="sec-resposta">Resposta</h2><div class="bloco">${tabela}</div>`,
+    total: r.total != null ? `<div class="bloco"><p class="rot" style="margin:0">total de ${esc(d.rotulos?.medida ?? r.medida)}</p><div class="total">${d.moeda ? "R$ " : ""}${num(r.total)}</div><p class="quem selo-aud">${selo}</p></div>` : "",
+    resposta: `<h2 id="sec-resposta">Resposta</h2><div class="bloco">${d.resposta?.cortada ? `<p class="quem">Mostrando as primeiras ${num(d.resposta.cortada)} linhas; o total considera todas.</p>` : ""}${tabela}</div>`,
     auditoriaTitulo: `Auditoria técnica · camada 1 <span class="${a.aprovado_camada1 ? "ok" : "erro"}" style="font:600 13px var(--f-dado)">${a.aprovado_camada1 ? "aprovada" : "com erro"}</span>`,
     auditoria: `<div class="bloco tabela"><table class="chk"><tbody>${checks}</tbody></table></div>`,
     camada2: `<h2>Camada 2 · revisor de negócio</h2>
@@ -432,8 +432,8 @@ function detalheLegivel(txt) {
   return Object.entries(o).map(([k, v]) => `${k.replace(/_/g, " ")}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(" · ");
 }
 
-function rastroHtml(eventos) {
-  return `<div class="bloco rastro">${eventos.map((e) => `<div><b>${esc(e.ator.split("@")[0])}</b><span>${esc(e.acao.replace(/_/g, " "))} · ${esc(detalheLegivel(e.detalhe).slice(0, 260))}</span></div>`).join("")}</div>`;
+function rastroHtml(eventos, nomes = {}) {
+  return `<div class="bloco rastro">${eventos.map((e) => `<div><b>${esc(nomes[e.ator] || e.ator.split("@")[0])}</b><span>${esc(e.acao.replace(/_/g, " "))} · ${esc(detalheLegivel(e.detalhe).slice(0, 260))}</span></div>`).join("")}</div>`;
 }
 
 function dobra(id, titulo, corpo, aberto = false) {
@@ -804,7 +804,7 @@ function graficoPergunta(r) {
   if (r.por_mes && r.colunas.length === 3) return seriesPorMes(r, vals);
   if (r.colunas.length === 2) {
     const maior = Math.max(...vals.map(Math.abs)) || 1, tot = vals.reduce((a, v) => a + v, 0);
-    return `<div style="display:grid;gap:6px">${r.linhas.slice(0, 15).map((l, i) => `<div style="display:grid;grid-template-columns:minmax(80px,30%) 1fr auto;gap:8px;align-items:center;font-size:13px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l[0])}">${esc(l[0] ?? "(vazio)")}</span><div class="barra" style="width:${(100 * Math.abs(vals[i]) / maior).toFixed(1)}%"></div><b class="n" style="font:500 12px var(--f-dado)">${num(vals[i])}${r.agregacao !== "media" && tot ? ` <span class="quem">${(100 * vals[i] / tot).toFixed(1).replace(".", ",")}%</span>` : ""}</b></div>`).join("")}</div>${r.linhas.length > 15 ? `<p class="quem">Mostrando 15 de ${r.linhas.length}; todos na tabela abaixo.</p>` : ""}`;
+    return `<div class="barras-perg">${r.linhas.slice(0, 15).map((l, i) => `<div class="linha-perg"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l[0])}">${esc(l[0] ?? "(vazio)")}</span><div class="barra" style="width:${(100 * Math.abs(vals[i]) / maior).toFixed(1)}%"></div><b class="n" style="font:500 12px var(--f-dado)">${num(vals[i])}${r.agregacao !== "media" && tot ? ` <span class="quem">${(100 * vals[i] / tot).toFixed(1).replace(".", ",")}%</span>` : ""}</b></div>`).join("")}</div>${r.linhas.length > 15 ? `<p class="quem">Mostrando 15 de ${r.linhas.length}; todos na tabela abaixo.</p>` : ""}`;
   }
   return "";
 }

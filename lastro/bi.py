@@ -209,7 +209,7 @@ class AcessoBI:
 
     def __init__(self, banco: Any, url_banco: str = ""):
         if not hasattr(banco, "pool"):
-            raise BIIndisponivel("o BI pela conexão SQL só existe com o banco Postgres (produção)")
+            raise BIIndisponivel("O BI pela conexão SQL só existe com o banco Postgres (produção)")
         self.banco = banco
         self.url_banco = url_banco
 
@@ -283,7 +283,7 @@ class AcessoBI:
         """Liga (ou troca) a chave de leitura do BI por HTTPS. Só o hash fica no banco; a chave volta só aqui."""
         atual = self.acesso(tenant)
         if not atual or not atual["ativo"]:
-            raise BIIndisponivel("ligue o BI da empresa antes de gerar a chave de leitura")
+            raise BIIndisponivel("Ligue o BI da empresa antes de gerar a chave de leitura")
         chave = f"lst_{secrets.token_hex(24)}"  # só minúsculas e números: nada se perde ao copiar ou digitar
         with self.banco._dono() as con:
             con.execute("UPDATE interno.bi_acessos SET chave_hash = %s, chave_criada_em = now(), chave_usada_em = NULL "
@@ -432,7 +432,7 @@ class AcessoBI:
 
         atual = self.acesso(tenant)
         if not atual or not atual["ativo"]:
-            raise BIIndisponivel("o BI desta empresa está desligado: gere a credencial primeiro")
+            raise BIIndisponivel("O BI desta empresa está desligado: gere a credencial primeiro")
         esquema = sql.Identifier(atual["nome"])
         tabelas = tabelas_da_empresa(repo, pasta)
         resumo, avisos = [], []

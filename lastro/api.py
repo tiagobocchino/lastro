@@ -33,6 +33,7 @@ from .conectores import EXTENSOES
 from .config import carregar
 from .espelho import abrir_espelho
 from .politica import PermissaoNegada
+from .rotulos import eh_moeda, legivel
 from .saas import oauth
 from .servico import Plataforma
 from .somente_leitura import EscritaBloqueada
@@ -298,7 +299,7 @@ def _indicador_publico(p: Plataforma, ind: dict) -> dict:
     med = ind["medida"]
     return {"id": ind["id"], "nome": ind["nome"], "demanda_id": ind["demanda_id"], "origem": ind.get("origem") or "analise",
             "fonte_id": ind.get("fonte_id"), "periodo": ind["periodo"], "meta": ind["meta"], "sentido": ind["sentido"], "medida": med.get("nome"),
-            "razao": med.get("agregacao") == "razao" or med.get("formato") == "pct", "moeda": med.get("formato") == "moeda", "atual": atual, "historico": [h["valor"] for h in hist]}
+            "razao": med.get("agregacao") == "razao" or med.get("formato") == "pct", "moeda": eh_moeda(med), "atual": atual, "historico": [h["valor"] for h in hist]}
 
 
 @app.get("/api/indicadores")
@@ -545,7 +546,16 @@ def _resumo(d: dict) -> dict:
     return {
         "id": d["id"], "pergunta": d["pergunta"], "status": d["status"], "autor": d["autor"], "grill": d["grill"],
         "respostas": d["respostas"], "resposta": r.get("resposta"), "auditoria": r.get("auditoria"), "modelo": r.get("modelo"), "revisao": r.get("revisao"),
-    }
+    } | _rotulos(r.get("resposta"))
+
+
+def _rotulos(resp: dict | None) -> dict:
+    """Nomes legíveis da resposta para a tela (LST-84): colunas cruas viram rótulo com acento; dinheiro sai com R$."""
+    if not resp:
+        return {}
+    medida = resp.get("medida") or ""
+    cols = {c: legivel(c[6:] if c.startswith("total_") else c, inicial=True) for c in resp.get("colunas") or []}
+    return {"rotulos": {"medida": legivel(medida), "colunas": cols}, "moeda": bool(medida) and eh_moeda({"coluna": medida, "agregacao": "soma"})}
 
 
 def _erro(e: Exception) -> HTTPException:
@@ -577,11 +587,12 @@ def abrir(dados: NovaDemanda, s: Annotated[Sessao, Depends(sessao)], p: Annotate
 
 
 @app.get("/api/demandas/{did}")
-def ver(did: int, p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
+def ver(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     d = p.repo.demanda(did)
     if not d:
         raise HTTPException(404, "demanda não encontrada")
-    return _resumo(d) | {"eventos": p.repo.eventos(did)}
+    nomes = {u["email"]: u["nome"] for u in banco.usuarios(s.tenant)}  # revisor e eventos gravam o e-mail; a tela mostra o nome
+    return _resumo(d) | {"eventos": p.repo.eventos(did), "nomes": nomes}
 
 
 @app.post("/api/demandas/{did}/grill")
@@ -1076,7 +1087,7 @@ def _enviar_planilha(tenant: str, email: str = "lastro") -> dict:
     bi = _bi()
     a = bi.acesso(tenant)
     if not a or not a["ativo"]:
-        raise BIIndisponivel("ligue o BI da empresa antes de enviar para a planilha")
+        raise BIIndisponivel("Ligue o BI da empresa antes de enviar para a planilha")
     http = _cliente_oauth()
     try:
         tabelas = {t: bi.linhas(a["nome"], t) for t in bi.tabelas_publicadas(a["nome"]) if t.startswith(planilha_bi.PREFIXO)}

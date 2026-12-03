@@ -48,6 +48,9 @@ def dimensoes_candidatas(perfil: dict, chave: str | None) -> list[str]:
     return [c["nome"] for c in perfil["colunas"] if c["papel"] == "texto" and c["nome"] != chave and 1 < c["distintos"] <= limite]
 
 
+LIMITE_LINHAS = 1000  # grupos da resposta; acima disso a tela avisa que cortou (LST-84: o LIMIT 50 cortava mês × segmento)
+
+
 class Arquiteto(Agente):
     nome = "arquiteto"
 
@@ -206,6 +209,8 @@ class Analista(Agente):
         if medida:
             total = ctx.sandbox.consultar(f"SELECT sum({medida}) FROM fato")[1][0][0]
         resposta = {"sql": sql, "colunas": colunas, "linhas": [list(map(_json, l)) for l in linhas], "total": _json(total), "medida": m["medida"], "agrupado_por": dims + ([tempo] if tempo else [])}
+        if len(linhas) >= LIMITE_LINHAS:
+            resposta["cortada"] = LIMITE_LINHAS
         ctx.memoria["resposta"] = resposta
         self.anotar(ctx, "respondeu", {"sql": sql, "linhas": len(linhas)})
         return resposta
@@ -224,7 +229,7 @@ class Analista(Agente):
             ordem = f"dim_data.{tempo}, {len(grupos) + 1} DESC"
         return (
             f"SELECT {', '.join(grupos)}, {valor}{', count(*) AS registros' if medida else ''} FROM fato {' '.join(juncoes)}"
-            f" GROUP BY {', '.join(grupos)} ORDER BY {ordem} LIMIT 50"
+            f" GROUP BY {', '.join(grupos)} ORDER BY {ordem} LIMIT {LIMITE_LINHAS}"
         )
 
     def _sql_llm(self, ctx: Contexto, m: dict) -> str | None:

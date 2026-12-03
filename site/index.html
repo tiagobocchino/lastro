@@ -187,8 +187,15 @@ h2 { font-size: clamp(32px, 4.4vw, 52px); line-height: 1.04 }
 /* Faixa com os sistemas mapeados */
 .leem { padding-block: 56px 8px; text-align: center }
 .leem .num { margin-bottom: 18px }
-.leem ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 40px; font: 600 22px var(--f-disp); letter-spacing: -.02em; color: var(--campo) }
-.leem li { color: #7D8893 }
+.leem .trilho { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent) }
+.leem .esteira { display: flex; width: max-content; animation: esteira 38s linear infinite }
+.leem .trilho:hover .esteira, .leem .trilho:focus-within .esteira { animation-play-state: paused }
+.leem ul { list-style: none; margin: 0; padding: 0 28px 0 0; display: flex; align-items: center; gap: 56px; flex: none }
+.leem li { display: flex; align-items: center; gap: 10px; height: 44px; font: 600 17px var(--f-disp); letter-spacing: -.01em; color: #8F9AA5; white-space: nowrap }
+.leem img { display: block; filter: brightness(0) invert(.66); opacity: .9; transition: filter .3s, opacity .3s }
+.leem li:hover img { filter: brightness(0) invert(.92); opacity: 1 }
+@keyframes esteira { to { transform: translateX(-50%) } }
+@media (prefers-reduced-motion: reduce) { .leem .trilho { -webkit-mask-image: none; mask-image: none } .leem .esteira { animation: none; width: auto; display: block } .leem .esteira ul { flex: 1 1 auto; flex-wrap: wrap; justify-content: center; gap: 16px 32px; padding: 0 } .leem .esteira ul[aria-hidden] { display: none } }
 
 /* Seções */
 .sec { padding-block: 112px 0 }
@@ -357,8 +364,8 @@ footer { margin-top: 112px; border-top: 1px solid var(--linha); color: var(--qui
 .colunas ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px }
 .colunas a { color: var(--tinta); text-decoration: none; display: inline-block; padding-block: 8px }
 .colunas a:hover { color: var(--ouro-tx) }
-.marca-grande { display: flex; align-items: center; gap: clamp(14px, 3vw, 32px); font: 800 clamp(48px, 17vw, 220px)/.9 var(--f-disp); letter-spacing: -.05em; color: var(--tinta); padding-block: 8px 32px; overflow: hidden }
-.marca-grande svg { width: clamp(40px, 12vw, 156px); height: auto; flex: none }
+.marca-grande { display: flex; align-items: center; gap: .14em; font: 800 clamp(56px, 17vw, 220px)/1 var(--f-disp); letter-spacing: -.03em; color: var(--tinta); padding-block: 8px 32px; overflow: hidden }
+.marca-grande svg { width: 1.12em; height: 1.12em; flex: none; margin-left: -.12em }
 .base { border-top: 1px solid var(--linha); padding-block: 22px 40px; display: flex; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; font-size: 13.5px }
 /* Teste com a sua planilha (LST-43): ids e classes usados pelo demo.js */
 .teste { display: grid; grid-template-columns: 5fr 7fr; gap: 64px; align-items: start }
@@ -434,7 +441,7 @@ footer { margin-top: 112px; border-top: 1px solid var(--linha); color: var(--qui
   .abas::-webkit-scrollbar { display: none }
   .aba { flex: none }
   .faq summary { padding: 18px 2px }
-  .leem ul { gap: 8px 24px; font-size: 18px }
+  .leem ul { gap: 40px } .leem .esteira { animation-duration: 30s }
 }
 </style>
 </head>
@@ -446,7 +453,7 @@ footer { margin-top: 112px; border-top: 1px solid var(--linha); color: var(--qui
 <div class="casca">
   <header class="topo">
     <a class="logo" href="#inicio" aria-label="Lastro, início">
-      <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="8" y="8" width="32" height="32" rx="3" stroke="var(--tinta)" stroke-width="6"/><rect x="24" y="24" width="32" height="32" rx="3" stroke="var(--prata)" stroke-width="6"/><rect x="27" y="27" width="10" height="10" fill="var(--ouro)"/></svg>
+      <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="8" y="8" width="32" height="32" rx="3" stroke="var(--tinta)" stroke-width="5"/><rect x="24" y="24" width="32" height="32" rx="3" stroke="var(--prata)" stroke-width="5"/><rect x="26.5" y="26.5" width="11" height="11" fill="var(--ouro)"/></svg>
       lastro
     </a>
     <nav aria-label="Seções">
@@ -481,7 +488,10 @@ footer { margin-top: 112px; border-top: 1px solid var(--linha); color: var(--qui
 
   <div class="leem">
     <span class="num">conectores já mapeados</span>
-    <ul data-nosnippet><li>Omie</li><li>Sienge</li><li>Bling</li><li>Pipedrive</li><li>HubSpot</li><li>CV CRM</li><li>Ploomes</li><li>Google Planilhas</li><li>Excel e CSV</li></ul>
+    <div class="trilho"><div class="esteira">
+      <ul data-nosnippet><li><img src="marca/conectores/omie.webp" alt="Omie" width="79" height="27" loading="lazy" decoding="async"></li><li><img src="marca/conectores/sienge.svg" alt="Sienge" width="101" height="34" loading="lazy" decoding="async"></li><li><img src="marca/conectores/bling.svg" alt="Bling" width="54" height="26" loading="lazy" decoding="async"></li><li><img src="marca/conectores/pipedrive.svg" alt="Pipedrive" width="102" height="22" loading="lazy" decoding="async"></li><li><img src="marca/conectores/hubspot.svg" alt="HubSpot" width="92" height="26" loading="lazy" decoding="async"></li><li><img src="marca/conectores/cvcrm.svg" alt="CV CRM" width="99" height="30" loading="lazy" decoding="async"></li><li><img src="marca/conectores/ploomes.svg" alt="Ploomes" width="115" height="31" loading="lazy" decoding="async"></li><li class="com-texto"><img src="marca/conectores/google-planilhas.svg" alt="" width="17" height="24" loading="lazy" decoding="async"><span>Google Planilhas</span></li><li class="com-texto"><img src="marca/conectores/excel.svg" alt="" width="26" height="24" loading="lazy" decoding="async"><span>Excel e CSV</span></li></ul>
+      <ul aria-hidden="true"><li><img src="marca/conectores/omie.webp" alt="" width="79" height="27" loading="lazy" decoding="async"></li><li><img src="marca/conectores/sienge.svg" alt="" width="101" height="34" loading="lazy" decoding="async"></li><li><img src="marca/conectores/bling.svg" alt="" width="54" height="26" loading="lazy" decoding="async"></li><li><img src="marca/conectores/pipedrive.svg" alt="" width="102" height="22" loading="lazy" decoding="async"></li><li><img src="marca/conectores/hubspot.svg" alt="" width="92" height="26" loading="lazy" decoding="async"></li><li><img src="marca/conectores/cvcrm.svg" alt="" width="99" height="30" loading="lazy" decoding="async"></li><li><img src="marca/conectores/ploomes.svg" alt="" width="115" height="31" loading="lazy" decoding="async"></li><li class="com-texto"><img src="marca/conectores/google-planilhas.svg" alt="" width="17" height="24" loading="lazy" decoding="async"><span>Google Planilhas</span></li><li class="com-texto"><img src="marca/conectores/excel.svg" alt="" width="26" height="24" loading="lazy" decoding="async"><span>Excel e CSV</span></li></ul>
+    </div></div>
   </div>
 </div>
 
@@ -842,7 +852,7 @@ footer { margin-top: 112px; border-top: 1px solid var(--linha); color: var(--qui
       <nav aria-labelledby="r-portal"><h2 id="r-portal">portal</h2><ul><li><a href="/web/">entrar no portal</a></li></ul></nav>
     </div>
     <div class="marca-grande" aria-hidden="true">
-      <svg viewBox="0 0 64 64" fill="none"><rect x="8" y="8" width="32" height="32" rx="3" stroke="var(--tinta)" stroke-width="5"/><rect x="24" y="24" width="32" height="32" rx="3" stroke="var(--prata)" stroke-width="5"/><rect x="27" y="27" width="10" height="10" fill="var(--ouro)"/></svg>
+      <svg viewBox="0 0 64 64" fill="none"><rect x="8" y="8" width="32" height="32" rx="3" stroke="var(--tinta)" stroke-width="5"/><rect x="24" y="24" width="32" height="32" rx="3" stroke="var(--prata)" stroke-width="5"/><rect x="26.5" y="26.5" width="11" height="11" fill="var(--ouro)"/></svg>
       <span>lastro</span>
     </div>
     <div class="base"><span>lastro · um produto lixum.labs</span><span>Telas e números desta página vêm da demonstração, com dados fictícios.</span></div>

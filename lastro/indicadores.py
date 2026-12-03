@@ -25,6 +25,7 @@ from . import paineis
 from .agents.construtores import etapas_pipeline, ident
 from .conectores import Fonte, Sandbox
 from .painel_html import ULTIMO_DIA_SQL, rotulo_mtd
+from .rotulos import eh_moeda, legivel
 
 PERIODOS = {"mes": "mês até o último dia com dado", "total": "tudo o que a análise cobre"}
 SENTIDOS = {"maior": "maior é melhor", "menor": "menor é melhor"}
@@ -49,7 +50,8 @@ def medida_da_analise(demanda: dict, spec: dict | None) -> dict:
     if not modelo.get("medida"):
         raise IndicadorInvalido("esta análise não tem medida numérica para virar indicador")
     col = ident(modelo["medida"])
-    return {"coluna": col, "agregacao": "soma", "nome": col.replace("_", " ").capitalize()}
+    med = {"coluna": col, "agregacao": "soma", "nome": legivel(col.lower(), inicial=True)}
+    return med | ({"formato": "moeda"} if eh_moeda(med) else {})
 
 
 def _agg(medida: dict) -> str:

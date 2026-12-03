@@ -99,3 +99,12 @@ def test_regra_de_texto_so_entra_com_resposta_do_cliente_e_fica_gravada(tmp_path
     fid = plat.repo.fontes()[0]["id"]
     d2 = plat.abrir("visitante", "Quanto cada vendedor vendeu?", [fid])
     assert not {"orcamentos:grafias-vendedor", "orcamentos:vazios-vendedor"} & {q["id"] for q in d2["grill"]}
+
+
+def test_resposta_agrupada_nao_corta_em_50_linhas():
+    """LST-84 item 8: "valor orçado por mês em cada segmento" passa de 50 grupos e o LIMIT 50 cortava a tabela
+    enquanto o total somava tudo."""
+    from lastro.agents.construtores import LIMITE_LINHAS, Analista
+
+    sql = Analista._sql_heuristico(None, {}, "valor_orcado", ["segmento"], "ano_mes")
+    assert "LIMIT 50" not in sql and f"LIMIT {LIMITE_LINHAS}" in sql and LIMITE_LINHAS >= 1000

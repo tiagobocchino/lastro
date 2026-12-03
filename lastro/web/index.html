@@ -29,7 +29,7 @@ h1 { font: 700 28px/1.15 var(--f-disp); margin: 0 0 6px; text-wrap: balance } h2
 .item span:first-child { font-size: 14px; line-height: 1.35 }
 .status { font: 500 11px var(--f-dado); padding: 2px 8px; border-radius: 99px; justify-self: start; background: var(--linha); color: var(--tinta) }
 .status.grill { background: var(--ouro-f); color: var(--ouro-tx) } .status.em_revisao { background: var(--ouro-f); color: var(--ouro-tx) }
-.status.aprovada { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok) } .status.reprovada { background: color-mix(in srgb, var(--erro) 18%, transparent); color: var(--erro) }
+.status.aprovada { background: color-mix(in srgb, var(--ok) 10%, transparent); color: var(--ok) } .status.reprovada { background: color-mix(in srgb, var(--erro) 10%, transparent); color: var(--erro) }
 .bloco { background: var(--sup); border: 1px solid var(--linha); border-radius: 10px; padding: 18px; display: grid; gap: 14px; min-width: 0 }
 label { display: grid; gap: 6px; font-weight: 500 } label small { color: var(--quieta); font-weight: 400 }
 #emails { margin-bottom: 16px } .linha-check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400 } .linha-check input { width: 20px; height: 20px; margin: 2px 0 0; flex: none }
@@ -52,6 +52,8 @@ textarea { min-height: 84px; resize: vertical }
 th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--linha); white-space: nowrap } th { color: var(--quieta); font-weight: 600 }
 td.n { text-align: right; font: 14px var(--f-dado); font-variant-numeric: tabular-nums }
 .barra { height: 8px; background: var(--ouro); border-radius: 2px; min-width: 2px }
+/* LST-84: uma grade só para todas as linhas, senão a coluna do valor muda por linha e as barras perdem a proporção */
+.barras-perg { display: grid; grid-template-columns: minmax(80px, 30%) 1fr auto; gap: 6px 8px; align-items: center; font-size: 13px } .linha-perg { display: contents }
 .ok { color: var(--ok) } .erro { color: var(--erro) } .aviso { color: var(--aviso) }
 .chk td:first-child { font: 600 12px var(--f-dado) }
 .total { font: 700 34px var(--f-disp); font-variant-numeric: tabular-nums }
@@ -79,9 +81,9 @@ th { white-space: nowrap }
 @media (max-width: 480px) { header .quem .papel { display: none } header .linha-btn { flex-wrap: nowrap } header .quem { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 } }
 .ancoras { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 16px } .ancoras a { font: 12px var(--f-dado); color: var(--quieta); text-decoration: none; border: 1px solid var(--linha); border-radius: 99px; padding: 6px 12px; min-height: 32px } .ancoras a:hover { color: var(--tinta); border-color: var(--campo) }
 .selo-aud { margin: 4px 0 0 }
-details.dobra { margin-top: 8px } details.dobra > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 44px }
+details.dobra { margin-top: 0; border-top: 1px solid var(--linha) } details.dobra > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 0 }
 details.dobra > summary::-webkit-details-marker { display: none } details.dobra > summary::before { content: "+"; font: 500 18px var(--f-dado); color: var(--quieta); width: 14px }
-details.dobra[open] > summary::before { content: "−" } details.dobra > summary h2 { margin: 18px 0 10px }
+details.dobra[open] > summary::before { content: "−" } details.dobra > summary h2 { margin: 0 } details.dobra[open] > summary { margin-bottom: 10px }
 [id^="sec-"], details.dobra { scroll-margin-top: 16px }
 .esqueleto { background: linear-gradient(90deg, var(--sup) 0, var(--sup-2) 50%, var(--sup) 100%); background-size: 200% 100% }
 @media (prefers-reduced-motion: no-preference) { .esqueleto { animation: brilho 1.2s linear infinite } @keyframes brilho { to { background-position: -200% 0 } } }
@@ -134,13 +136,13 @@ a.cartao-mod:hover { border-color: var(--ouro); box-shadow: 0 2px 0 var(--ouro-f
 .lista-passos button:hover:not(:disabled) { border-color: var(--ouro) } .lista-passos button span { flex: 1 } .lista-passos .ic { color: var(--ouro-tx) }
 .lista-passos li.feito button { background: var(--sup-2); color: var(--quieta); cursor: default } .lista-passos li.feito .ic { color: var(--ok) } .lista-passos li.feito span { text-decoration: line-through }
 .atencao { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px }
-.atencao button { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; border: 1px solid var(--linha); border-radius: 10px; background: var(--sup); cursor: pointer; text-align: left; font-weight: 500 }
-.atencao button:hover { border-color: var(--ouro) } .atencao button > span:nth-child(2) { flex: 1 } .atencao .ir { color: var(--quieta) }
+.atencao li > button:first-child { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; border: 1px solid var(--linha); border-radius: 10px; background: var(--sup); cursor: pointer; text-align: left; font-weight: 500 }
+.atencao li > button:first-child:hover { border-color: var(--ouro) } .atencao li > button:first-child > span:nth-child(2) { flex: 1 } .atencao .ir { color: var(--quieta) }
 .atencao .ponto { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--ouro) } .aviso-aviso .ponto { background: var(--aviso) } .aviso-erro .ponto { background: var(--erro) }
 .tudo-em-dia { display: flex; align-items: center; gap: 10px; color: var(--ok); margin: 0 } .tudo-em-dia .ic { color: var(--ok) }
 .numeros-ini { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px }
 .numero-ini { display: grid; gap: 4px; align-content: start; background: var(--sup); border: 1px solid var(--linha); border-radius: 12px; padding: 18px; color: var(--tinta); text-decoration: none }
-.numero-ini:hover { border-color: var(--ouro) } .numero-ini b { font: 700 30px/1.15 var(--f-disp); font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+.numero-ini:hover { border-color: var(--ouro) } .numero-ini { container-type: inline-size } .numero-ini b { font: 700 clamp(18px, 10.5cqi, 30px)/1.15 var(--f-disp); font-variant-numeric: tabular-nums; white-space: nowrap }
 .numero-ini .pergunta { font-size: 14px; color: var(--tinta); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
 .vazio { display: flex; gap: 16px; align-items: flex-start; background: var(--sup); border: 1px dashed var(--campo); border-radius: 12px; padding: 20px } .vazio p { margin: 4px 0 12px } .vazio.pequeno { padding: 12px; border-style: dashed }
 .cartoes-mod.compacto { margin-top: 0 } .cartoes-mod.compacto .cartao-mod { min-height: 0; padding: 14px }
@@ -168,7 +170,7 @@ a.cartao-mod:hover { border-color: var(--ouro); box-shadow: 0 2px 0 var(--ouro-f
 .cota-crm { margin-top: -6px } .abas-crm { display: flex; gap: 4px; flex-wrap: wrap; background: var(--chao); padding: 4px; border-radius: 9px; margin: 8px 0 12px }
 .aba-crm { border: 0; background: none; padding: 8px 12px; min-height: 40px; border-radius: 6px; cursor: pointer; font-weight: 600; color: var(--quieta); font-family: inherit; font-size: 14px }
 .aba-crm[aria-current="page"] { background: var(--sup); color: var(--tinta) }
-.kanban { position: relative; contain: inline-size; width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 8px; max-width: 100%; overscroll-behavior-x: contain }
+.kanban { position: relative; contain: inline-size; width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(168px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 8px; max-width: 100%; overscroll-behavior-x: contain }
 .coluna-k { background: var(--chao); border-radius: 10px; padding: 10px; min-width: 0; display: grid; align-content: start; gap: 8px; border: 2px solid transparent }
 .coluna-k header { display: grid; gap: 2px } .coluna-k h2 { margin: 0; font-size: 15px } .coluna-k.alvo-k { border-color: var(--ouro) }
 .coluna-k.tipo-ganho h2 { color: var(--ok) } .coluna-k.tipo-perdido h2 { color: var(--erro) }

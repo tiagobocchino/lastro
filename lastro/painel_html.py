@@ -19,6 +19,8 @@ from typing import Any
 
 import duckdb
 
+from .rotulos import eh_moeda, legivel
+
 MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 LIMITE_CUBO = 15_000  # linhas do cubo embutido (~1 MB); acima disso os filtros saem e o painel fica fixo
 REAGREGAVEL = {"soma", "contagem", "media", "minimo", "maximo", "positivos", "razao"}  # "distintos" não se soma entre grupos
@@ -66,8 +68,10 @@ def rotulo_mtd(ultimo: str) -> str:
 
 
 def fmt(m: dict, v: Any) -> str:
-    """Razão sai em %, o resto como número."""
-    return _p1(v) if m.get("agregacao") == "razao" else _num(v)
+    """Razão sai em %, dinheiro com R$, o resto como número."""
+    if m.get("agregacao") == "razao":
+        return _p1(v)
+    return f"R$ {_num(v)}" if v is not None and eh_moeda(m) else _num(v)
 
 
 def _q(p: Path) -> str:
@@ -243,9 +247,17 @@ def contas(spec: dict, c: dict, escolha: dict[str, str] | None = None) -> dict:
     out["media"] = (out["total"] / out["registros"]) if m["agregacao"] == "soma" and out["registros"] else None
     out["comparacao"] = None
     if c["tempo"] and m["agregacao"] in REAGREGAVEL:
-        com_data = [r for r in linhas if r[ix["ano"]] is not None]
+        # o ano anterior precisa ficar fora do filtro de ano; mês depois do último dia com dado (data no futuro) não entra
+        sem_ano = [r for r in c["linhas"] if all(str(r[ix[f]]) == str(v) for f, v in escolha.items() if f != "ano" and v not in ("", None))]
+        lim = int(c["ultimo"][:4]) * 100 + int(c["ultimo"][5:7]) if c.get("ultimo") else None
+        com_data = [r for r in sem_ano if r[ix["ano"]] is not None and (lim is None or int(r[ix["ano"]]) * 100 + int(r[ix["mes"]]) <= lim)]
+        ano_f = escolha.get("ano")
+        if ano_f not in ("", None):
+            com_data = [r for r in com_data if int(r[ix["ano"]]) in (int(ano_f), int(ano_f) - 1)]
+            if not any(int(r[ix["ano"]]) == int(ano_f) for r in com_data):
+                com_data = []
         if com_data:
-            ano = int(max(r[ix["ano"]] for r in com_data))
+            ano = int(ano_f) if ano_f not in ("", None) else int(max(r[ix["ano"]] for r in com_data))
             mes = int(max(r[ix["mes"]] for r in com_data if int(r[ix["ano"]]) == ano))
             atual = _valor(m, [r for r in com_data if int(r[ix["ano"]]) == ano and int(r[ix["mes"]]) <= mes], ix, med)
             anterior = [r for r in com_data if int(r[ix["ano"]]) == ano - 1 and int(r[ix["mes"]]) <= mes]
@@ -280,7 +292,7 @@ def contas(spec: dict, c: dict, escolha: dict[str, str] | None = None) -> dict:
 # ---- HTML ------------------------------------------------------------------------------------------
 
 def _rot_filtro(f: str) -> str:
-    return {"ano": "Ano", "company": "Empresa"}.get(f, f.replace("_", " ").capitalize())
+    return {"ano": "Ano", "company": "Empresa"}.get(f, legivel(f, inicial=True))
 
 
 def _delta(var: float | None) -> str:
@@ -340,7 +352,7 @@ def _corpo(v: dict, d: Any, mv: dict) -> str:
     corpo = "".join(f"<tr><td>{_e(x[0])}</td><td class='n'>{fmt(mv, x[1])}</td>{f'<td class=n>{_p1(x[2])}</td>' if pct else ''}</tr>"
                     for x in linhas)
     rodape = f"<tfoot><tr><td>Total</td><td class='n'>{fmt(mv, d['total'])}</td><td class='n'>100%</td></tr></tfoot>" if pct else ""
-    return (f'<div class="rolar"><table><thead><tr><th>{_e(v["eixo"].replace("_", " "))}</th><th class="n">{_e(mv["nome"])}</th>'
+    return (f'<div class="rolar"><table><thead><tr><th>{_e(legivel(v["eixo"]))}</th><th class="n">{_e(mv["nome"])}</th>'
             f'{"<th class=n>% do total</th>" if pct else ""}</tr></thead><tbody>{corpo}</tbody>{rodape}</table></div>')
 
 
@@ -379,7 +391,7 @@ def html(spec: dict, gold: Path, origem: str, c: dict | None = None) -> str:
         f'<label>{_e(_rot_filtro(f))}<select data-f="{_e(f)}"><option value="">{"todos" if f == "ano" else "todas"}</option>'
         + "".join(f'<option value="{_e(x)}">{_e(int(x) if f == "ano" else x)}</option>' for x in c["valores"][f]) + "</select></label>"
         for f in c["filtros"])
-    dados = json.dumps({"spec": {"medidas": spec["medidas"], "visuais": spec["visuais"]}, "cubo": c}, ensure_ascii=False)
+    dados = json.dumps({"spec": {"medidas": [m | {"moeda": eh_moeda(m)} for m in spec["medidas"]], "visuais": spec["visuais"]}, "cubo": c}, ensure_ascii=False)
     dados = dados.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")  # nada fecha o <script>
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -399,14 +411,14 @@ h1 {{ font:700 26px/1.2 var(--f-disp); margin:0 0 4px; text-wrap:balance }} h2 {
 .filtros select {{ min-height:44px; min-width:150px; padding:0 12px; border-radius:8px; background:var(--sup); color:var(--tinta); border:1px solid var(--campo); font:15px var(--f-texto); text-transform:none; letter-spacing:0 }}
 .filtros button {{ min-height:44px; padding:0 14px; border-radius:8px; border:1px solid var(--campo); background:transparent; color:var(--tinta); font:600 14px var(--f-texto); cursor:pointer }}
 .cartoes {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap:12px; margin-bottom:12px }}
-.cartao {{ background:var(--sup); border:1px solid var(--linha); border-radius:10px; padding:14px 16px; display:grid; gap:4px; min-width:0 }}
+.cartao {{ background:var(--sup); border:1px solid var(--linha); border-radius:10px; padding:14px 16px; display:grid; gap:4px; min-width:0; container-type:inline-size }}
 .cartao .rot {{ font:500 11px var(--f-dado); text-transform:uppercase; letter-spacing:.08em; color:var(--quieta) }}
-.cartao b {{ font:700 28px/1.15 var(--f-disp); font-variant-numeric:tabular-nums; overflow-wrap:anywhere }}
+.cartao b {{ font:700 clamp(17px, 11cqi, 28px)/1.15 var(--f-disp); font-variant-numeric:tabular-nums; white-space:nowrap }}  /* LST-84: o número não quebra no meio */
 .sub {{ font-size:13px; margin:4px 0 0 }} .parcial {{ font:500 11px var(--f-dado); color:var(--quieta); text-transform:uppercase }} .ult {{ grid-column:1/-1 }} .delta {{ font:600 13px var(--f-dado) }} .delta.sobe {{ color:var(--ok) }} .delta.desce {{ color:var(--erro) }}
 .grade {{ display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); gap:12px }}
 .bloco.linha {{ order:-1 }} .c3 {{ grid-column:span 3 }} .c4 {{ grid-column:span 4 }} .c8 {{ grid-column:span 8 }} .c12 {{ grid-column:1/-1 }}
 .bloco {{ background:var(--sup); border:1px solid var(--linha); border-radius:10px; padding:16px; min-width:0 }}
-.kpi {{ font:700 30px var(--f-disp); font-variant-numeric:tabular-nums }}
+.kpi {{ font:700 clamp(18px, 2.1vw, 30px) var(--f-disp); font-variant-numeric:tabular-nums; white-space:nowrap }}
 .barras {{ display:grid; gap:7px }} .linha-b {{ display:grid; grid-template-columns:minmax(70px, 34%) 1fr auto; gap:8px; align-items:center; font-size:13px }}
 .linha-b span {{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap }} .linha-b i {{ height:10px; background:var(--ouro); border-radius:2px; min-width:2px }}
 .linha-b b {{ font:500 12px var(--f-dado); font-variant-numeric:tabular-nums; text-align:right }} .linha-b small {{ color:var(--quieta); font-weight:400 }}
@@ -420,7 +432,7 @@ th, td {{ text-align:left; padding:7px 10px; border-bottom:1px solid var(--linha
 .n {{ text-align:right; font-family:var(--f-dado); font-variant-numeric:tabular-nums }}
 tfoot td {{ font-weight:600; border-top:2px solid var(--tinta); border-bottom:0 }}
 @media (max-width: 900px) {{ .c3 {{ grid-column:span 6 }} .c4, .c8 {{ grid-column:1/-1 }} }}
-@media (max-width: 520px) {{ .c3 {{ grid-column:1/-1 }} .filtros select {{ min-width:0; width:100% }} .filtros label {{ flex:1 1 140px }} .cartao b {{ font-size:24px }} }}
+@media (max-width: 520px) {{ .c3 {{ grid-column:1/-1 }} .filtros select {{ min-width:0; width:100% }} .filtros label {{ flex:1 1 140px }} }}
 </style></head><body><main>
 <h1>{_e(spec['titulo'])}</h1>
 <p class="quieta">{_e(origem)}</p>
@@ -447,7 +459,7 @@ _SCRIPT = r"""
   const p1 = (f) => f == null ? "—" : (f * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%";
   const pct = (v) => v == null ? "—" : (v >= 0 ? "+" : "") + (v * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%";
   const med = Object.fromEntries(S.medidas.map((m) => [m.id, m]));
-  const fmt = (m, v) => m.agregacao === "razao" ? p1(v) : num(v);
+  const fmt = (m, v) => m.agregacao === "razao" ? p1(v) : m.moeda && v != null ? "R$ " + num(v) : num(v);
   const delta = (v) => v == null ? '<span class="delta">—</span>' : `<span class="delta ${v >= 0 ? "sobe" : "desce"}">${v >= 0 ? "▲ " : "▼ "}${pct(v)}</span>`;
   function valor(m, L) {
     const s = (k) => L.reduce((a, r) => a + (r[ix[m.id + k]] || 0), 0), a = m.agregacao;
@@ -491,9 +503,12 @@ _SCRIPT = r"""
     if (m.agregacao === "soma") vals.push(regs ? num(total / regs) : "—");
     let sub = null;
     if (C.tempo && REAG.has(m.agregacao)) {
-      const T = L.filter((r) => r[ix.ano] != null);
+      // o ano anterior fica fora do filtro de ano; mês depois do último dia com dado (data no futuro) não entra
+      const anoF = esc_.ano ?? "", lim = C.ultimo ? +C.ultimo.slice(0, 4) * 100 + +C.ultimo.slice(5, 7) : Infinity;
+      let T = C.linhas.filter((r) => r[ix.ano] != null && r[ix.ano] * 100 + r[ix.mes] <= lim && Object.entries(esc_).every(([f, v]) => f === "ano" || v === "" || String(r[ix[f]]) === v));
+      if (anoF !== "") { T = T.filter((r) => r[ix.ano] === +anoF || r[ix.ano] === +anoF - 1); if (!T.some((r) => r[ix.ano] === +anoF)) T = []; }
       if (T.length) {
-        const ano = Math.max(...T.map((r) => r[ix.ano])), mes = Math.max(...T.filter((r) => r[ix.ano] === ano).map((r) => r[ix.mes]));
+        const ano = anoF !== "" ? +anoF : Math.max(...T.map((r) => r[ix.ano])), mes = Math.max(...T.filter((r) => r[ix.ano] === ano).map((r) => r[ix.mes]));
         const atual = valor(m, T.filter((r) => r[ix.ano] === ano && r[ix.mes] <= mes));
         const ant = T.filter((r) => r[ix.ano] === ano - 1 && r[ix.mes] <= mes), base = ant.length ? valor(m, ant) : null;
         const v = atual != null && base ? atual / base - 1 : null;
