@@ -1,0 +1,302 @@
+{
+ "titulo": "LST-83 · Landing nova do Lastro (2ª versão, referências do Tiago)",
+ "subtitulo": "site/index.html de 320 a 1440 px, abas dos módulos e demonstração de ponta a ponta",
+ "autoria": "Claude (QA com Playwright e axe) · para revisão do Tiago",
+ "data": "3 de dezembro de 2026",
+ "resumo": [
+  "A 2ª versão segue as referências escolhidas pelo Tiago, nesta ordem: Webstacks, ProductLed, SaaSFrame e Ceros. A página ficou toda escura, com títulos grandes em dois tons e o ponto final em ouro. A abertura é centralizada, com a tela real e os balões de prova. Na sequência: três dores, quatro etapas com mini esquema, módulos em abas segmentadas, uma segunda-feira com o Lastro, a auditoria mostrada como documento e três cartões de número com barras. Por fim: grade do que vem junto, sistemas, teste com a planilha, três jeitos de começar, quem está por trás, perguntas, um cartão de contato e o rodapé com a marca grande.",
+  "QA com Playwright: 23/23 itens passaram, mais 43 testes do site. Sem rolagem lateral de 320 a 1440 px, axe WCAG 2.1 AA sem violações, console limpo, abas pelo teclado e demonstração de ponta a ponta.",
+  "Telas reais do portal numa base de vitrine com dados fictícios, sem retoque. Os números dos cartões (R$ 181 mil, 2 de 5, 15 checagens) vêm da demonstração."
+ ],
+ "limites": "Rodou no servidor local da vitrine (porta 8002), não em produção: a branch LST-83 só vai ao ar com o merge na main. Lighthouse não foi medido. O Ceros anima o conteúdo durante a rolagem, e a captura dele mostra só a abertura e o fim. “Três jeitos de começar” não mostra preço: o valor do piloto e da rotina depende de decisão do Tiago.",
+ "fontes": [
+  [
+   "Roteiro docs/testes/LST-83/qa.cjs",
+   "Larguras 320 a 1440, axe, console, imagens, reveal, abas pelo teclado, demo."
+  ],
+  [
+   "Resultado docs/testes/LST-83/resultado.json",
+   "Os 23 itens com o obtido."
+  ],
+  [
+   "docs/ux/referencias-landing-dez.md",
+   "Padrões de referência (Linear, Metabase, tours por abas, grade bento) e o que não copiamos."
+  ],
+  [
+   "docs/testes/LST-83/semear_vitrine.py e capturar_vitrine.js",
+   "Base de vitrine e capturas das telas."
+  ]
+ ],
+ "escopo": "site/index.html e site/img/modulos na branch LST-83; servidor local com LASTRO_DEMO=1.",
+ "testes": [
+  {
+   "id": "L83-320-rol",
+   "cenario": "Sem rolagem lateral em 320 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0",
+   "evidencia": [],
+   "vinculo": "Rolagem lateral"
+  },
+  {
+   "id": "L83-320-axe",
+   "cenario": "axe WCAG 2.1 AA em 320 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "Acessibilidade (axe)"
+  },
+  {
+   "id": "L83-320-img",
+   "cenario": "Imagens e reveal em 320 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "Imagens, reveal e h1"
+  },
+  {
+   "id": "L83-320-con",
+   "cenario": "Console limpo em 320 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "Console"
+  },
+  {
+   "id": "L83-375-rol",
+   "cenario": "Sem rolagem lateral em 375 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0",
+   "evidencia": [
+    "capturas/pagina-375.png"
+   ],
+   "vinculo": "Rolagem lateral"
+  },
+  {
+   "id": "L83-375-axe",
+   "cenario": "axe WCAG 2.1 AA em 375 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "Acessibilidade (axe)"
+  },
+  {
+   "id": "L83-375-img",
+   "cenario": "Imagens e reveal em 375 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "Imagens, reveal e h1"
+  },
+  {
+   "id": "L83-375-con",
+   "cenario": "Console limpo em 375 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "Console"
+  },
+  {
+   "id": "L83-375-abas",
+   "cenario": "Abas dos módulos pelo teclado em 375 px",
+   "situacao": "passou",
+   "resultado": "painéis na ordem: mod-inicio → mod-indicadores → mod-analises → mod-crm → mod-tarefas → mod-financeiro; depois do último, o foco volta a aba-inicio",
+   "evidencia": [
+    "capturas/modulos-crm-375.png"
+   ],
+   "vinculo": "Abas pelo teclado"
+  },
+  {
+   "id": "L83-768-rol",
+   "cenario": "Sem rolagem lateral em 768 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0",
+   "evidencia": [],
+   "vinculo": "Rolagem lateral"
+  },
+  {
+   "id": "L83-768-axe",
+   "cenario": "axe WCAG 2.1 AA em 768 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "Acessibilidade (axe)"
+  },
+  {
+   "id": "L83-768-img",
+   "cenario": "Imagens e reveal em 768 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "Imagens, reveal e h1"
+  },
+  {
+   "id": "L83-768-con",
+   "cenario": "Console limpo em 768 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "Console"
+  },
+  {
+   "id": "L83-1024-rol",
+   "cenario": "Sem rolagem lateral em 1024 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0",
+   "evidencia": [],
+   "vinculo": "Rolagem lateral"
+  },
+  {
+   "id": "L83-1024-axe",
+   "cenario": "axe WCAG 2.1 AA em 1024 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "Acessibilidade (axe)"
+  },
+  {
+   "id": "L83-1024-img",
+   "cenario": "Imagens e reveal em 1024 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "Imagens, reveal e h1"
+  },
+  {
+   "id": "L83-1024-con",
+   "cenario": "Console limpo em 1024 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "Console"
+  },
+  {
+   "id": "L83-1440-rol",
+   "cenario": "Sem rolagem lateral em 1440 px",
+   "situacao": "passou",
+   "resultado": "scrollWidth − largura = 0",
+   "evidencia": [
+    "capturas/pagina-1440.png"
+   ],
+   "vinculo": "Rolagem lateral"
+  },
+  {
+   "id": "L83-1440-axe",
+   "cenario": "axe WCAG 2.1 AA em 1440 px",
+   "situacao": "passou",
+   "resultado": "nenhuma violação",
+   "evidencia": [],
+   "vinculo": "Acessibilidade (axe)"
+  },
+  {
+   "id": "L83-1440-img",
+   "cenario": "Imagens e reveal em 1440 px",
+   "situacao": "passou",
+   "resultado": "quebradas: 0; blocos invisíveis depois de rolar: 0; h1: 1",
+   "evidencia": [],
+   "vinculo": "Imagens, reveal e h1"
+  },
+  {
+   "id": "L83-1440-con",
+   "cenario": "Console limpo em 1440 px",
+   "situacao": "passou",
+   "resultado": "sem erros",
+   "evidencia": [],
+   "vinculo": "Console"
+  },
+  {
+   "id": "L83-1440-abas",
+   "cenario": "Abas dos módulos pelo teclado em 1440 px",
+   "situacao": "passou",
+   "resultado": "painéis na ordem: mod-inicio → mod-indicadores → mod-analises → mod-crm → mod-tarefas → mod-financeiro; depois do último, o foco volta a aba-inicio",
+   "evidencia": [
+    "capturas/modulos-crm-1440.png"
+   ],
+   "vinculo": "Abas pelo teclado"
+  },
+  {
+   "id": "L83-demo",
+   "cenario": "Demonstração: aceite obrigatório, planilha de exemplo, perguntas e painel",
+   "situacao": "passou",
+   "resultado": "sem aceite: \"Marque a caixa de aceite para continuar.\"; chegou a: fim",
+   "evidencia": [
+    "capturas/demo-perguntas.png",
+    "capturas/demo-painel.png"
+   ],
+   "vinculo": "Demonstração"
+  },
+  {
+   "id": "L83-pytest",
+   "cenario": "Testes do site (tests/test_demo.py, tests/test_infra.py): título, descrição, canonical, og, FAQ igual ao JSON-LD, ids da demo, um h1, “apagamos tudo”",
+   "situacao": "passou",
+   "resultado": "43 testes passaram.",
+   "evidencia": [],
+   "vinculo": "SEO e contrato da demo"
+  },
+  {
+   "id": "L83-olho",
+   "cenario": "Revisão visual das capturas em 375 e 1440 px",
+   "situacao": "passou",
+   "resultado": "Três correções na revisão: o brilho atrás da tela da abertura passava da largura e criava rolagem lateral de 1 a 28 px (trazido para dentro); a grade de sistemas deixava uma célula vazia cinza (linhas por célula); o título “sem pagar à parte” prometia preço ainda não decidido (trocado por “Vem junto em todo número”).",
+   "evidencia": [
+    "capturas/abertura-1440.png",
+    "capturas/abertura-375.png"
+   ],
+   "vinculo": "Visual"
+  },
+  {
+   "id": "L83-ref",
+   "cenario": "Fidelidade às referências escolhidas (Webstacks, ProductLed, SaaSFrame, Ceros)",
+   "situacao": "passou",
+   "resultado": "Páginas abertas e capturadas com Playwright em 1440 px; padrão a padrão em docs/ux/referencias-landing-dez.md. Copiados padrões, não texto, marca nem imagem.",
+   "evidencia": [
+    "referencias/webstacks.jpg",
+    "referencias/productled.jpg"
+   ],
+   "vinculo": "Referências"
+  }
+ ],
+ "nao_aprovacao": [
+  "Os bugs de tela vistos nas capturas (Início no desktop, cedilha em “Valor orcado”, números quebrando no dashboard) estão no portal, não na landing; viraram card próprio.",
+  "Os filtros do painel da demonstração continuam sem responder até o LST-82."
+ ],
+ "sugestoes": [
+  {
+   "id": "L83-S1",
+   "titulo": "Trocar a abertura pela tela Início",
+   "texto": "Depois do card de bugs de tela, recapturar o Início no desktop e usá-lo na abertura: é a tela que o dono vê primeiro."
+  },
+  {
+   "id": "L83-S2",
+   "titulo": "Preço ou plano grátis",
+   "texto": "A página não fala de preço; depende da sua decisão."
+  },
+  {
+   "id": "L83-S3",
+   "titulo": "Preço nos três jeitos de começar",
+   "texto": "Hoje os cartões dizem “grátis”, “por escrito” e “combinado no piloto”. Com o preço decidido, o cartão vira igual ao da ProductLed, com valor."
+  }
+ ],
+ "mais_testes": [
+  {
+   "id": "L83-MT1",
+   "titulo": "Lighthouse em produção",
+   "texto": "Depois do deploy, medir desempenho e SEO (meta > 90)."
+  },
+  {
+   "id": "L83-MT2",
+   "titulo": "Demo em produção",
+   "texto": "Rodar o mesmo roteiro com QA_URL apontando para o site no ar."
+  }
+ ],
+ "decisoes": [
+  [
+   "Tiago",
+   "Aval para o merge da LST-83 na main (deploy)."
+  ],
+  [
+   "Tiago",
+   "Mostrar ou não preço/plano grátis na página."
+  ]
+ ],
+ "encaminhamento": "Tiago, refiz a landing seguindo as suas quatro referências, na ordem que você deu: página escura e enxuta como a Webstacks, com a narrativa da ProductLed (dores, etapas, documento por dentro, cartões de número e três jeitos de começar), as abas segmentadas da SaaSFrame e os botões em pílula do Ceros. Passou em todos os 23 itens de QA. Está na branch LST-83, fora do ar, esperando o seu aval para o deploy."
+}
