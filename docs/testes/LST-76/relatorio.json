@@ -1,0 +1,119 @@
+{
+ "titulo": "LST-76 · Limite de tentativas de login",
+ "subtitulo": "SEG-03 do LST-73: força bruta na senha não tinha freio",
+ "autoria": "Claude (testes automáticos e QA com Playwright e axe) · para revisão do Tiago",
+ "data": "3 de dezembro de 2026",
+ "resumo": [
+  "No teste do LST-73, 30 senhas erradas seguidas davam 401 e a certa entrava logo depois: nada freava um ataque de força bruta.",
+  "Agora 5 erros no mesmo e-mail (ou 20 no mesmo IP) em 15 minutos barram o login com 429 e Retry-After, mesmo com a senha certa. A espera começa em 60 s e dobra a cada novo erro até 15 min. Acertar a senha zera a conta do e-mail.",
+  "A tentativa barrada fica no rastro da empresa dona do e-mail (login_barrado, com IP e espera), e a tela de login diz quanto tempo esperar."
+ ],
+ "limites": "O contador fica na memória do processo: vale para uma instância (o Render roda uma). Reiniciar o servidor zera as contas; com mais de uma instância, cada uma conta à parte. O IP vem do primeiro X-Forwarded-For, que pode ser forjado; o limite por e-mail segura mesmo assim, e a leitura certa do IP é do LST-82. Rodou no servidor local da vitrine, não em produção.",
+ "fontes": [
+  [
+   "lastro/limite_login.py",
+   "Contador de falhas por e-mail e por IP com janela e espera crescente."
+  ],
+  [
+   "tests/test_seguranca.py",
+   "Testes de e-mail e de IP com relógio injetado."
+  ],
+  [
+   "docs/testes/LST-76/qa_login.cjs",
+   "QA no portal (375 e 1440 px, axe, API e rastro)."
+  ]
+ ],
+ "escopo": "lastro/limite_login.py, rota /api/login (lastro/api.py), tenant_do_email nos dois bancos, mensagem do 429 em lastro/web/app.js, na branch LST-76.",
+ "testes": [
+  {
+   "id": "L76-U1",
+   "cenario": "Teste automático: 5 erros por e-mail barram até a senha certa, espera dobra, acerto zera, evento no rastro",
+   "situacao": "passou",
+   "resultado": "tests/test_seguranca.py::test_login_limite_por_email_com_espera_crescente (relógio injetado: 60 s, depois 120 s).",
+   "evidencia": [],
+   "vinculo": "LST-76"
+  },
+  {
+   "id": "L76-U2",
+   "cenario": "Teste automático: 20 erros de um IP barram outras contas desse IP",
+   "situacao": "passou",
+   "resultado": "tests/test_seguranca.py::test_login_limite_por_ip.",
+   "evidencia": [],
+   "vinculo": "LST-76"
+  },
+  {
+   "id": "L76-U3",
+   "cenario": "Suíte completa sem regressão",
+   "situacao": "passou",
+   "resultado": "uv run pytest -q: 510 passaram, 59 pulados (Postgres sem URL).",
+   "evidencia": [],
+   "vinculo": "LST-76"
+  },
+  {
+   "id": "L76-tela-375",
+   "cenario": "375 px: 5 senhas erradas de rui@demo.lastro, depois a certa: a tela avisa a espera e não entra",
+   "situacao": "passou",
+   "resultado": "5 erros: \"E-mail ou senha não conferem. Confira e tente de novo.\"; com a senha certa: \"Muitas tentativas erradas. Por segurança, espere 60 segundos e tente de novo.\"; entrou: false; rolagem 0; axe: 0; console: limpo",
+   "evidencia": [
+    "capturas/login-barrado-375.png"
+   ],
+   "vinculo": "LST-76"
+  },
+  {
+   "id": "L76-tela-1440",
+   "cenario": "1440 px: 5 senhas erradas de ana@demo.lastro, depois a certa: a tela avisa a espera e não entra",
+   "situacao": "passou",
+   "resultado": "5 erros: \"E-mail ou senha não conferem. Confira e tente de novo.\"; com a senha certa: \"Muitas tentativas erradas. Por segurança, espere 60 segundos e tente de novo.\"; entrou: false; rolagem 0; axe: 0; console: limpo",
+   "evidencia": [
+    "capturas/login-barrado-1440.png"
+   ],
+   "vinculo": "LST-76"
+  },
+  {
+   "id": "L76-outra-conta",
+   "cenario": "Outra conta no mesmo IP entra normalmente",
+   "situacao": "passou",
+   "resultado": "admin@demo.lastro: 200",
+   "evidencia": [],
+   "vinculo": "LST-76"
+  },
+  {
+   "id": "L76-retry-after",
+   "cenario": "A API responde 429 com Retry-After",
+   "situacao": "passou",
+   "resultado": "status 429; Retry-After 59; detail \"muitas tentativas; tente de novo em 59 s\"",
+   "evidencia": [],
+   "vinculo": "LST-76"
+  },
+  {
+   "id": "L76-rastro",
+   "cenario": "A tentativa barrada fica no rastro da empresa (login_barrado)",
+   "situacao": "passou",
+   "resultado": "3 eventos login_barrado (rui e ana)",
+   "evidencia": [],
+   "vinculo": "LST-76"
+  }
+ ],
+ "nao_aprovacao": [],
+ "sugestoes": [
+  {
+   "id": "S1",
+   "titulo": "Contador compartilhado se houver mais instâncias",
+   "texto": "Se o Render passar a rodar mais de uma instância, levar o contador para o banco (tabela de tentativas) ou Redis."
+  }
+ ],
+ "mais_testes": [
+  {
+   "id": "M1",
+   "titulo": "Conferir em produção depois do deploy",
+   "texto": "Repetir L76-retry-after contra o Render com uma conta de teste."
+  }
+ ],
+ "decisoes": [
+  [
+   "Tiago",
+   "Aval para o merge na main (deploy no Render), junto com a marca do rodapé menor (branch LST-84)."
+  ]
+ ],
+ "encaminhamento": "Card em revisão. Pronto para o merge na main assim que o Tiago der o aval."
+}

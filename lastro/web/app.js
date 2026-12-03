@@ -53,7 +53,9 @@ async function telaLogin(msg = "") {
       guardar();
       sessao.trocar_senha ? telaTrocaObrigatoria() : telaPrincipal();
     } catch (err) {
-      $("#msg").textContent = /inválid/.test(err.message) ? "E-mail ou senha não conferem. Confira e tente de novo." : err.message;
+      const espera = /muitas tentativas.*?(\d+) s/.exec(err.message);  // LST-76: 429 com a espera em segundos
+      $("#msg").textContent = /inválid/.test(err.message) ? "E-mail ou senha não conferem. Confira e tente de novo."
+        : espera ? `Muitas tentativas erradas. Por segurança, espere ${+espera[1] >= 120 ? Math.ceil(espera[1] / 60) + " minutos" : espera[1] + " segundos"} e tente de novo.` : err.message;
       b.disabled = false; b.textContent = "entrar"; $("#senha").select();
     }
   };

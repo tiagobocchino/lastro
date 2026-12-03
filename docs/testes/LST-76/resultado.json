@@ -1,0 +1,47 @@
+{
+ "url": "http://127.0.0.1:8002",
+ "quando": "2026-12-03T15:26:49.932Z",
+ "passou": 5,
+ "total": 5,
+ "testes": [
+  {
+   "id": "L76-tela-375",
+   "cenario": "375 px: 5 senhas erradas de rui@demo.lastro, depois a certa: a tela avisa a espera e não entra",
+   "situacao": "passou",
+   "resultado": "5 erros: \"E-mail ou senha não conferem. Confira e tente de novo.\"; com a senha certa: \"Muitas tentativas erradas. Por segurança, espere 60 segundos e tente de novo.\"; entrou: false; rolagem 0; axe: 0; console: limpo",
+   "evidencia": [
+    "capturas/login-barrado-375.png"
+   ]
+  },
+  {
+   "id": "L76-tela-1440",
+   "cenario": "1440 px: 5 senhas erradas de ana@demo.lastro, depois a certa: a tela avisa a espera e não entra",
+   "situacao": "passou",
+   "resultado": "5 erros: \"E-mail ou senha não conferem. Confira e tente de novo.\"; com a senha certa: \"Muitas tentativas erradas. Por segurança, espere 60 segundos e tente de novo.\"; entrou: false; rolagem 0; axe: 0; console: limpo",
+   "evidencia": [
+    "capturas/login-barrado-1440.png"
+   ]
+  },
+  {
+   "id": "L76-outra-conta",
+   "cenario": "Outra conta no mesmo IP entra normalmente",
+   "situacao": "passou",
+   "resultado": "admin@demo.lastro: 200",
+   "evidencia": []
+  },
+  {
+   "id": "L76-retry-after",
+   "cenario": "A API responde 429 com Retry-After",
+   "situacao": "passou",
+   "resultado": "status 429; Retry-After 59; detail \"muitas tentativas; tente de novo em 59 s\"",
+   "evidencia": []
+  },
+  {
+   "id": "L76-rastro",
+   "cenario": "A tentativa barrada fica no rastro da empresa (login_barrado)",
+   "situacao": "passou",
+   "resultado": "3 eventos login_barrado (rui e ana)",
+   "evidencia": []
+  }
+ ]
+}
