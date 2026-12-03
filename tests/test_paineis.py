@@ -55,11 +55,11 @@ def test_mudancas_validas_preservam_o_que_existe(demanda):
     cat = paineis.catalogo(gold, d["resultado"]["modelo"])
     spec = paineis.inicial(d, gold)
     s2, frase = paineis.mudar(spec, paineis.interpretar("nova medida média de valor orçado", spec, cat), cat)
-    assert s2["versao"] == 2 and s2["medidas"][-1] == {"id": "valor_orcado_media", "nome": "Média de valor orcado", "coluna": "valor_orcado", "agregacao": "media"}
+    assert s2["versao"] == 2 and s2["medidas"][-1] == {"id": "valor_orcado_media", "nome": "Média de valor orçado", "coluna": "valor_orcado", "agregacao": "media"}
     assert "média" not in frase or "valor_orcado" in frase
     s3, _ = paineis.mudar(s2, paineis.interpretar("Adicione um gráfico de barras de valor orçado média por estado", s2, cat), cat)
     novo = s3["visuais"][-1]
-    assert novo == {"id": "v5", "tipo": "barras", "medida": "valor_orcado_media", "eixo": "estado", "titulo": "Média de valor orcado por estado"}
+    assert novo == {"id": "v5", "tipo": "barras", "medida": "valor_orcado_media", "eixo": "estado", "titulo": "Média de valor orçado por estado"}
     assert s3["visuais"][:4] == spec["visuais"]  # ids e visuais antigos intactos
     s4, _ = paineis.mudar(s3, paineis.interpretar("remova o v3", s3, cat), cat)
     assert [v["id"] for v in s4["visuais"]] == ["v1", "v2", "v4", "v5"]
@@ -362,9 +362,9 @@ def test_pedidos_reais_dos_testadores_ao_designer(demanda):
         spec, frase = paineis.mudar(spec, paineis.interpretar(pedido, spec, cat), cat)
         return frase
 
-    assert "Soma de valor orcado" in aplica("nova medida de valor orçado")  # sem agregação: soma
+    assert "Soma de valor orçado" in aplica("nova medida de valor orçado")  # sem agregação: soma
     frase = aplica("adicione um gráfico de média de valor orçado")  # sem tipo nem eixo: cartão, criando a medida junto
-    assert "kpi" in frase and "medida 'Média de valor orcado'" in frase
+    assert "kpi" in frase and "medida 'Média de valor orçado'" in frase
     assert "barras" in aplica("adicione um gráfico de barras de media de valor orçado por vendedor")
     with pytest.raises(paineis.PedidoInvalido, match="já existe no painel"):  # o clique duplo não duplica mais
         aplica("adicione um gráfico de barras de media de valor orçado por vendedor")

@@ -165,7 +165,7 @@ async function telaInicio() {
         : `<p class="tudo-em-dia">${icone("check")}Tudo em dia. Nada pendente para você agora.</p>`}</section>`;
   const numeros = `<section aria-labelledby="t-numeros"><h2 id="t-numeros">Seus números</h2>
       ${d.numeros.length ? `<div class="numeros-ini">${d.numeros.map((n) => `<a class="numero-ini" href="#analises" data-ir="analises" data-alvo="${n.id}">
-          <span class="rot">${esc(n.medida)}</span><b>${num(n.valor)}</b><span class="pergunta">${esc(n.pergunta)}</span><small class="quem">${n.revisor ? `conferido por ${esc(n.revisor)}` : "aprovado"}</small></a>`).join("")}</div>`
+          <span class="rot">${esc(n.medida)}</span><b>${n.moeda ? "R$ " : ""}${num(n.valor)}</b><span class="pergunta">${esc(n.pergunta)}</span><small class="quem">${n.revisor ? `conferido por ${esc(n.revisor)}` : "aprovado"}</small></a>`).join("")}</div>`
         : `<div class="vazio">${icone("grafico", "ic-g")}<div><b>Os números das suas análises aprovadas aparecem aqui.</b><p class="quem">Faça uma pergunta sobre os seus dados; depois da conferência e da aprovação, o número fica nesta tela.</p>
           ${pode("analises", "criar") ? `<button class="btn" data-ir="analises">${icone("mais")}fazer uma análise</button>` : ""}</div></div>`}</section>`;
   $("#cockpit").removeAttribute("aria-busy");

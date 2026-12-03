@@ -41,3 +41,19 @@ def _acento(m: re.Match[str]) -> str:
 def legivel(coluna: str, inicial: bool = False) -> str:
     t = _PALAVRA.sub(_acento, coluna.replace("_", " ").strip())
     return t[:1].upper() + t[1:] if inicial else t
+
+
+_DINHEIRO = re.compile(r"(^|_)(valor|valores|preco|precos|receita|receitas|faturamento|faturado|custo|custos|ticket|saldo|"
+                       r"montante|comissao|comissoes|desconto|frete|salario|pagamento|pagamentos|recebimento|vendido|orcado|"
+                       r"despesa|despesas|lucro|margem_bruta|reais|brl)(_|$)")
+_NAO_DINHEIRO = re.compile(r"(^|_)(qtd|quantidade|quant|percentual|pct|perc|taxa|indice|numero|num|id|codigo|dias|prazo)(_|$)")
+
+
+def eh_moeda(medida: dict) -> bool:
+    """Medida em reais: formato declarado, ou soma/média/mín./máx. de coluna com nome de dinheiro (não contagem nem razão)."""
+    if medida.get("formato"):
+        return medida["formato"] == "moeda"
+    if medida.get("agregacao") not in (None, "soma", "media", "minimo", "maximo"):
+        return False
+    col = (medida.get("coluna") or "").lower()
+    return bool(_DINHEIRO.search(col)) and not _NAO_DINHEIRO.search(col)

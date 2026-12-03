@@ -19,7 +19,7 @@ from typing import Any
 
 import duckdb
 
-from .rotulos import legivel
+from .rotulos import eh_moeda, legivel
 
 MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 LIMITE_CUBO = 15_000  # linhas do cubo embutido (~1 MB); acima disso os filtros saem e o painel fica fixo
@@ -68,8 +68,10 @@ def rotulo_mtd(ultimo: str) -> str:
 
 
 def fmt(m: dict, v: Any) -> str:
-    """Razão sai em %, o resto como número."""
-    return _p1(v) if m.get("agregacao") == "razao" else _num(v)
+    """Razão sai em %, dinheiro com R$, o resto como número."""
+    if m.get("agregacao") == "razao":
+        return _p1(v)
+    return f"R$ {_num(v)}" if v is not None and eh_moeda(m) else _num(v)
 
 
 def _q(p: Path) -> str:
@@ -381,7 +383,7 @@ def html(spec: dict, gold: Path, origem: str, c: dict | None = None) -> str:
         f'<label>{_e(_rot_filtro(f))}<select data-f="{_e(f)}"><option value="">{"todos" if f == "ano" else "todas"}</option>'
         + "".join(f'<option value="{_e(x)}">{_e(int(x) if f == "ano" else x)}</option>' for x in c["valores"][f]) + "</select></label>"
         for f in c["filtros"])
-    dados = json.dumps({"spec": {"medidas": spec["medidas"], "visuais": spec["visuais"]}, "cubo": c}, ensure_ascii=False)
+    dados = json.dumps({"spec": {"medidas": [m | {"moeda": eh_moeda(m)} for m in spec["medidas"]], "visuais": spec["visuais"]}, "cubo": c}, ensure_ascii=False)
     dados = dados.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")  # nada fecha o <script>
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -408,7 +410,7 @@ h1 {{ font:700 26px/1.2 var(--f-disp); margin:0 0 4px; text-wrap:balance }} h2 {
 .grade {{ display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); gap:12px }}
 .bloco.linha {{ order:-1 }} .c3 {{ grid-column:span 3 }} .c4 {{ grid-column:span 4 }} .c8 {{ grid-column:span 8 }} .c12 {{ grid-column:1/-1 }}
 .bloco {{ background:var(--sup); border:1px solid var(--linha); border-radius:10px; padding:16px; min-width:0 }}
-.kpi {{ font:700 30px var(--f-disp); font-variant-numeric:tabular-nums }}
+.kpi {{ font:700 clamp(18px, 2.1vw, 30px) var(--f-disp); font-variant-numeric:tabular-nums; white-space:nowrap }}
 .barras {{ display:grid; gap:7px }} .linha-b {{ display:grid; grid-template-columns:minmax(70px, 34%) 1fr auto; gap:8px; align-items:center; font-size:13px }}
 .linha-b span {{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap }} .linha-b i {{ height:10px; background:var(--ouro); border-radius:2px; min-width:2px }}
 .linha-b b {{ font:500 12px var(--f-dado); font-variant-numeric:tabular-nums; text-align:right }} .linha-b small {{ color:var(--quieta); font-weight:400 }}
@@ -449,7 +451,7 @@ _SCRIPT = r"""
   const p1 = (f) => f == null ? "—" : (f * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%";
   const pct = (v) => v == null ? "—" : (v >= 0 ? "+" : "") + (v * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%";
   const med = Object.fromEntries(S.medidas.map((m) => [m.id, m]));
-  const fmt = (m, v) => m.agregacao === "razao" ? p1(v) : num(v);
+  const fmt = (m, v) => m.agregacao === "razao" ? p1(v) : m.moeda && v != null ? "R$ " + num(v) : num(v);
   const delta = (v) => v == null ? '<span class="delta">—</span>' : `<span class="delta ${v >= 0 ? "sobe" : "desce"}">${v >= 0 ? "▲ " : "▼ "}${pct(v)}</span>`;
   function valor(m, L) {
     const s = (k) => L.reduce((a, r) => a + (r[ix[m.id + k]] || 0), 0), a = m.agregacao;

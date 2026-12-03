@@ -31,6 +31,8 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from .rotulos import eh_moeda
+
 log = logging.getLogger("lastro.emails")
 
 FUSO = ZoneInfo("America/Sao_Paulo")
@@ -112,10 +114,11 @@ def formatar(valor: float | None, ind: dict) -> str:
     med = ind.get("medida") or {}
     if med.get("agregacao") == "razao" or med.get("formato") == "pct":
         return f"{valor * 100:.1f}%".replace(".", ",")
-    texto = f"{valor:,.2f}" if med.get("formato") == "moeda" or abs(valor) < 1000 else f"{valor:,.0f}"
+    moeda = eh_moeda(med)
+    texto = f"{valor:,.2f}" if moeda or abs(valor) < 1000 else f"{valor:,.0f}"
     texto = texto.replace(",", "_").replace(".", ",").replace("_", ".")
     texto = texto.removesuffix(",00")
-    return f"R$ {texto}" if med.get("formato") == "moeda" else texto
+    return f"R$ {texto}" if moeda else texto
 
 
 def linha_indicador(ind: dict, snap: dict | None) -> dict[str, str]:

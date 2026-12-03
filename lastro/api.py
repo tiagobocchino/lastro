@@ -33,6 +33,7 @@ from .conectores import EXTENSOES
 from .config import carregar
 from .espelho import abrir_espelho
 from .politica import PermissaoNegada
+from .rotulos import eh_moeda
 from .saas import oauth
 from .servico import Plataforma
 from .somente_leitura import EscritaBloqueada
@@ -298,7 +299,7 @@ def _indicador_publico(p: Plataforma, ind: dict) -> dict:
     med = ind["medida"]
     return {"id": ind["id"], "nome": ind["nome"], "demanda_id": ind["demanda_id"], "origem": ind.get("origem") or "analise",
             "fonte_id": ind.get("fonte_id"), "periodo": ind["periodo"], "meta": ind["meta"], "sentido": ind["sentido"], "medida": med.get("nome"),
-            "razao": med.get("agregacao") == "razao" or med.get("formato") == "pct", "moeda": med.get("formato") == "moeda", "atual": atual, "historico": [h["valor"] for h in hist]}
+            "razao": med.get("agregacao") == "razao" or med.get("formato") == "pct", "moeda": eh_moeda(med), "atual": atual, "historico": [h["valor"] for h in hist]}
 
 
 @app.get("/api/indicadores")

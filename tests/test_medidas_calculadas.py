@@ -183,7 +183,7 @@ def test_power_bi_tem_a_mesma_regra_em_dax(carteira):
         spec, _ = _aplica(spec, cat, pedido)
     arqs = paineis.projeto_powerbi(spec, gold, {"via": "https", "api": "https://lastro.exemplo/"})
     tmdl = next(v for k, v in arqs.items() if k.endswith(f"d{d['id']}_fato.tmdl"))
-    assert "DIVIDE([Valor vendido], [Valor orcado])" in tmdl and "formatString: 0.0%" in tmdl
+    assert "DIVIDE([Valor vendido], [Valor orçado])" in tmdl and "formatString: 0.0%" in tmdl
     assert f"CALCULATE(COUNTROWS(d{d['id']}_fato), d{d['id']}_fato[valor_vendido] > 0)" in tmdl
     assert "EDATE(Ultimo, -1)" in tmdl and "REMOVEFILTERS()" in tmdl and "<= TODAY()" in tmdl  # mês anterior até o mesmo dia, limitado ao fim do mês
     assert "EOMONTH(Inicio, 0)" in tmdl and "var. mês anterior" in tmdl
