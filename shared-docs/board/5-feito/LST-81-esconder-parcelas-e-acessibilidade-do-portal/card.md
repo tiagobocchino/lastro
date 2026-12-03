@@ -2,7 +2,7 @@
 chave: LST-81
 jira: https://adelecrm.atlassian.net/browse/LST-81
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-frontend
 ---
 
@@ -26,3 +26,5 @@ especialista: engenheiro-frontend
 ## Entrega (03/12/2026)
 
 Branch `LST-81`. Regra global `[hidden]` no portal (Parcelas só com "parcelado"); três `.bloco.tabela` com tabindex, role=region e aria-label. Testes novos em `test_portal_js.py`; suíte 514 ok; F4 18/18; telas com 100 medições e axe 0. Relatório `docs/testes/LST-81/relatorio.docx` (23/23) anexo no Jira. Aguarda aval para o merge na main.
+
+No ar em 03/12/2026 (main c42b32a), com aval do Tiago; CSS e JS novos conferidos em produção.
