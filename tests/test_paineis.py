@@ -420,3 +420,17 @@ def test_detalhe_da_analise_traz_o_nome_de_quem_aprovou(api_aprovada):
     c.post(f"/api/demandas/{did}/revisao", headers=rui, json={"aprovado": True, "parecer": "ok"})
     d = c.get(f"/api/demandas/{did}", headers=ana).json()
     assert d["nomes"]["rui@acme"] == "Rui" and "ana@outra" not in d["nomes"]
+
+
+def test_comparativo_do_ano_ignora_data_futura_e_respeita_o_filtro_de_ano(demanda):
+    """LST-84 itens 4 e 5: a linha de 2027 da base de exemplo (data no futuro de propósito, o auditor acusa) virava
+    "2027 até mar -98,6%"; e com o filtro de ano o cartão dizia "sem dados de 2025"."""
+    from lastro import painel_html
+
+    d, gold = demanda
+    spec = paineis.inicial(d, gold)
+    c = painel_html.cubo(spec, gold)
+    comp = painel_html.contas(spec, c)["comparacao"]
+    assert comp["ano"] == int(c["ultimo"][:4]) and comp["anterior"] is not None
+    com_filtro = painel_html.contas(spec, c, {"ano": str(comp["ano"])})["comparacao"]
+    assert com_filtro["anterior"] == pytest.approx(comp["anterior"]) and com_filtro["atual"] == pytest.approx(comp["atual"])

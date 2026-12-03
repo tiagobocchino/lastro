@@ -247,9 +247,17 @@ def contas(spec: dict, c: dict, escolha: dict[str, str] | None = None) -> dict:
     out["media"] = (out["total"] / out["registros"]) if m["agregacao"] == "soma" and out["registros"] else None
     out["comparacao"] = None
     if c["tempo"] and m["agregacao"] in REAGREGAVEL:
-        com_data = [r for r in linhas if r[ix["ano"]] is not None]
+        # o ano anterior precisa ficar fora do filtro de ano; mês depois do último dia com dado (data no futuro) não entra
+        sem_ano = [r for r in c["linhas"] if all(str(r[ix[f]]) == str(v) for f, v in escolha.items() if f != "ano" and v not in ("", None))]
+        lim = int(c["ultimo"][:4]) * 100 + int(c["ultimo"][5:7]) if c.get("ultimo") else None
+        com_data = [r for r in sem_ano if r[ix["ano"]] is not None and (lim is None or int(r[ix["ano"]]) * 100 + int(r[ix["mes"]]) <= lim)]
+        ano_f = escolha.get("ano")
+        if ano_f not in ("", None):
+            com_data = [r for r in com_data if int(r[ix["ano"]]) in (int(ano_f), int(ano_f) - 1)]
+            if not any(int(r[ix["ano"]]) == int(ano_f) for r in com_data):
+                com_data = []
         if com_data:
-            ano = int(max(r[ix["ano"]] for r in com_data))
+            ano = int(ano_f) if ano_f not in ("", None) else int(max(r[ix["ano"]] for r in com_data))
             mes = int(max(r[ix["mes"]] for r in com_data if int(r[ix["ano"]]) == ano))
             atual = _valor(m, [r for r in com_data if int(r[ix["ano"]]) == ano and int(r[ix["mes"]]) <= mes], ix, med)
             anterior = [r for r in com_data if int(r[ix["ano"]]) == ano - 1 and int(r[ix["mes"]]) <= mes]
@@ -495,9 +503,12 @@ _SCRIPT = r"""
     if (m.agregacao === "soma") vals.push(regs ? num(total / regs) : "—");
     let sub = null;
     if (C.tempo && REAG.has(m.agregacao)) {
-      const T = L.filter((r) => r[ix.ano] != null);
+      // o ano anterior fica fora do filtro de ano; mês depois do último dia com dado (data no futuro) não entra
+      const anoF = esc_.ano ?? "", lim = C.ultimo ? +C.ultimo.slice(0, 4) * 100 + +C.ultimo.slice(5, 7) : Infinity;
+      let T = C.linhas.filter((r) => r[ix.ano] != null && r[ix.ano] * 100 + r[ix.mes] <= lim && Object.entries(esc_).every(([f, v]) => f === "ano" || v === "" || String(r[ix[f]]) === v));
+      if (anoF !== "") { T = T.filter((r) => r[ix.ano] === +anoF || r[ix.ano] === +anoF - 1); if (!T.some((r) => r[ix.ano] === +anoF)) T = []; }
       if (T.length) {
-        const ano = Math.max(...T.map((r) => r[ix.ano])), mes = Math.max(...T.filter((r) => r[ix.ano] === ano).map((r) => r[ix.mes]));
+        const ano = anoF !== "" ? +anoF : Math.max(...T.map((r) => r[ix.ano])), mes = Math.max(...T.filter((r) => r[ix.ano] === ano).map((r) => r[ix.mes]));
         const atual = valor(m, T.filter((r) => r[ix.ano] === ano && r[ix.mes] <= mes));
         const ant = T.filter((r) => r[ix.ano] === ano - 1 && r[ix.mes] <= mes), base = ant.length ? valor(m, ant) : null;
         const v = atual != null && base ? atual / base - 1 : null;
