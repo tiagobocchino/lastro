@@ -2,7 +2,7 @@
 chave: LST-76
 jira: https://adelecrm.atlassian.net/browse/LST-76
 secao: NUC
-status: backlog
+status: em-andamento
 especialista: engenheiro-backend
 ---
 
