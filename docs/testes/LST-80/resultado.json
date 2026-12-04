@@ -1,0 +1,157 @@
+{
+ "url": "http://127.0.0.1:8002",
+ "quando": "2026-12-04T00:06:03.212Z",
+ "passou": 19,
+ "total": 19,
+ "testes": [
+  {
+   "id": "L80-papel-admin",
+   "cenario": "admin: lê só o que o catálogo de módulos permite",
+   "situacao": "passou",
+   "resultado": "/api/fontes 200; /api/cargas 200; /api/saas 200; /api/bi/erros 200",
+   "evidencia": []
+  },
+  {
+   "id": "L80-papel-gestor",
+   "cenario": "gestor: lê só o que o catálogo de módulos permite",
+   "situacao": "passou",
+   "resultado": "/api/fontes 200; /api/cargas 200; /api/saas 200; /api/bi/erros 403",
+   "evidencia": []
+  },
+  {
+   "id": "L80-papel-analista",
+   "cenario": "analista: lê só o que o catálogo de módulos permite",
+   "situacao": "passou",
+   "resultado": "/api/fontes 200; /api/cargas 200; /api/saas 200; /api/bi/erros 200",
+   "evidencia": []
+  },
+  {
+   "id": "L80-papel-revisor",
+   "cenario": "revisor: lê só o que o catálogo de módulos permite",
+   "situacao": "passou",
+   "resultado": "/api/fontes 403; /api/cargas 403; /api/saas 403; /api/bi/erros 403",
+   "evidencia": []
+  },
+  {
+   "id": "L80-papel-demandante",
+   "cenario": "demandante: lê só o que o catálogo de módulos permite",
+   "situacao": "passou",
+   "resultado": "/api/fontes 200; /api/cargas 403; /api/saas 403; /api/bi/erros 403",
+   "evidencia": []
+  },
+  {
+   "id": "L80-papel-operador",
+   "cenario": "operador: lê só o que o catálogo de módulos permite",
+   "situacao": "passou",
+   "resultado": "/api/fontes 403; /api/cargas 403; /api/saas 403; /api/bi/erros 403",
+   "evidencia": []
+  },
+  {
+   "id": "L80-papel-leitor",
+   "cenario": "leitor: lê só o que o catálogo de módulos permite",
+   "situacao": "passou",
+   "resultado": "/api/fontes 403; /api/cargas 403; /api/saas 403; /api/bi/erros 403",
+   "evidencia": []
+  },
+  {
+   "id": "L80-pergunte-300",
+   "cenario": "Pergunte e conversa recusam mais de 300 caracteres; pergunta curta segue",
+   "situacao": "passou",
+   "resultado": "324 caracteres: pergunte 422, conversa 422; pergunta curta: 200",
+   "evidencia": []
+  },
+  {
+   "id": "L80-json-1mb",
+   "cenario": "corpo JSON acima de 1 MB recusado antes de ser lido",
+   "situacao": "passou",
+   "resultado": "HTTP 413; X-Frame-Options DENY",
+   "evidencia": []
+  },
+  {
+   "id": "L80-desligado-api",
+   "cenario": "Análises desligado: listar, ver, arquivo, painel, dashboard, conversa e Looker respondem 403",
+   "situacao": "passou",
+   "resultado": "desligar 200; … 403; …/1 403; …/1/arquivo/pipeline 403; …/1/painel 403; …/1/dashboard 403; …/1/conversa 403; …/1/relatorio/looker 403",
+   "evidencia": []
+  },
+  {
+   "id": "L80-desligado-portal-375",
+   "cenario": "gestor com Análises desligado em 375 px: portal abre sem o menu Análises e sem erro no console",
+   "situacao": "passou",
+   "resultado": "menu: inicio, conectores, indicadores, crm, tarefas, financeiro; console: limpo",
+   "evidencia": [
+    "capturas/gestor-sem-analises-375.png"
+   ]
+  },
+  {
+   "id": "L80-desligado-portal-1440",
+   "cenario": "gestor com Análises desligado em 1440 px: portal abre sem o menu Análises e sem erro no console",
+   "situacao": "passou",
+   "resultado": "menu: inicio, conectores, indicadores, crm, tarefas, financeiro; console: limpo",
+   "evidencia": [
+    "capturas/gestor-sem-analises-1440.png"
+   ]
+  },
+  {
+   "id": "L80-religado",
+   "cenario": "Análises religado: a lista volta a responder",
+   "situacao": "passou",
+   "resultado": "religar 200",
+   "evidencia": []
+  },
+  {
+   "id": "L80-lista-demandante-375",
+   "cenario": "demandante em 375 px: lista de análises sem nenhum 403 e console limpo",
+   "situacao": "passou",
+   "resultado": "403: nenhum; console: limpo",
+   "evidencia": [
+    "capturas/analises-demandante-375.png"
+   ]
+  },
+  {
+   "id": "L80-lista-demandante-1440",
+   "cenario": "demandante em 1440 px: lista de análises sem nenhum 403 e console limpo",
+   "situacao": "passou",
+   "resultado": "403: nenhum; console: limpo",
+   "evidencia": [
+    "capturas/analises-demandante-1440.png"
+   ]
+  },
+  {
+   "id": "L80-lista-revisor-375",
+   "cenario": "revisor em 375 px: lista de análises sem nenhum 403 e console limpo",
+   "situacao": "passou",
+   "resultado": "403: nenhum; console: limpo",
+   "evidencia": [
+    "capturas/analises-revisor-375.png"
+   ]
+  },
+  {
+   "id": "L80-lista-revisor-1440",
+   "cenario": "revisor em 1440 px: lista de análises sem nenhum 403 e console limpo",
+   "situacao": "passou",
+   "resultado": "403: nenhum; console: limpo",
+   "evidencia": [
+    "capturas/analises-revisor-1440.png"
+   ]
+  },
+  {
+   "id": "L80-lista-leitor-375",
+   "cenario": "leitor em 375 px: lista de análises sem nenhum 403 e console limpo",
+   "situacao": "passou",
+   "resultado": "403: nenhum; console: limpo",
+   "evidencia": [
+    "capturas/analises-leitor-375.png"
+   ]
+  },
+  {
+   "id": "L80-lista-leitor-1440",
+   "cenario": "leitor em 1440 px: lista de análises sem nenhum 403 e console limpo",
+   "situacao": "passou",
+   "resultado": "403: nenhum; console: limpo",
+   "evidencia": [
+    "capturas/analises-leitor-1440.png"
+   ]
+  }
+ ]
+}

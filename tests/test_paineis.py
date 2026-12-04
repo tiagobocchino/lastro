@@ -453,3 +453,22 @@ def test_dashboard_simultaneo_da_mesma_demanda(api_aprovada):
     for _ in range(3):
         rs = _ao_mesmo_tempo(*[lambda: c.get(f"/api/demandas/{did}/dashboard", headers=ana)] * 8)
         assert [r.status_code for r in rs] == [200] * 8 and all("14.030.477,92" in r.text for r in rs)
+
+
+def test_pergunte_tamanho_e_limite_do_corpo_json(api_aprovada):
+    """LST-80 (SEG-11): Pergunte e conversa param em 300 caracteres; corpo JSON acima de 1 MB nem é lido."""
+    _, c, cab, _, _, did = api_aprovada
+    adm = cab("adm@acme")
+    longa = "valor vendido por vendedor " * 12  # 324 caracteres
+    assert c.post(f"/api/demandas/{did}/pergunte", headers=adm, json={"pergunta": longa}).status_code == 422
+    assert c.post(f"/api/demandas/{did}/conversa", headers=adm, json={"pergunta": longa}).status_code == 422
+    assert c.post(f"/api/demandas/{did}/pergunte", headers=adm, json={"pergunta": longa[:300]}).status_code != 422
+    grande = '{"pergunta": "' + "a" * 2_000_000 + '"}'
+    r = c.post(f"/api/demandas/{did}/pergunte", headers={**adm, "Content-Type": "application/json"}, content=grande)
+    assert r.status_code == 413
+
+
+def test_pergunte_tamanho_413_sai_com_os_cabecalhos_de_seguranca(api_aprovada):
+    _, c, cab, _, _, did = api_aprovada
+    r = c.post(f"/api/demandas/{did}/pergunte", headers={**cab("adm@acme"), "Content-Type": "application/json"}, content="x" * 1_000_001)
+    assert r.status_code == 413 and r.headers["x-frame-options"] == "DENY"

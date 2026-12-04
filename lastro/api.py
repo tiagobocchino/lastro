@@ -16,7 +16,7 @@ import httpx
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import cargas, modulos
 from .banco import (
@@ -64,6 +64,24 @@ async def cache_estatico(request, call_next):
             resposta.headers["Cache-Control"] = politica
             break
     return resposta
+
+
+LIMITE_JSON = 1_000_000  # LST-80: nenhum corpo JSON do Lastro chega perto disso (upload de arquivo é multipart)
+
+
+@app.middleware("http")
+async def limite_json(request, call_next):
+    """Corpo JSON grande é recusado antes de ser lido (413), pelo Content-Length declarado."""
+    if "json" in request.headers.get("content-type", ""):
+        try:
+            tamanho = int(request.headers.get("content-length", "0"))
+        except ValueError:
+            tamanho = 0
+        if tamanho > LIMITE_JSON:
+            from fastapi.responses import JSONResponse
+
+            return JSONResponse({"detail": "pedido grande demais"}, status_code=413)
+    return await call_next(request)
 
 
 def _politica_csp() -> str:
@@ -289,6 +307,27 @@ def _modulo(s: Sessao, p: Plataforma, modulo: str, acao: str) -> None:
         modulos.exigir(p.repo.modulos(), s.papel, modulo, acao)
     except PermissionError as e:
         raise HTTPException(403, str(e)) from e
+
+
+def _analises_ligado(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> None:
+    """LST-80: toda rota de demanda (leitura inclusive) exige o módulo Análises ligado."""
+    _modulo(s, p, "analises", "ver")
+
+
+ANALISES = [Depends(_analises_ligado)]
+
+
+def _ler(s: Sessao, p: Plataforma, *alternativas: tuple[str, str]) -> None:
+    """LST-80: leitura liberada se o papel puder (módulo, ação) em pelo menos uma alternativa do catálogo."""
+    ultimo: HTTPException | None = None
+    for modulo, acao in alternativas:
+        try:
+            _modulo(s, p, modulo, acao)
+            return
+        except HTTPException as e:
+            ultimo = e
+    assert ultimo is not None
+    raise ultimo
 
 
 def _cota(p: Plataforma, modulo: str, recurso: str) -> None:
@@ -555,7 +594,8 @@ def eu(s: Annotated[Sessao, Depends(sessao_para_troca)]) -> Sessao:
 
 
 @app.get("/api/fontes")
-def listar_fontes(p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
+def listar_fontes(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
+    _ler(s, p, ("conectores", "ver"), ("analises", "criar"))  # quem abre análise escolhe a fonte
     return [{k: f[k] for k in ("id", "nome", "tipo")} for f in p.repo.fontes()]
 
 
@@ -629,12 +669,12 @@ def _erro(e: Exception) -> HTTPException:
     return HTTPException(400, str(e))
 
 
-@app.get("/api/demandas")
+@app.get("/api/demandas", dependencies=ANALISES)
 def listar(p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
     return [_resumo(d) for d in p.repo.demandas()]
 
 
-@app.post("/api/demandas")
+@app.post("/api/demandas", dependencies=ANALISES)
 def abrir(dados: NovaDemanda, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     _papel(s, PAPEIS_QUE_DEMANDAM)
     _modulo(s, p, "analises", "criar")
@@ -645,7 +685,7 @@ def abrir(dados: NovaDemanda, s: Annotated[Sessao, Depends(sessao)], p: Annotate
         raise _erro(e) from e
 
 
-@app.get("/api/demandas/{did}")
+@app.get("/api/demandas/{did}", dependencies=ANALISES)
 def ver(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     d = p.repo.demanda(did)
     if not d:
@@ -654,7 +694,7 @@ def ver(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma
     return _resumo(d) | {"eventos": p.repo.eventos(did), "nomes": nomes}
 
 
-@app.post("/api/demandas/{did}/grill")
+@app.post("/api/demandas/{did}/grill", dependencies=ANALISES)
 def grill(did: int, respostas: dict[str, str], s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     _papel(s, PAPEIS_QUE_DEMANDAM)
     try:
@@ -663,7 +703,7 @@ def grill(did: int, respostas: dict[str, str], s: Annotated[Sessao, Depends(sess
         raise _erro(e) from e
 
 
-@app.post("/api/demandas/{did}/executar")
+@app.post("/api/demandas/{did}/executar", dependencies=ANALISES)
 def executar(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     _papel(s, PAPEIS_QUE_DEMANDAM)
     try:
@@ -677,7 +717,7 @@ class Revisao(BaseModel):
     parecer: str = ""
 
 
-@app.post("/api/demandas/{did}/revisao")
+@app.post("/api/demandas/{did}/revisao", dependencies=ANALISES)
 def revisar(did: int, dados: Revisao, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     _papel(s, PAPEIS_QUE_REVISAM)
     try:
@@ -693,7 +733,7 @@ ARQUIVOS = {"relatorio": "relatorio.html", "notebook": "auditoria_colab.ipynb", 
             "bigquery": "trilhas/pipeline_bigquery.sql", "azure": "trilhas/pipeline_azure_sql.sql", "athena": "trilhas/pipeline_athena.sql"}
 
 
-@app.get("/api/demandas/{did}/arquivo/{tipo}")
+@app.get("/api/demandas/{did}/arquivo/{tipo}", dependencies=ANALISES)
 def arquivo(did: int, tipo: str, p: Annotated[Plataforma, Depends(plataforma)]) -> FileResponse:
     if tipo not in ARQUIVOS or not p.repo.demanda(did):
         raise HTTPException(404, "arquivo não encontrado")
@@ -748,7 +788,8 @@ class TesteConexao(BaseModel):
 
 
 @app.get("/api/saas")
-def catalogo_saas(s: Annotated[Sessao, Depends(sessao)]) -> list[dict]:
+def catalogo_saas(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
+    _ler(s, p, ("conectores", "ver"))
     return saas_servico.resumo_catalogo()
 
 
@@ -926,6 +967,7 @@ def criar_carga(dados: NovaCarga, s: Annotated[Sessao, Depends(sessao)], p: Anno
 
 @app.get("/api/cargas")
 def listar_cargas(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
+    _ler(s, p, ("conectores", "ver"))
     nomes = {f["id"]: f["nome"] for f in p.repo.fontes()}
     return [_publica(c, nomes) for c in p.repo.cargas()]
 
@@ -1038,8 +1080,9 @@ def conferencia_bi(s: Annotated[Sessao, Depends(sessao)]) -> dict:
 
 
 @app.get("/api/bi/erros")
-def buscar_erro_bi(texto: str, s: Annotated[Sessao, Depends(sessao)]) -> dict:
+def buscar_erro_bi(texto: str, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     """Colei a mensagem do BI: o que faço? Devolve os erros conhecidos que batem com o texto."""
+    _ler(s, p, ("bi", "ver"))
     from . import bi_erros
 
     return {"erros": bi_erros.buscar(texto[:2000])}
@@ -1279,7 +1322,7 @@ def _salvar_painel(p: Plataforma, did: int, spec: dict, gold: Path) -> None:
     (paineis.pasta(pasta) / "painel.html").write_text(paineis.html_painel(spec, gold, agora), encoding="utf-8")
 
 
-@app.get("/api/demandas/{did}/painel")
+@app.get("/api/demandas/{did}/painel", dependencies=ANALISES)
 def ver_painel(did: int, p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     from . import paineis
 
@@ -1290,7 +1333,7 @@ def ver_painel(did: int, p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
                        "agregacoes": sorted(paineis.AGREGACOES), "tipos": sorted(paineis.TIPOS)}}
 
 
-@app.post("/api/demandas/{did}/painel")
+@app.post("/api/demandas/{did}/painel", dependencies=ANALISES)
 def criar_painel(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     from . import paineis
 
@@ -1312,7 +1355,7 @@ class MudancaPainel(BaseModel):
     op: dict | None = None  # ou a operação já estruturada (formulário do portal)
 
 
-@app.post("/api/demandas/{did}/painel/mudancas")
+@app.post("/api/demandas/{did}/painel/mudancas", dependencies=ANALISES)
 def mudar_painel(did: int, dados: MudancaPainel, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     from . import paineis
 
@@ -1353,10 +1396,10 @@ def _nome_llm(tenant: str) -> str:
 
 
 class Pergunta(BaseModel):
-    pergunta: str
+    pergunta: str = Field(max_length=300)
 
 
-@app.post("/api/demandas/{did}/pergunte")
+@app.post("/api/demandas/{did}/pergunte", dependencies=ANALISES)
 def pergunte(did: int, dados: Pergunta, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     """Pedido em português → gráfico sobre os dados da demanda. A LLM só vê a pergunta e os nomes das colunas."""
     from . import paineis
@@ -1746,7 +1789,7 @@ def descadastrar(t: str = "") -> HTMLResponse:
     return _pagina_descadastro("Pronto, você não recebe mais", "Se mudar de ideia, ligue de novo em Minha conta, no portal.")
 
 
-@app.get("/api/demandas/{did}/dashboard", response_class=HTMLResponse)
+@app.get("/api/demandas/{did}/dashboard", dependencies=ANALISES, response_class=HTMLResponse)
 def dashboard(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> str:
     """Dashboard da demanda no portal (LST-57): mesmo padrão do Streamlit, montado na hora a partir do gold da demanda.
 
@@ -1769,7 +1812,7 @@ def dashboard(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plat
     return paineis.html_painel(spec, gold, agora)
 
 
-@app.get("/api/demandas/{did}/painel/html")
+@app.get("/api/demandas/{did}/painel/html", dependencies=ANALISES)
 def painel_html(did: int, p: Annotated[Plataforma, Depends(plataforma)]) -> FileResponse:
     from . import paineis
 
@@ -1798,7 +1841,7 @@ def _linhagem_ctx(did: int, s: Sessao, p: Plataforma) -> tuple[dict, dict, dict,
     return d, spec, paineis.dados(spec, gold), tabela
 
 
-@app.get("/api/demandas/{did}/painel/linhagem")
+@app.get("/api/demandas/{did}/painel/linhagem", dependencies=ANALISES)
 def painel_linhagem(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> Response:
     """Linhagem do painel (LST-50) em Markdown com Mermaid: fonte → regras do grill → tabelas → cada visual."""
     from datetime import datetime
@@ -1814,7 +1857,7 @@ def painel_linhagem(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotate
                     headers={"Content-Disposition": f'attachment; filename="linhagem_demanda_{did}.md"'})
 
 
-@app.get("/api/demandas/{did}/painel/notebook")
+@app.get("/api/demandas/{did}/painel/notebook", dependencies=ANALISES)
 def painel_notebook(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> Response:
     """Notebook de conferência (LST-50): recalcula cada visual do painel com pandas a partir do gold."""
     from . import linhagem
@@ -1826,7 +1869,7 @@ def painel_notebook(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotate
                     headers={"Content-Disposition": f'attachment; filename="conferencia_painel_{did}.ipynb"'})
 
 
-@app.get("/api/demandas/{did}/painel/powerbi")
+@app.get("/api/demandas/{did}/painel/powerbi", dependencies=ANALISES)
 def painel_powerbi(did: int, request: Request, s: Annotated[Sessao, Depends(sessao)],
                    p: Annotated[Plataforma, Depends(plataforma)], via: str = "https") -> Response:
     """Projeto aberto do Power BI (PBIP) num .zip. Padrão: lê o BI da empresa por HTTPS com a chave de leitura
@@ -1861,7 +1904,7 @@ def painel_powerbi(did: int, request: Request, s: Annotated[Sessao, Depends(sess
                     headers={"Content-Disposition": f'attachment; filename="lastro_demanda_{did}_powerbi.zip"'})
 
 
-@app.get("/api/demandas/{did}/relatorio/powerbi")
+@app.get("/api/demandas/{did}/relatorio/powerbi", dependencies=ANALISES)
 def relatorio_powerbi(did: int, request: Request, s: Annotated[Sessao, Depends(sessao)],
                       p: Annotated[Plataforma, Depends(plataforma)]) -> Response:
     """Relatório Power BI de entrega (LST-52): várias páginas sobre a tabela pronta da demanda, lida por HTTPS com a chave."""
@@ -1915,7 +1958,7 @@ def _looker_ctx(did: int, s: Sessao, p: Plataforma) -> tuple[dict, dict, str, se
     return d, a, tabela, {c for c, _ in bi.colunas(a["nome"], tabela)}
 
 
-@app.get("/api/demandas/{did}/relatorio/looker")
+@app.get("/api/demandas/{did}/relatorio/looker", dependencies=ANALISES)
 def looker_modelos(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     """Modelos do Looker Studio que servem para a tabela pronta desta demanda e se a planilha do cliente está pronta."""
     from . import looker
@@ -1925,7 +1968,7 @@ def looker_modelos(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated
             "planilha": {"autorizada": _planilha_autorizada(s.tenant), "enviada": bool(a.get("planilha_id"))}}
 
 
-@app.post("/api/demandas/{did}/relatorio/looker")
+@app.post("/api/demandas/{did}/relatorio/looker", dependencies=ANALISES)
 def looker_link(did: int, modelo: str, s: Annotated[Sessao, Depends(sessao)],
                 p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     """Link que copia o modelo no Looker Studio de quem clica, já ligado à aba da demanda na planilha do cliente."""
@@ -2101,17 +2144,17 @@ def _ler_conversa(p: Plataforma, did: int) -> list[dict]:
 
 
 class PerguntaConversa(BaseModel):
-    pergunta: str
+    pergunta: str = Field(max_length=300)
 
 
-@app.get("/api/demandas/{did}/conversa")
+@app.get("/api/demandas/{did}/conversa", dependencies=ANALISES)
 def ver_conversa(did: int, p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
     if not p.repo.demanda(did):
         raise HTTPException(404, "demanda não encontrada")
     return _ler_conversa(p, did)
 
 
-@app.post("/api/demandas/{did}/conversa")
+@app.post("/api/demandas/{did}/conversa", dependencies=ANALISES)
 def conversar(did: int, dados: PerguntaConversa, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     """O Intérprete responde com insights provados (camada 1); o turno espera o revisor (camada 2)."""
     from .agents.interprete import Interprete
@@ -2146,7 +2189,7 @@ class RevisaoConversa(BaseModel):
     parecer: str = ""
 
 
-@app.post("/api/demandas/{did}/conversa/{n}/revisao")
+@app.post("/api/demandas/{did}/conversa/{n}/revisao", dependencies=ANALISES)
 def revisar_conversa(did: int, n: int, dados: RevisaoConversa, s: Annotated[Sessao, Depends(sessao)],
                      p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     _papel(s, PAPEIS_QUE_REVISAM)

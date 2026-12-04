@@ -34,3 +34,9 @@ def test_tabelas_rolaveis_recebem_foco_pelo_teclado():
     divs = re.findall(r'<div class="[^"]*\btabela\b[^"]*"[^>]*>', texto)
     sem_foco = [d for d in divs if 'tabindex="0"' not in d]
     assert divs and not sem_foco, f"tabelas sem tabindex: {sem_foco}"
+
+
+def test_lista_de_analises_so_busca_cargas_de_quem_ve_conectores():
+    """LST-80: /api/cargas é só de Conectores; para os outros papéis o portal nem pede (sem 403 no console)."""
+    js = (Path(__file__).parent.parent / "lastro" / "web" / "app.js").read_text(encoding="utf-8")
+    assert 'if (pode("conectores", "ver")) try { problemas = (await (await api("/api/cargas"))' in js

@@ -183,3 +183,25 @@ def test_cabecalhos_docs_da_api_continuam_abrindo(cliente):
     assert r.status_code == 200
     assert "content-security-policy" not in r.headers
     assert r.headers["x-frame-options"] == "DENY"
+
+
+# ---- LST-80: leituras por papel seguem o catálogo de módulos -----------------------------------
+
+PAPEIS_TODOS = ("admin", "gestor", "analista", "revisor", "demandante", "operador", "leitor")
+LEITURAS = {  # rota → papéis que leem (o resto recebe 403)
+    "/api/fontes": {"admin", "gestor", "analista", "demandante"},  # quem vê Conectores ou abre análise (escolhe a fonte)
+    "/api/cargas": {"admin", "gestor", "analista"},  # Conectores · ver
+    "/api/saas": {"admin", "gestor", "analista"},
+    "/api/bi/erros?texto=refresh": {"admin", "analista"},  # BI · ver
+}
+
+
+def test_leitura_por_papel_de_fontes_cargas_saas_e_bi(api_login):
+    api, c, _ = api_login
+    for papel in PAPEIS_TODOS[1:]:
+        api.banco.criar_usuario("acme", f"{papel}@acme", papel.title(), papel, "senha-certa-123")
+    cab = {p: {"Authorization": "Bearer " + c.post("/api/login", json={"email": "adm@acme" if p == "admin" else f"{p}@acme",
+                                                                       "senha": "senha-certa-123"}).json()["token"]} for p in PAPEIS_TODOS}
+    erradas = {(rota, p, r.status_code) for rota, quem in LEITURAS.items() for p in PAPEIS_TODOS
+               if (r := c.get(rota, headers=cab[p])).status_code != (200 if p in quem else 403)}
+    assert not erradas, sorted(erradas)

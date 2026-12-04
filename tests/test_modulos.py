@@ -130,3 +130,21 @@ def test_portal_monta_o_menu_pelo_me_e_fala_a_lingua_do_dono():
     assert 'type="file" accept' not in js.replace('class="so-leitor" type="file" accept', "")  # sem o botão nativo em inglês
     html = (RAIZ / "lastro" / "web" / "index.html").read_text(encoding="utf-8")
     assert ".menu-usuario[hidden] { display: none }" in html and "background: var(--ouro); color: var(--sobre-ouro)" in html
+
+
+def test_analises_desligado_fecha_todas_as_leituras_da_demanda(portal):
+    """LST-80 (SEG-07): com Análises desligado, nenhuma rota de demanda responde, nem as de leitura."""
+    _, c, cab = portal
+    adm, ges = cab("admin@acme"), cab("gestor@acme")
+    fid = _csv(c, adm).json()["id"]
+    did = c.post("/api/demandas", headers=ges, json={"pergunta": "Quanto cada vendedor vendeu?", "fontes": [fid]}).json()["id"]
+    assert c.get(f"/api/demandas/{did}", headers=ges).status_code == 200
+    assert c.put("/api/modulos/analises", headers=adm, json={"ligado": False}).status_code == 200
+    rotas = ["/api/demandas", f"/api/demandas/{did}", f"/api/demandas/{did}/arquivo/pipeline", f"/api/demandas/{did}/painel",
+             f"/api/demandas/{did}/dashboard", f"/api/demandas/{did}/painel/html", f"/api/demandas/{did}/conversa",
+             f"/api/demandas/{did}/relatorio/powerbi", f"/api/demandas/{did}/relatorio/looker"]
+    for quem in (adm, ges):
+        abertas = {r: c.get(r, headers=quem).status_code for r in rotas}
+        assert all(v == 403 for v in abertas.values()), abertas
+    assert c.post(f"/api/demandas/{did}/pergunte", headers=adm, json={"pergunta": "x"}).status_code == 403
+    assert c.post(f"/api/demandas/{did}/conversa", headers=adm, json={"pergunta": "x"}).status_code == 403

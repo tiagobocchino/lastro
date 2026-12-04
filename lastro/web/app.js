@@ -284,7 +284,7 @@ async function carregarLista() {
   document.querySelectorAll(".item").forEach((b) => (b.onclick = () => abrirDemanda(Number(b.dataset.id))));
   marcarLista();
   let problemas = [];
-  try { problemas = (await (await api("/api/cargas")).json()).filter((k) => k.ultimo_status === "falhou" || k.ultimo_status === "cota"); } catch { /* o aviso de cargas é extra */ }
+  if (pode("conectores", "ver")) try { problemas = (await (await api("/api/cargas")).json()).filter((k) => k.ultimo_status === "falhou" || k.ultimo_status === "cota"); } catch { /* o aviso de cargas é extra */ }
   if (problemas.length) $("#lista").insertAdjacentHTML("afterbegin", `<button class="aviso-portal" id="b-aviso-cargas"><b>${plural(problemas.length, "carga não atualizou", "cargas não atualizaram")}</b><span>${esc(problemas[0].fonte)}: ${esc(problemas[0].ultimo_aviso)}</span></button>`);
   if ($("#b-aviso-cargas")) $("#b-aviso-cargas").onclick = () => ir("conectores", problemas[0].saas);
 }
