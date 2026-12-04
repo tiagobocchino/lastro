@@ -2,8 +2,9 @@
 chave: LST-75
 jira: https://adelecrm.atlassian.net/browse/LST-75
 secao: NUC
-status: em-andamento
+status: bloqueado
 especialista: engenheiro-backend
+bloqueado: "construtor mexeu no que julga a mudança (alterou o que julga a mudança: tests/test_paineis.py)"
 ---
 
 # Mostrar um aviso só quando o Gemini cai no "Pergunte" (piloto do harness)
@@ -25,3 +26,7 @@ especialista: engenheiro-backend
 **Especialista:** engenheiro-backend
 
 **Verificação:** portão do harness (pytest + ruff + provas). O avaliador confere na tela, em 375 px e 1440 px, que aparece um aviso só.
+
+## Bloqueado pelo harness (04/12 13:12)
+
+construtor mexeu no que julga a mudança (alterou o que julga a mudança: tests/test_paineis.py)
