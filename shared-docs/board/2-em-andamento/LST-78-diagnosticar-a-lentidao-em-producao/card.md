@@ -2,7 +2,7 @@
 chave: LST-78
 jira: https://adelecrm.atlassian.net/browse/LST-78
 secao: OPS
-status: backlog
+status: em-andamento
 especialista: engenheiro-backend
 ---
 
