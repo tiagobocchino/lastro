@@ -2,7 +2,7 @@
 chave: LST-80
 jira: https://adelecrm.atlassian.net/browse/LST-80
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-backend
 ---
 
@@ -38,3 +38,7 @@ Branch `LST-80` (c7abb96). Relatório em `docs/testes/LST-80/relatorio.docx`, ta
 - Pergunte e conversa com `Field(max_length=300)`, que dá 422. Middleware `limite_json`: acima de 1 MB dá 413, com os cabeçalhos de segurança.
 - Portal: `/api/cargas` na lista de análises só para quem vê Conectores.
 - Regressão: telas sem nenhum 403 novo; portal 14/14.
+
+## Produção (04/12/2026)
+
+Merge na main (74e2fec) e deploy no Render. Verificação em `docs/testes/LST-80/producao/resultado.json`: corpo acima de 1 MB recebe 413 com os cinco cabeçalhos de segurança; `/api/demandas`, `/api/demandas/1`, `/api/fontes`, `/api/cargas`, `/api/saas` e `/api/bi/erros` respondem 401 sem sessão. Portal da demo abre a lista de análises (200). Regra de papéis: acesso restrito conforme o catálogo de módulos.

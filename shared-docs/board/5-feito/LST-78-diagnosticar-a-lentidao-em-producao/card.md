@@ -2,7 +2,7 @@
 chave: LST-78
 jira: https://adelecrm.atlassian.net/browse/LST-78
 secao: OPS
-status: em-revisao
+status: feito
 especialista: engenheiro-backend
 ---
 
@@ -56,3 +56,7 @@ Medido com `docs/testes/LST-78/medir_idas.py` (Postgres local com log) e `proxy_
 - Decisão do Tiago sobre região. Recomendação: manter. O Render não tem região na América do Sul, e o código já resolveu.
 
 Conhecimento durável: `docs/memory/postgres-ida-e-volta-por-transacao.md`.
+
+## Produção (04/12/2026)
+
+Merge na main (7185035) junto com o LST-80; no conflito, a checagem de análises passou para dentro do lote. Medido na conta demo de produção (`docs/testes/LST-78/producao/`): `/api/inicio` em 1,77 s (média de 5; antes ~7 s), `/api/indicadores` 1,19 s, `/api/demandas` 0,62 s; tela Início em 3,2 s em 375 e 1440 px com console limpo; 20 pedidos simultâneos 20/20 ok, p50 5,2 s. Região mantida (Render na Virgínia, Supabase em São Paulo).
