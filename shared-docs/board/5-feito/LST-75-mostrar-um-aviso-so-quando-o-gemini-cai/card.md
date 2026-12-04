@@ -2,7 +2,7 @@
 chave: LST-75
 jira: https://adelecrm.atlassian.net/browse/LST-75
 secao: NUC
-status: em-revisao
+status: feito
 especialista: engenheiro-backend
 pode_alterar: ["tests/test_paineis.py"]
 ---
@@ -41,3 +41,7 @@ A volta 1 parou na guarda de integridade: o teste da prova do C01 (`-k aviso_uni
 - **Portão:** C01 e C02 em PASS; pytest e ruff verdes. Conferido fora do harness: C01 1/1, C02 8/8 (`-k "pergunte or gemini"`).
 - **Avaliador** (`docs/testes/LST-75/relatorio.docx`, Playwright em 375 e 1440 px): 5 passou, 1 inconclusivo, 1 não executado. Inconclusivo: o outro aviso do núcleo ("esta tabela não tem valor numérico…") não aparece com os dados da demo; pelo código ele fica, porque o filtro só tira a frase da queda. Não executado: o pytest das provas, que o avaliador não tem permissão para rodar e que foi rodado acima, verde.
 - **Achado do piloto:** o harness aprovou contando só os casos que "falharam"; inconclusivo e não executado passaram como aprovação. Vale um card para o harness exigir 100% "passou".
+
+## Produção (04/12/2026)
+
+Merge na main (8522955) com aval do Tiago; suíte 536 passou, Postgres 57/57. Em produção (`docs/testes/LST-75/producao/`): "Pergunte" na análise 26 da demo com o Gemini no ar responde 200, `origem: lastro`, `avisos` vazio e um único `aviso_modelo`; `/api/inicio` em 1,64 s; verificação do LST-80 3/3. A queda do Gemini não é forçada em produção; ela foi provada no local pelo avaliador e pelo teste novo.

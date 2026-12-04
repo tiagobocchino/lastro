@@ -1,0 +1,12 @@
+{
+ "demanda": 26,
+ "status_http": 200,
+ "origem": "lastro",
+ "avisos": [],
+ "aviso_modelo": "Interpretado pelo Gemini gratuito, com a chave do Lastro: sujeito aos limites do plano gratuito (pedidos por minuto e por dia). Se o limite estourar, o pedido é interpretado por palavras-chave.",
+ "titulo": "Valor Vendido por Vendedor",
+ "quando": "2026-12-04 13:40:53",
+ "houve_queda": false,
+ "avisos_repetidos": 0,
+ "nota": "Gemini no ar: caminho normal sem regressão (avisos vazio, um só aviso_modelo). A queda foi provada no local (avaliador do harness, 375 e 1440 px) e no teste test_pergunte_aviso_unico_na_queda; em produção não se força a queda do Gemini."
+}
