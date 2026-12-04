@@ -1,0 +1,32 @@
+{
+ "rotulo": "antes",
+ "telas": [
+  {
+   "largura": 375,
+   "tempos": [
+    14.301,
+    14.248,
+    14.231
+   ],
+   "media": 14.26,
+   "console": []
+  },
+  {
+   "largura": 1440,
+   "tempos": [
+    14.274,
+    14.246,
+    14.249
+   ],
+   "media": 14.26,
+   "console": []
+  }
+ ],
+ "simultaneos": {
+  "pedidos": 20,
+  "ok": 20,
+  "p50": 60.358,
+  "p95": 61.457,
+  "total_s": 61.584
+ }
+}

@@ -65,3 +65,48 @@ def test_numero_da_tela_inicial_bate_com_o_painel_da_analise(api_aprovada):  # n
     kpi = paineis.dados(spec, plat.pasta_demanda(did) / "gold")["v1"]
     assert abs(num[0]["valor"] - kpi) < 0.01  # o número do início é o do cartão principal do painel
     assert c.get("/api/inicio", headers=cab("ana@outra")).json()["numeros"] == []  # outra empresa não vê
+
+
+# ---- LST-78: idas ao banco por pedido ------------------------------------------------------------
+
+def _contar_sql(modulo):
+    """Conta os comandos SQL que chegam ao SQLite (proxy das idas ao banco no Postgres)."""
+    n = [0]
+    modulo.banco.con.set_trace_callback(lambda _sql: n.__setitem__(0, n[0] + 1))
+    return n
+
+
+def test_consultas_por_pedido_da_lista_nao_crescem_com_as_analises(api_aprovada):  # noqa: F811
+    """N+1 da lista de análises: uma consulta para todas, não uma por análise."""
+    modulo, c, cab, ana, _, _ = api_aprovada
+    adm = cab("adm@acme")
+    n = _contar_sql(modulo)
+    c.get("/api/demandas", headers=adm)
+    com_uma = n[0]
+    fid = c.get("/api/fontes", headers=adm).json()[0]["id"]
+    for i in range(5):
+        c.post("/api/demandas", headers=ana, json={"pergunta": f"Quanto vendemos no mês {i + 1}?", "fontes": [fid]})
+    n[0] = 0
+    assert len(c.get("/api/demandas", headers=adm).json()) == 6
+    assert n[0] == com_uma, f"lista com 1 análise: {com_uma} comandos; com 6: {n[0]}"
+
+
+def test_consultas_por_pedido_metrica_gravada_depois_da_resposta(api_aprovada):  # noqa: F811
+    """A métrica da requisição não segura a resposta: vai como tarefa de fundo (BackgroundTask)."""
+    from starlette.background import BackgroundTask
+
+    modulo, c, cab, _, _, _ = api_aprovada
+    vistos = []
+    original = modulo.medir
+
+    async def espiao(request, call_next):
+        r = await original(request, call_next)
+        vistos.append(r.background)
+        return r
+
+    for m in modulo.app.user_middleware:
+        if getattr(m, "kwargs", {}).get("dispatch") is original:
+            m.kwargs["dispatch"] = espiao
+    modulo.app.middleware_stack = modulo.app.build_middleware_stack()
+    c.get("/api/demandas", headers=cab("adm@acme"))
+    assert vistos and isinstance(vistos[-1], BackgroundTask)

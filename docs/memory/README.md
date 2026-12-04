@@ -30,3 +30,4 @@ Armadilhas e fatos operacionais. Uma linha por nota.
 - [gemini-cai-sem-avisar](gemini-cai-sem-avisar.md) — Gemini cai por 429/503/modelo desligado: modelo reserva, `motivo_llm` no rastro e tela lendo o rastro (LST-54, LST-57).
 - [css-display-vence-hidden](css-display-vence-hidden.md) — `display` no CSS vence o atributo `hidden`; cada elemento precisa do seu `[hidden]` (LST-62).
 - [migracao-antes-do-push-e-sqlite-antigo](migracao-antes-do-push-e-sqlite-antigo.md) — migração no Supabase antes do push na main; SQLite de card anterior refeito na abertura (LST-61 a LST-69).
+- [postgres-ida-e-volta-por-transacao](postgres-ida-e-volta-por-transacao.md) — no Render × Supabase cada comando custa ~120 ms: transação numa ida, @em_lote nas telas, pool do dono à parte, nada de N+1.
