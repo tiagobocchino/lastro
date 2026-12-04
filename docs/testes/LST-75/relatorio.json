@@ -1,0 +1,102 @@
+{
+ "titulo": "LST-75 · Um aviso só quando o Gemini cai no \"Pergunte\": evidências e cobertura",
+ "subtitulo": "Testes feitos, sugestões apontadas e mais testes possíveis",
+ "autoria": "Claude (avaliador de QA com Playwright, contexto novo) · para revisão do Tiago",
+ "data": "4 de dezembro de 2026",
+ "resumo": [
+  "C01 passou na tela e na API. Com o Gemini caindo (chave fictícia inválida, o Google devolve GoogleInvalidRequestError), o \"Pergunte\" responde com `avisos` vazio e um único aviso de queda em `aviso_modelo`. A frase do núcleo (\"O Gemini não respondeu agora…\") não aparece nem na resposta nem na tela; a expressão \"não respondeu\" aparece uma vez só, em 375 e em 1440 px.",
+  "O rastro confere com a tela: o evento `pergunte` grava interpretado_por = palavras-chave e o motivo da queda (tipo GoogleInvalidRequestError) só no rastro; a resposta da API não traz `motivo_llm`.",
+  "Em 375 e 1440 px: sem rolagem horizontal, console sem erros, axe (WCAG 2 A/AA) sem violações na página nem no bloco do \"Pergunte\".",
+  "C02 ficou inconclusivo: o único outro aviso do núcleo (\"esta tabela não tem valor numérico…\") não acontece com os dados da demo, e as provas em pytest do card não puderam rodar nesta sessão (o comando pede aprovação). Por isso este relatório não aprova o card para Feito."
+ ],
+ "limites": "“Passou” vale somente para o alcance descrito: ambiente local (http://127.0.0.1:8000, SQLite), empresa demo, demanda 1 aberta pelo próprio QA (fonte de exemplo 'orcamentos', fluxo demanda → grill → executar, parada em revisão), pedido \"valor vendido por estado\". A queda foi provocada com uma chave fictícia e inválida gravada como modelo próprio da empresa demo e retirada no fim de cada rodada; a conta voltou ao estado inicial (sem chave própria, sem chave do Lastro). Não testei queda por cota (429) nem por sobrecarga (503), nem produção. O pytest não rodou: a sessão do avaliador não tem permissão para executá-lo.",
+ "fontes": [
+  ["Playwright (Node, Chromium) na aplicação local", "Login pela tela com a conta demo de admin, demanda 1, pedido no \"Pergunte\" em 375 e 1440 px; texto da tela, rolagem, console e erros de página."],
+  ["axe-core 4.10.2", "Injetado pelo Playwright (a CSP do portal barra scripts de fora, então o contexto de teste ignora a CSP só para o axe); regras wcag2a e wcag2aa."],
+  ["API do portal", "POST /api/demandas/1/pergunte (campos avisos, aviso_modelo, origem) e GET /api/conta/llm antes e depois."],
+  ["Rastro (eventos da demanda)", "GET /api/demandas/1, ação pergunte: interpretado_por e tipo do motivo_llm."],
+  ["Card e critérios", "shared-docs/board/2-em-andamento/LST-75-…/card.md e progresso.md (só como contexto; não usados como prova)."]
+ ],
+ "escopo": "local (SQLite), empresa demo, demanda 1; telas de 375 e 1440 px; caminho sem chave (controle) e caminho com queda do Gemini.",
+ "testes": [
+  {
+   "id": "T75-01",
+   "cenario": "Queda do Gemini, resposta da API do \"Pergunte\"",
+   "situacao": "passou",
+   "resultado": "HTTP 200. avisos = [] e aviso_modelo = \"O modelo de IA não respondeu agora; o pedido foi interpretado por palavras-chave. Tente de novo em instantes para um gráfico mais fiel ao pedido.\" origem = palavras-chave. \"não respondeu\" aparece 1 vez somando avisos e aviso_modelo; a frase do núcleo não aparece. A resposta não expõe motivo_llm. Repetido em 3 rodadas, mesmo resultado.",
+   "vinculo": "C01"
+  },
+  {
+   "id": "T75-02",
+   "cenario": "Queda do Gemini, tela em 375 px",
+   "situacao": "passou",
+   "resultado": "Gráfico \"Soma de valor vendido por estado\" com 7 barras; nenhum p.aviso acima do gráfico; um único aviso de queda abaixo da tabela (\"não respondeu\" 1 vez na área do Pergunte, frase do núcleo 0 vezes). Rolado ao centro, o aviso fica inteiro acima da barra inferior fixa (base 436 px × topo da barra 747 px). Sem rolagem horizontal (375 = 375), console sem erros, axe sem violações.",
+   "evidencia": ["capturas/LST75-queda-375-aviso-rolado.png", "capturas/LST75-queda-375-pagina.png"],
+   "vinculo": "C01"
+  },
+  {
+   "id": "T75-03",
+   "cenario": "Queda do Gemini, tela em 1440 px",
+   "situacao": "passou",
+   "resultado": "Mesmo resultado: nenhum aviso repetido; um único aviso de queda abaixo do gráfico. Sem rolagem horizontal (1440 = 1440), console sem erros, axe sem violações na página e no bloco do Pergunte.",
+   "evidencia": ["capturas/LST75-queda-1440.png", "capturas/LST75-queda-1440-pagina.png"],
+   "vinculo": "C01"
+  },
+  {
+   "id": "T75-04",
+   "cenario": "Rastro da ação na queda",
+   "situacao": "passou",
+   "resultado": "Último evento pergunte da demanda 1: interpretado_por = palavras-chave, pergunta gravada, motivo_llm com tipo GoogleInvalidRequestError. A tela diz o mesmo que o rastro (queda → palavras-chave).",
+   "vinculo": "C01"
+  },
+  {
+   "id": "T75-05",
+   "cenario": "Controle sem chave de IA (não é queda), tela em 1440 px e API",
+   "situacao": "passou",
+   "resultado": "avisos = []; aviso_modelo = \"Interpretado por palavras-chave (sem modelo de IA configurado).\"; nenhuma menção a queda; rastro com interpretado_por = palavras-chave e sem motivo_llm. O caminho sem modelo continua como antes. Sem rolagem, console limpo, axe sem violações.",
+   "evidencia": ["capturas/LST75-sem-chave-1440.png", "capturas/LST75-sem-chave-1440-pagina.png"],
+   "vinculo": "C02"
+  },
+  {
+   "id": "T75-06",
+   "cenario": "Outros avisos do núcleo continuam na resposta durante a queda",
+   "situacao": "inconclusivo",
+   "resultado": "O único outro aviso que o núcleo emite (\"esta tabela não tem valor numérico: mostrei a contagem de registros\") só aparece numa tabela sem medidas. A demanda da demo tem medidas (valor_vendido, valor_orcado), então não há como provocá-lo pela tela ou pela API. Não observado nem a favor nem contra.",
+   "vinculo": "C02"
+  },
+  {
+   "id": "T75-07",
+   "cenario": "Provas do card em pytest: -k aviso_unico_na_queda (C01) e testes do Pergunte e do Gemini (C02)",
+   "situacao": "não executado",
+   "resultado": "Os comandos `uv run pytest -q tests/test_paineis.py -k aviso_unico_na_queda` e `uv run pytest -q tests/test_paineis.py tests/test_rapido.py -k \"pergunte or gemini\"` pedem aprovação nesta sessão e não rodaram. O avaliador não reaproveita resultado do construtor ou do portão.",
+   "vinculo": "C01, C02"
+  }
+ ],
+ "nao_aprovacao": [
+  "C02 não está provado: a parte \"os outros avisos do núcleo continuam\" não pôde ser exercitada com os dados da demo (T75-06), e \"os testes do Pergunte e do Gemini seguem verdes\" não foi conferida porque o pytest não rodou (T75-07).",
+  "As duas provas em pytest do card precisam rodar com saída verde antes do Feito, numa sessão com permissão para executá-las."
+ ],
+ "sugestoes": [
+  {
+   "id": "S75-01",
+   "titulo": "Deixar o aviso de queda mais visível",
+   "texto": "O aviso de queda agora é o único e sai no rodapé do resultado, em texto discreto (classe quem, cinza), abaixo de \"ver a tabela e como calculei\". Antes a frase do núcleo aparecia em destaque (p.aviso) acima do gráfico. Vale decidir se a queda, por mudar a interpretação do pedido, deve aparecer acima do gráfico com o estilo de aviso.",
+   "evidencia": ["capturas/LST75-queda-1440.png"]
+  },
+  {
+   "id": "S75-02",
+   "titulo": "Dados de demo que exercitem o aviso de tabela sem valor",
+   "texto": "Uma fonte de exemplo sem coluna numérica permitiria conferir na tela que outros avisos do núcleo continuam junto com o aviso de queda (C02)."
+  }
+ ],
+ "mais_testes": [
+  {"id": "M75-01", "titulo": "Queda por cota e por sobrecarga", "texto": "Repetir com 429 (cota) e 503 (alta demanda) no modelo principal e no reserva; aqui só a chave inválida foi testada."},
+  {"id": "M75-02", "titulo": "Produção", "texto": "Conferir em produção com o login de QA, lendo o rastro (eventos) da ação pergunte, como no LST-57."},
+  {"id": "M75-03", "titulo": "Streamlit (lastro/rapido)", "texto": "O card diz que o núcleo e o Streamlit continuam iguais; conferir que lá a frase de queda do núcleo segue aparecendo."}
+ ],
+ "decisoes": [
+  ["Tiago", "Se aceita o C02 provado só pelos testes automatizados, ou se pede dado de demo para conferir na tela (S75-02)."],
+  ["Tiago", "Se o aviso único de queda deve ganhar destaque visual (S75-01)."]
+ ],
+ "encaminhamento": "LST-75 · avaliação de QA (local, 375 e 1440 px): C01 passou na tela, na API e no rastro: na queda do Gemini sai um único aviso, em aviso_modelo, e avisos não repete a frase do núcleo; sem rolagem horizontal, console limpo, axe sem violações. C02 ficou inconclusivo: o outro aviso do núcleo não acontece com os dados da demo e as provas em pytest não rodaram nesta sessão. Não aprovado para Feito até as provas do C02 rodarem verdes."
+}

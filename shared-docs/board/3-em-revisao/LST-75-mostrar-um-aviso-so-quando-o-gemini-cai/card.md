@@ -2,7 +2,7 @@
 chave: LST-75
 jira: https://adelecrm.atlassian.net/browse/LST-75
 secao: NUC
-status: em-andamento
+status: em-revisao
 especialista: engenheiro-backend
 pode_alterar: ["tests/test_paineis.py"]
 ---
