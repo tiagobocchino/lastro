@@ -377,6 +377,12 @@ class Repo:
         self.con.commit()
         return int(cur.lastrowid)
 
+    def lote(self):  # noqa: ANN201
+        """No SQLite local não há ida e volta de rede: o lote do Postgres (LST-78) aqui não faz nada."""
+        from contextlib import nullcontext
+
+        return nullcontext()
+
     def demanda(self, demanda_id: int) -> dict | None:
         r = self.con.execute("SELECT * FROM demandas WHERE tenant_id=? AND id=?", (self.tenant, demanda_id)).fetchone()
         if r is None:
@@ -387,8 +393,13 @@ class Repo:
         return d
 
     def demandas(self) -> list[dict]:
-        rows = self.con.execute("SELECT id FROM demandas WHERE tenant_id=? ORDER BY id DESC", (self.tenant,)).fetchall()
-        return [self.demanda(r["id"]) for r in rows]  # type: ignore[misc]
+        out = []
+        for r in self.con.execute("SELECT * FROM demandas WHERE tenant_id=? ORDER BY id DESC", (self.tenant,)).fetchall():
+            d = dict(r)
+            for k in ("fontes", "grill", "respostas", "resultado"):
+                d[k] = json.loads(d[k])
+            out.append(d)
+        return out  # uma consulta, não uma por análise (LST-78)
 
     # ---- cargas agendadas (LST-7) ----------------------------------------------------
     def criar_carga(self, fonte_id: int, saas: str, entidade: str, variaveis: dict, chave: str = "id", modo: str = "real",

@@ -1,0 +1,32 @@
+{
+ "rotulo": "depois",
+ "telas": [
+  {
+   "largura": 375,
+   "tempos": [
+    2.51,
+    2.495,
+    2.502
+   ],
+   "media": 2.5,
+   "console": []
+  },
+  {
+   "largura": 1440,
+   "tempos": [
+    2.501,
+    2.511,
+    2.515
+   ],
+   "media": 2.51,
+   "console": []
+  }
+ ],
+ "simultaneos": {
+  "pedidos": 20,
+  "ok": 20,
+  "p50": 4.703,
+  "p95": 7.898,
+  "total_s": 8.154
+ }
+}

@@ -1234,3 +1234,82 @@ def test_rls_financeiro_papeis_e_outra_empresa(dois_tokens, banco_pg):
     assert ges.execute("SELECT n FROM fin_uso()").fetchone()["n"] == 1
     outro = como(o, "admin")
     assert outro.execute("SELECT count(*) AS n FROM fin_contas").fetchone()["n"] == 0
+
+
+# ---- LST-78: idas ao banco por pedido no Postgres ----------------------------------------------
+
+def test_consultas_por_pedido_do_inicio_no_postgres(url_pg, tmp_path, monkeypatch):
+    """Início, Indicadores, Análises e Tarefas: uma transação por tela, aberta numa ida só (antes: 59 idas no Início)."""
+    import importlib
+
+    import psycopg
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("LASTRO_HOME", str(tmp_path))
+    monkeypatch.setenv("LASTRO_BANCO_URL", url_pg)
+    from lastro import api
+
+    api = importlib.reload(api)
+    t = f"idas{uuid.uuid4().hex[:6]}"
+    api.banco.criar_tenant(t, "Idas")
+    api.banco.criar_usuario(t, f"adm@{t}", "Adm", "admin", "senha-longa-de-teste")
+    c = TestClient(api.app)
+    adm = {"Authorization": "Bearer " + c.post("/api/login", json={"email": f"adm@{t}", "senha": "senha-longa-de-teste"}).json()["token"]}
+    c.post("/api/fontes", headers=adm, files={"arquivo": ("orcamentos.csv", EXEMPLO.read_bytes(), "text/csv")})
+    c.put("/api/modulos/tarefas", headers=adm, json={"ligado": True})
+    idas = [0]
+    original = psycopg.Connection.execute
+
+    def contar(self, *a, **k):
+        idas[0] += 1
+        return original(self, *a, **k)
+
+    monkeypatch.setattr(psycopg.Connection, "execute", contar)
+    limites = {"/api/inicio": 16, "/api/indicadores": 8, "/api/demandas": 6, "/api/tarefas": 8, "/api/me": 6}
+    medidas = {}
+    for rota in limites:
+        c.get(rota, headers=adm)
+        idas[0] = 0
+        assert c.get(rota, headers=adm).status_code == 200
+        medidas[rota] = idas[0]
+    api.banco.fechar()
+    assert all(medidas[r] <= limites[r] for r in limites), medidas
+
+
+def test_consultas_por_pedido_lotes_simultaneos_sem_impasse(url_pg, tmp_path, monkeypatch):
+    """Vários Inícios ao mesmo tempo com pool pequeno: o lote segura uma conexão e as leituras de dono pedem outra.
+    Se as duas viessem do mesmo pool, todos esperariam todos (impasse até o timeout do pool)."""
+    import importlib
+    from concurrent.futures import ThreadPoolExecutor
+
+    from fastapi.testclient import TestClient
+
+    from lastro.banco_postgres import BancoPostgres
+
+    monkeypatch.setenv("LASTRO_HOME", str(tmp_path))
+    monkeypatch.setenv("LASTRO_BANCO_URL", url_pg)
+    from lastro import api
+
+    api = importlib.reload(api)
+    api.banco.fechar()
+    api.banco = BancoPostgres(url_pg, max_conexoes=2)
+    for pool in (api.banco.pool, getattr(api.banco, "pool_dono", api.banco.pool)):
+        pool.timeout = 5
+    t = f"simul{uuid.uuid4().hex[:6]}"
+    api.banco.criar_tenant(t, "Simultâneo")
+    api.banco.criar_usuario(t, f"adm@{t}", "Adm", "admin", "senha-longa-de-teste")
+    c = TestClient(api.app)
+    adm = {"Authorization": "Bearer " + c.post("/api/login", json={"email": f"adm@{t}", "senha": "senha-longa-de-teste"}).json()["token"]}
+    original = api.banco.usuarios
+
+    def devagar(tenant):  # alarga a janela em que o lote está aberto e a leitura de dono é pedida
+        import time
+
+        time.sleep(0.3)
+        return original(tenant)
+
+    monkeypatch.setattr(api.banco, "usuarios", devagar)
+    with ThreadPoolExecutor(8) as ex:
+        status = list(ex.map(lambda _: TestClient(api.app).get("/api/inicio", headers=adm).status_code, range(8)))
+    api.banco.fechar()
+    assert status == [200] * 8, status

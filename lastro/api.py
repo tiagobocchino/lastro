@@ -115,32 +115,50 @@ async def cabecalhos_seguranca(request, call_next):
 NAO_MEDIR = ("/saude", "/web/", "/site", "/favicon", "/robots.txt", "/sitemap.xml")
 
 
+def _gravar_metrica(status: int, ms: int, metodo: str, rota: str, tem_login: bool, caminho: str, erro: str | None) -> None:
+    """Conta a requisição e, se for erro que alguém viu, guarda o erro. Falha ao gravar nunca derruba nada."""
+    try:
+        banco.registrar_metrica(status, ms)
+        # erros que alguém viu (26/11): 401 de quem não está logado não conta
+        sem_login = status == 401 and not tem_login and caminho != "/api/login"
+        if status >= 400 and not sem_login and metodo != "HEAD":  # HEAD / é a verificação do Render
+            banco.registrar_erro(metodo, rota, status, erro)
+    except Exception as e:  # noqa: BLE001
+        log.warning("métrica não gravada: %s", type(e).__name__)
+
+
 @app.middleware("http")
 async def medir(request, call_next):
-    """Conta requisições, 4xx, 5xx e latência por hora (LST-26). Falha ao gravar nunca derruba a resposta."""
+    """Conta requisições, 4xx, 5xx e latência por hora (LST-26). A gravação vai depois da resposta (LST-78): no
+    Postgres ela custava idas ao banco que o usuário esperava."""
+    from starlette.background import BackgroundTask, BackgroundTasks
     from starlette.concurrency import run_in_threadpool
 
     inicio = time.perf_counter()
-    status = 500
+    medir_esta = not request.url.path.startswith(NAO_MEDIR)
+
+    def dados(status: int) -> tuple:
+        rota = getattr(request.scope.get("route"), "path", request.url.path)
+        return (status, int((time.perf_counter() - inicio) * 1000), request.method, rota, "authorization" in request.headers,
+                request.url.path, getattr(request.state, "erro", None))
+
     try:
         resposta = await call_next(request)
-        status = resposta.status_code
-        return resposta
     except Exception as e:
         request.state.erro = f"{type(e).__name__}: {e}"
+        if medir_esta:
+            await run_in_threadpool(_gravar_metrica, *dados(500))
         raise
-    finally:
-        if not request.url.path.startswith(NAO_MEDIR):
-            ms = int((time.perf_counter() - inicio) * 1000)
-            try:
-                await run_in_threadpool(banco.registrar_metrica, status, ms)
-                # erros que alguém viu (26/11): 401 de quem não está logado não conta
-                sem_login = status == 401 and "authorization" not in request.headers and request.url.path != "/api/login"
-                if status >= 400 and not sem_login and request.method != "HEAD":  # HEAD / é a verificação do Render
-                    rota = getattr(request.scope.get("route"), "path", request.url.path)
-                    await run_in_threadpool(banco.registrar_erro, request.method, rota, status, getattr(request.state, "erro", None))
-            except Exception as e:  # noqa: BLE001
-                log.warning("métrica não gravada: %s", type(e).__name__)
+    if medir_esta:
+        tarefa = BackgroundTask(_gravar_metrica, *dados(resposta.status_code))
+        if resposta.background is None:
+            resposta.background = tarefa
+        else:
+            junto = BackgroundTasks()
+            junto.add_task(resposta.background.func, *resposta.background.args, **resposta.background.kwargs)
+            junto.add_task(_gravar_metrica, *tarefa.args)
+            resposta.background = junto
+    return resposta
 
 
 @app.exception_handler(HTTPException)
@@ -291,6 +309,18 @@ def _modulo(s: Sessao, p: Plataforma, modulo: str, acao: str) -> None:
         raise HTTPException(403, str(e)) from e
 
 
+def em_lote(f):  # noqa: ANN001, ANN201
+    """Leituras de uma tela numa transação só do Postgres (LST-78). O endpoint precisa receber `p` (Plataforma)."""
+    import functools
+
+    @functools.wraps(f)
+    def envolto(*a, **k):  # noqa: ANN002, ANN003, ANN202
+        with k["p"].repo.lote():
+            return f(*a, **k)
+
+    return envolto
+
+
 def _cota(p: Plataforma, modulo: str, recurso: str) -> None:
     try:
         modulos.conferir_cota(modulo, recurso, p.repo.uso_cota().get(recurso, 0))
@@ -299,6 +329,7 @@ def _cota(p: Plataforma, modulo: str, recurso: str) -> None:
 
 
 @app.get("/api/me")
+@em_lote
 def me(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     """O que o portal precisa para montar o menu: empresa, papel e, por módulo ligado, o que este papel pode fazer."""
     return {"email": s.email, "papel": s.papel, "papel_texto": modulos.PAPEIS.get(s.papel, s.papel), "tenant": s.tenant,
@@ -308,6 +339,7 @@ def me(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(p
 
 
 @app.get("/api/inicio")
+@em_lote
 def tela_inicio(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     """Tela inicial do dono (LST-63): números das análises aprovadas, o que precisa de atenção (só o que o papel
     resolve) e os primeiros passos. Uma chamada só, montada sobre o que já existe."""
@@ -362,6 +394,7 @@ def _indicador_publico(p: Plataforma, ind: dict) -> dict:
 
 
 @app.get("/api/indicadores")
+@em_lote
 def listar_indicadores(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     _modulo(s, p, "indicadores", "ver")
     out: dict = {"indicadores": [_indicador_publico(p, i) for i in p.repo.indicadores()],
@@ -630,6 +663,7 @@ def _erro(e: Exception) -> HTTPException:
 
 
 @app.get("/api/demandas")
+@em_lote
 def listar(p: Annotated[Plataforma, Depends(plataforma)]) -> list[dict]:
     return [_resumo(d) for d in p.repo.demandas()]
 
@@ -646,6 +680,7 @@ def abrir(dados: NovaDemanda, s: Annotated[Sessao, Depends(sessao)], p: Annotate
 
 
 @app.get("/api/demandas/{did}")
+@em_lote
 def ver(did: int, s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)]) -> dict:
     d = p.repo.demanda(did)
     if not d:
@@ -2221,6 +2256,7 @@ def _origem_da_tarefa(s: Sessao, p: Plataforma, origem: str, origem_id: int) -> 
 
 
 @app.get("/api/tarefas")
+@em_lote
 def tarefas_lista(s: Annotated[Sessao, Depends(sessao)], p: Annotated[Plataforma, Depends(plataforma)], filtro: str = "minhas") -> dict:
     from . import tarefas
 

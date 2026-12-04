@@ -1,0 +1,106 @@
+{
+ "url": "http://127.0.0.1:8002",
+ "quando": "2026-12-04T00:36:29.349Z",
+ "passou": 14,
+ "total": 14,
+ "testes": [
+  {
+   "id": "L84-inicio-375",
+   "cenario": "inicio em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": []
+  },
+  {
+   "id": "L84-analise-1-375",
+   "cenario": "analise-1 em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": []
+  },
+  {
+   "id": "L84-analise-2-375",
+   "cenario": "analise-2 em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": []
+  },
+  {
+   "id": "L84-crm-375",
+   "cenario": "crm em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": []
+  },
+  {
+   "id": "L84-financeiro-375",
+   "cenario": "financeiro em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": []
+  },
+  {
+   "id": "L84-indicadores-375",
+   "cenario": "indicadores em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": []
+  },
+  {
+   "id": "L84-bi-375",
+   "cenario": "bi em 375 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": []
+  },
+  {
+   "id": "L84-inicio-1440",
+   "cenario": "inicio em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": []
+  },
+  {
+   "id": "L84-analise-1-1440",
+   "cenario": "analise-1 em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": []
+  },
+  {
+   "id": "L84-analise-2-1440",
+   "cenario": "analise-2 em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": []
+  },
+  {
+   "id": "L84-crm-1440",
+   "cenario": "crm em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": []
+  },
+  {
+   "id": "L84-financeiro-1440",
+   "cenario": "financeiro em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": []
+  },
+  {
+   "id": "L84-indicadores-1440",
+   "cenario": "indicadores em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": []
+  },
+  {
+   "id": "L84-bi-1440",
+   "cenario": "bi em 1440 px: sem rolagem lateral, axe limpo, console limpo",
+   "situacao": "passou",
+   "resultado": "rolagem 0; axe: 0; console: limpo",
+   "evidencia": []
+  }
+ ]
+}

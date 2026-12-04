@@ -8,11 +8,12 @@ mostra; o filtro por tenant no SQL fica como segunda trava, não como a única.
 from __future__ import annotations
 
 import json
+import threading
 import time
 from contextlib import contextmanager
 from typing import Iterator
 
-from psycopg import Connection
+from psycopg import Connection, sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
@@ -36,22 +37,59 @@ def claims(tenant: str, email: str, papel: str) -> str:
 class BancoPostgres:
     def __init__(self, url: str, max_conexoes: int = 4):
         # prepare_threshold=None: o pooler do Supabase em modo transação não aceita prepared statements.
-        self.pool = ConnectionPool(
-            url, min_size=1, max_size=max_conexoes, open=True,
-            kwargs={"row_factory": dict_row, "prepare_threshold": None, "autocommit": False},
-        )
+        # autocommit=True: a transação é aberta à mão, junto com as claims, numa ida só ao banco (LST-78).
+        kwargs = {"row_factory": dict_row, "prepare_threshold": None, "autocommit": True}
+        self.pool = ConnectionPool(url, min_size=1, max_size=max_conexoes, open=True, kwargs=kwargs)
+        # Dono do banco num pool à parte: um pedido em lote segura uma conexão de `pool` e pode pedir uma leitura de
+        # dono; quem segura uma conexão de `pool_dono` nunca espera outra, então não há espera em círculo (LST-78).
+        self.pool_dono = ConnectionPool(url, min_size=1, max_size=max_conexoes, open=True, kwargs=kwargs)
+        self._local = threading.local()  # lote aberto nesta thread (um pedido síncrono roda inteiro numa thread)
 
     @contextmanager
     def _como(self, tenant: str, email: str, papel: str) -> Iterator[Connection]:
-        with self.pool.connection() as con, con.transaction():
-            con.execute("SET LOCAL ROLE authenticated")
-            con.execute("SELECT set_config('request.jwt.claims', %s, true)", (claims(tenant, email, papel),))
-            yield con
+        """Transação como `authenticated` com as claims do usuário. BEGIN, papel e claims vão numa ida só (LST-78:
+        eram três). Dentro de um `lote` do mesmo usuário, reaproveita a transação aberta."""
+        chave = (tenant, email.lower(), papel)
+        aberta = getattr(self._local, "lote", None)
+        if aberta is not None and aberta[0] == chave:
+            yield aberta[1]
+            return
+        with self.pool.connection() as con:
+            con.execute(sql.SQL("BEGIN; SELECT set_config('role', 'authenticated', true), set_config('request.jwt.claims', {}, true)")
+                        .format(sql.Literal(claims(tenant, email, papel))))
+            try:
+                yield con
+            except BaseException:
+                con.execute("ROLLBACK")
+                raise
+            con.execute("COMMIT")
+
+    @contextmanager
+    def lote(self, tenant: str, email: str, papel: str) -> Iterator[None]:
+        """Uma transação para várias leituras do mesmo pedido (LST-78): cada consulta deixa de pagar BEGIN, claims e COMMIT."""
+        if getattr(self._local, "lote", None) is not None:
+            yield
+            return
+        with self._como(tenant, email, papel) as con:
+            self._local.lote = ((tenant, email.lower(), papel), con)
+            try:
+                yield
+            finally:
+                self._local.lote = None
+
+    def em_lote(self) -> bool:
+        return getattr(self._local, "lote", None) is not None
 
     @contextmanager
     def _dono(self) -> Iterator[Connection]:
         """Conexão do dono do banco: só para login (antes de saber o tenant) e cadastro de tenant."""
-        with self.pool.connection() as con, con.transaction():
+        with self.pool_dono.connection() as con, con.transaction():
+            yield con
+
+    @contextmanager
+    def _dono_leitura(self) -> Iterator[Connection]:
+        """Dono do banco para um comando só (leitura ou um INSERT atômico): sem BEGIN/COMMIT, uma ida (LST-78)."""
+        with self.pool_dono.connection() as con:
             yield con
 
     def ping(self) -> None:
@@ -61,7 +99,7 @@ class BancoPostgres:
     def registrar_metrica(self, status: int, ms: int, agora: float | None = None) -> None:
         agora = time.time() if agora is None else agora
         sql = SQL_METRICA.format(t="interno.metricas_api", h="to_timestamp(%s)", p="%s")
-        with self._dono() as con:
+        with self._dono_leitura() as con:
             con.execute(sql, (hora_cheia(agora), int(400 <= status < 500), int(status >= 500), ms))
 
     def registrar_erro(self, metodo: str, rota: str, status: int, mensagem: str | None) -> None:
@@ -96,7 +134,7 @@ class BancoPostgres:
             con.execute("INSERT INTO tenants (id, nome) VALUES (%s, %s) ON CONFLICT (id) DO NOTHING", (tenant_id, nome))
 
     def nome_tenant(self, tenant_id: str) -> str | None:
-        with self._dono() as con:
+        with self._dono_leitura() as con:
             r = con.execute("SELECT nome FROM tenants WHERE id = %s", (tenant_id,)).fetchone()
         return r["nome"] if r else None
 
@@ -161,7 +199,7 @@ class BancoPostgres:
         return True
 
     def usuarios(self, tenant: str) -> list[dict]:
-        with self._dono() as con:
+        with self._dono_leitura() as con:
             return [dict(r) for r in con.execute(
                 "SELECT email, nome, papel, trocar_senha FROM usuarios WHERE tenant_id=%s ORDER BY email", (tenant,))]
 
@@ -209,7 +247,7 @@ class BancoPostgres:
                                    (dia,)).fetchone()["n"])
 
     def retidos_por_cota(self, tenant: str, dia: str) -> int:
-        with self._dono() as con:
+        with self._dono_leitura() as con:
             return int(con.execute("SELECT count(DISTINCT envio) AS n FROM interno.envios_email WHERE tenant_id=%s AND dia=%s AND status='cota'",
                                    (tenant, dia)).fetchone()["n"])
 
@@ -248,6 +286,7 @@ class BancoPostgres:
 
     def fechar(self) -> None:
         self.pool.close()
+        self.pool_dono.close()
 
 
 _SQL_PREF = ("INSERT INTO preferencias_email (tenant_id, email, resumo, alertas) VALUES (%s,%s,%s,%s) ON CONFLICT (tenant_id, email) "
@@ -264,9 +303,19 @@ class RepoPostgres:
 
     def __init__(self, banco: BancoPostgres, tenant: str, email: str, papel: str):
         self.banco, self.tenant, self.email, self.papel = banco, tenant, email.lower(), papel
+        self._modulos: dict[str, bool] | None = None
 
     def _con(self):  # noqa: ANN202
         return self.banco._como(self.tenant, self.email, self.papel)
+
+    @contextmanager
+    def lote(self) -> Iterator[None]:
+        """Leituras de um pedido numa transação só (LST-78)."""
+        try:
+            with self.banco.lote(self.tenant, self.email, self.papel):
+                yield
+        finally:
+            self._modulos = None
 
     def registrar(self, ator: str, acao: str, detalhe: dict | str, demanda_id: int | None = None) -> None:
         if isinstance(detalhe, str):
@@ -329,8 +378,12 @@ class RepoPostgres:
 
     def demandas(self) -> list[dict]:
         with self._con() as con:
-            ids = [r["id"] for r in con.execute("SELECT id FROM demandas WHERE tenant_id=%s ORDER BY id DESC", (self.tenant,))]
-        return [self.demanda(i) for i in ids]  # type: ignore[misc]
+            rows = con.execute(
+                "SELECT id, tenant_id, autor, pergunta, fontes, status, grill, respostas, resultado, "
+                "extract(epoch FROM criado_em)::float AS criado_em FROM demandas WHERE tenant_id=%s ORDER BY id DESC",
+                (self.tenant,),
+            ).fetchall()
+        return [{**dict(r), "fontes": [int(x) for x in r["fontes"]]} for r in rows]  # uma consulta, não uma por análise (LST-78)
 
     # ---- cargas agendadas (LST-7) ----------------------------------------------------
     def criar_carga(self, fonte_id: int, saas: str, entidade: str, variaveis: dict, chave: str = "id", modo: str = "real",
@@ -394,9 +447,14 @@ class RepoPostgres:
 
     # ---- módulos (LST-61, ADR 0012) --------------------------------------------------------
     def modulos(self) -> dict[str, bool]:
+        if self._modulos is not None:  # dentro de um lote a escolha não muda: uma leitura por tela (LST-78)
+            return dict(self._modulos)
         with self._con() as con:
-            return {r["modulo"]: r["ligado"] for r in con.execute(
+            escolhas = {r["modulo"]: r["ligado"] for r in con.execute(
                 "SELECT modulo, ligado FROM tenant_modulos WHERE tenant_id=%s", (self.tenant,))}
+        if self.banco.em_lote():
+            self._modulos = escolhas
+        return dict(escolhas)
 
     def definir_modulo(self, modulo: str, ligado: bool, autor: str) -> None:
         with self._con() as con:
