@@ -2,9 +2,9 @@
 chave: LST-75
 jira: https://adelecrm.atlassian.net/browse/LST-75
 secao: NUC
-status: bloqueado
+status: em-andamento
 especialista: engenheiro-backend
-bloqueado: "construtor mexeu no que julga a mudança (alterou o que julga a mudança: tests/test_paineis.py)"
+pode_alterar: ["tests/test_paineis.py"]
 ---
 
 # Mostrar um aviso só quando o Gemini cai no "Pergunte" (piloto do harness)
@@ -30,3 +30,7 @@ bloqueado: "construtor mexeu no que julga a mudança (alterou o que julga a muda
 ## Bloqueado pelo harness (04/12 13:12)
 
 construtor mexeu no que julga a mudança (alterou o que julga a mudança: tests/test_paineis.py)
+
+## Desbloqueio (04/12/2026, decisão do Tiago)
+
+A volta 1 parou na guarda de integridade: o teste da prova do C01 (`-k aviso_unico_na_queda`) mora em `tests/test_paineis.py`, arquivo existente; o construtor só acrescentou o teste novo (+22, nada removido). O Tiago liberou só esse arquivo (`pode_alterar`); o resto de `tests/` e o harness continuam protegidos.
