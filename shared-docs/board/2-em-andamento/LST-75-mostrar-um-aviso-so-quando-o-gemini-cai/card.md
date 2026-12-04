@@ -2,7 +2,7 @@
 chave: LST-75
 jira: https://adelecrm.atlassian.net/browse/LST-75
 secao: NUC
-status: a-fazer
+status: em-andamento
 especialista: engenheiro-backend
 ---
 
