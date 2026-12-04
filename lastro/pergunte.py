@@ -27,6 +27,7 @@ AVISO_CLIENTE = ("Interpretado pelo modelo de IA da sua empresa. O padrão de co
 AVISO_SEM_LLM = "Interpretado por palavras-chave (sem modelo de IA configurado)."
 AVISO_QUEDA = ("O modelo de IA não respondeu agora; o pedido foi interpretado por palavras-chave. Tente de novo em instantes "
                "para um gráfico mais fiel ao pedido.")
+FRASE_QUEDA_NUCLEO = "O Gemini não respondeu agora"  # início do aviso que `nucleo.interpretar` põe em `avisos` na queda
 
 
 def tabela(did: int) -> str:
@@ -69,6 +70,8 @@ def responder(did: int, gold: Path, cat_demanda: dict, pergunta: str, chave_clie
         plano = nucleo.interpretar(pergunta, cat, llm)
         if llm is not None and any("palavras-chave" in a for a in plano.avisos):
             origem, aviso = "palavras-chave", AVISO_QUEDA
+            # LST-75: a queda já sai em `aviso_modelo`; a frase do núcleo repetiria o mesmo aviso na tela
+            plano.avisos = [a for a in plano.avisos if not a.startswith(FRASE_QUEDA_NUCLEO)]
         colunas, linhas = nucleo.executar(con, plano)
         q, _ = nucleo.sql(plano)
         return {"titulo": plano.titulo, "grafico": plano.grafico, "por_mes": plano.por_mes, "dimensao": plano.dimensao,

@@ -402,6 +402,28 @@ def test_pergunte_avisa_quando_o_gemini_cai(api_aprovada, monkeypatch, caplog):
     assert rastro and "has no access" in str(rastro[-1]) and "AIzaSyFALSA" not in str(rastro[-1])
 
 
+def test_pergunte_aviso_unico_na_queda(api_aprovada, monkeypatch):
+    """LST-75 (MEL-02 do QA do LST-57): na queda do Gemini a tela mostrava dois avisos com a mesma frase.
+    O "Pergunte" fica só com o aviso do portal (`aviso_modelo`); `avisos` não repete a frase do núcleo."""
+    from lastro import pergunte
+    from lastro.rapido import nucleo
+
+    _, c, _cab, ana, rui, did = api_aprovada
+    c.post(f"/api/demandas/{did}/revisao", headers=rui, json={"aprovado": True, "parecer": "ok"})
+
+    class Caido:
+        def __getattr__(self, nome):
+            raise RuntimeError("503 high demand")
+
+    monkeypatch.setattr(nucleo, "modelo_gemini", lambda chave, modelo: Caido())
+    monkeypatch.setenv("GOOGLE_API_KEY", "chave-do-lastro-de-teste-0123456789")
+    r = c.post(f"/api/demandas/{did}/pergunte", headers=ana, json={"pergunta": "valor vendido por vendedor"}).json()
+    assert r["origem"] == "palavras-chave" and r["aviso_modelo"] == pergunte.AVISO_QUEDA
+    assert not any("não respondeu" in a or "Gemini" in a for a in r["avisos"])
+    quedas = [a for a in [*r["avisos"], r["aviso_modelo"]] if "palavras-chave" in a]
+    assert quedas == [pergunte.AVISO_QUEDA]  # um aviso de queda só
+
+
 def test_gemini_sobrecarregado_tenta_o_modelo_reserva():
     """LST-57: em produção o gemini-flash-latest devolvia 503 (alta demanda); antes de cair nas palavras-chave, tenta o reserva."""
     from lastro.rapido import nucleo
