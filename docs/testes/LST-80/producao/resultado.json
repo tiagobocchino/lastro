@@ -1,0 +1,24 @@
+{
+  "url": "https://lastro-api-73zx.onrender.com",
+  "quando": "2026-12-04 13:00:38",
+  "testes": [
+    {
+      "id": "P1",
+      "cenario": "corpo JSON acima de 1 MB",
+      "situacao": "passou",
+      "resultado": "HTTP 413; cabeçalhos ausentes: nenhum"
+    },
+    {
+      "id": "P2",
+      "cenario": "leituras sem sessão",
+      "situacao": "passou",
+      "resultado": "{\"/api/demandas\": 401, \"/api/demandas/1\": 401, \"/api/fontes\": 401, \"/api/cargas\": 401, \"/api/saas\": 401, \"/api/bi/erros\": 401}"
+    },
+    {
+      "id": "P3",
+      "cenario": "pergunta de 301 caracteres sem sessão",
+      "situacao": "passou",
+      "resultado": "HTTP 401 (sem sessão a autenticação responde antes)"
+    }
+  ]
+}

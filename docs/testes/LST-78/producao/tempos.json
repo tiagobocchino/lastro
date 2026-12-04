@@ -1,0 +1,61 @@
+{
+ "url": "https://lastro-api-73zx.onrender.com",
+ "quando": "2026-12-04 13:07",
+ "medidas": {
+  "/api/me": {
+   "status": 200,
+   "media_s": 0.5,
+   "tempos": [
+    0.5,
+    0.5,
+    0.51,
+    0.5,
+    0.5
+   ]
+  },
+  "/api/inicio": {
+   "status": 200,
+   "media_s": 1.79,
+   "tempos": [
+    1.78,
+    1.8,
+    1.79,
+    1.75,
+    1.83
+   ]
+  },
+  "/api/indicadores": {
+   "status": 200,
+   "media_s": 1.19,
+   "tempos": [
+    1.2,
+    1.18,
+    1.19,
+    1.2,
+    1.2
+   ]
+  },
+  "/api/demandas": {
+   "status": 200,
+   "media_s": 0.61,
+   "tempos": [
+    0.61,
+    0.62,
+    0.62,
+    0.61,
+    0.62
+   ]
+  },
+  "/api/tarefas": {
+   "status": 200,
+   "media_s": 0.73,
+   "tempos": [
+    0.74,
+    0.73,
+    0.74,
+    0.73,
+    0.74
+   ]
+  }
+ }
+}

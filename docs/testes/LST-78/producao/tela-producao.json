@@ -1,0 +1,32 @@
+{
+ "rotulo": "producao",
+ "telas": [
+  {
+   "largura": 375,
+   "tempos": [
+    3.283,
+    3.17,
+    3.336
+   ],
+   "media": 3.26,
+   "console": []
+  },
+  {
+   "largura": 1440,
+   "tempos": [
+    3.131,
+    3.179,
+    3.161
+   ],
+   "media": 3.16,
+   "console": []
+  }
+ ],
+ "simultaneos": {
+  "pedidos": 20,
+  "ok": 20,
+  "p50": 5.151,
+  "p95": 9.165,
+  "total_s": 9.879
+ }
+}
