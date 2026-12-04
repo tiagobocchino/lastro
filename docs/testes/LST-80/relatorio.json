@@ -1,0 +1,276 @@
+{
+ "titulo": "LST-80 · Módulo e papel nas leituras e tamanho das perguntas",
+ "subtitulo": "SEG-07, SEG-09 e SEG-11 do QA do LST-73",
+ "autoria": "Claude (testes automáticos e QA com Playwright) · para revisão do Tiago",
+ "data": "4 de dezembro de 2026",
+ "resumo": [
+  "Com o módulo Análises desligado, as 22 rotas de demanda (listar, ver, arquivo, painel, dashboard, conversa, Pergunte, relatórios e Looker) respondem 403. Antes, as de leitura só conferiam o login.",
+  "Leitura por papel segue o mesmo catálogo que monta o menu: fontes para quem vê Conectores ou abre análise (admin, gestor, analista, demandante); cargas e catálogo SaaS para quem vê Conectores (admin, gestor, analista); erros de BI para quem vê BI (admin, analista). Revisor, operador e leitor recebem 403.",
+  "Pergunte e conversa recusam mais de 300 caracteres (422), igual ao limite que o portal já tinha no campo. Corpo JSON acima de 1 MB é recusado com 413 antes de ser lido.",
+  "O portal deixou de pedir a agenda de cargas na lista de análises para quem não vê Conectores, então nenhum papel ganha 403 no console."
+ ],
+ "limites": "Rodou no servidor local (vitrine na 8002). A regra de papéis era a decisão pendente do card: apliquei a do catálogo de módulos (lista restrita por papel), que é a mesma que já esconde esses menus. Se preferir listas abertas a toda a empresa, é uma linha por rota.",
+ "fontes": [
+  [
+   "lastro/api.py",
+   "_analises_ligado (dependência das rotas de demanda), _ler (leitura por papel), limite_json e Field(max_length=300)."
+  ],
+  [
+   "lastro/web/app.js",
+   "Pedido de cargas só com Conectores · ver."
+  ],
+  [
+   "docs/testes/LST-80/qa.cjs",
+   "QA contra o servidor real."
+  ]
+ ],
+ "escopo": "lastro/api.py, lastro/web/app.js, testes e docs/testes/LST-80, na branch LST-80.",
+ "testes": [
+  {
+   "id": "L80-U1",
+   "cenario": "Análises desligado: 22 rotas de demanda (leitura inclusive) exigem o módulo",
+   "situacao": "passou",
+   "resultado": "tests/test_modulos.py::test_analises_desligado_fecha_todas_as_leituras_da_demanda (falhava antes: listar, ver e arquivo davam 200).",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-U2",
+   "cenario": "Leitura por papel de fontes, cargas, saas e bi/erros nos 7 papéis",
+   "situacao": "passou",
+   "resultado": "tests/test_seguranca.py::test_leitura_por_papel_de_fontes_cargas_saas_e_bi (falhava antes).",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-U3",
+   "cenario": "Pergunte e conversa com limite de 300 caracteres; corpo JSON acima de 1 MB recusado",
+   "situacao": "passou",
+   "resultado": "tests/test_paineis.py::test_pergunte_tamanho_e_limite_do_corpo_json (falhava antes: 324 caracteres davam 200) e test_pergunte_tamanho_413_sai_com_os_cabecalhos_de_seguranca.",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-U4",
+   "cenario": "Portal só pede /api/cargas a quem vê Conectores",
+   "situacao": "passou",
+   "resultado": "tests/test_portal_js.py::test_lista_de_analises_so_busca_cargas_de_quem_ve_conectores.",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-U5",
+   "cenario": "Suíte completa",
+   "situacao": "passou",
+   "resultado": "533 passed, 59 skipped.",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-papel-admin",
+   "cenario": "admin: lê só o que o catálogo de módulos permite",
+   "situacao": "passou",
+   "resultado": "/api/fontes 200; /api/cargas 200; /api/saas 200; /api/bi/erros 200",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-papel-gestor",
+   "cenario": "gestor: lê só o que o catálogo de módulos permite",
+   "situacao": "passou",
+   "resultado": "/api/fontes 200; /api/cargas 200; /api/saas 200; /api/bi/erros 403",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-papel-analista",
+   "cenario": "analista: lê só o que o catálogo de módulos permite",
+   "situacao": "passou",
+   "resultado": "/api/fontes 200; /api/cargas 200; /api/saas 200; /api/bi/erros 200",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-papel-revisor",
+   "cenario": "revisor: lê só o que o catálogo de módulos permite",
+   "situacao": "passou",
+   "resultado": "/api/fontes 403; /api/cargas 403; /api/saas 403; /api/bi/erros 403",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-papel-demandante",
+   "cenario": "demandante: lê só o que o catálogo de módulos permite",
+   "situacao": "passou",
+   "resultado": "/api/fontes 200; /api/cargas 403; /api/saas 403; /api/bi/erros 403",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-papel-operador",
+   "cenario": "operador: lê só o que o catálogo de módulos permite",
+   "situacao": "passou",
+   "resultado": "/api/fontes 403; /api/cargas 403; /api/saas 403; /api/bi/erros 403",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-papel-leitor",
+   "cenario": "leitor: lê só o que o catálogo de módulos permite",
+   "situacao": "passou",
+   "resultado": "/api/fontes 403; /api/cargas 403; /api/saas 403; /api/bi/erros 403",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-pergunte-300",
+   "cenario": "Pergunte e conversa recusam mais de 300 caracteres; pergunta curta segue",
+   "situacao": "passou",
+   "resultado": "324 caracteres: pergunte 422, conversa 422; pergunta curta: 200",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-json-1mb",
+   "cenario": "corpo JSON acima de 1 MB recusado antes de ser lido",
+   "situacao": "passou",
+   "resultado": "HTTP 413; X-Frame-Options DENY",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-desligado-api",
+   "cenario": "Análises desligado: listar, ver, arquivo, painel, dashboard, conversa e Looker respondem 403",
+   "situacao": "passou",
+   "resultado": "desligar 200; … 403; …/1 403; …/1/arquivo/pipeline 403; …/1/painel 403; …/1/dashboard 403; …/1/conversa 403; …/1/relatorio/looker 403",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-desligado-portal-375",
+   "cenario": "gestor com Análises desligado em 375 px: portal abre sem o menu Análises e sem erro no console",
+   "situacao": "passou",
+   "resultado": "menu: inicio, conectores, indicadores, crm, tarefas, financeiro; console: limpo",
+   "evidencia": [
+    "capturas/gestor-sem-analises-375.png"
+   ],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-desligado-portal-1440",
+   "cenario": "gestor com Análises desligado em 1440 px: portal abre sem o menu Análises e sem erro no console",
+   "situacao": "passou",
+   "resultado": "menu: inicio, conectores, indicadores, crm, tarefas, financeiro; console: limpo",
+   "evidencia": [
+    "capturas/gestor-sem-analises-1440.png"
+   ],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-religado",
+   "cenario": "Análises religado: a lista volta a responder",
+   "situacao": "passou",
+   "resultado": "religar 200",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-lista-demandante-375",
+   "cenario": "demandante em 375 px: lista de análises sem nenhum 403 e console limpo",
+   "situacao": "passou",
+   "resultado": "403: nenhum; console: limpo",
+   "evidencia": [
+    "capturas/analises-demandante-375.png"
+   ],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-lista-demandante-1440",
+   "cenario": "demandante em 1440 px: lista de análises sem nenhum 403 e console limpo",
+   "situacao": "passou",
+   "resultado": "403: nenhum; console: limpo",
+   "evidencia": [
+    "capturas/analises-demandante-1440.png"
+   ],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-lista-revisor-375",
+   "cenario": "revisor em 375 px: lista de análises sem nenhum 403 e console limpo",
+   "situacao": "passou",
+   "resultado": "403: nenhum; console: limpo",
+   "evidencia": [
+    "capturas/analises-revisor-375.png"
+   ],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-lista-revisor-1440",
+   "cenario": "revisor em 1440 px: lista de análises sem nenhum 403 e console limpo",
+   "situacao": "passou",
+   "resultado": "403: nenhum; console: limpo",
+   "evidencia": [
+    "capturas/analises-revisor-1440.png"
+   ],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-lista-leitor-375",
+   "cenario": "leitor em 375 px: lista de análises sem nenhum 403 e console limpo",
+   "situacao": "passou",
+   "resultado": "403: nenhum; console: limpo",
+   "evidencia": [
+    "capturas/analises-leitor-375.png"
+   ],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-lista-leitor-1440",
+   "cenario": "leitor em 1440 px: lista de análises sem nenhum 403 e console limpo",
+   "situacao": "passou",
+   "resultado": "403: nenhum; console: limpo",
+   "evidencia": [
+    "capturas/analises-leitor-1440.png"
+   ],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-R1",
+   "cenario": "Regressão: roteiro de telas do LST-73 (8 perfis, 375 e 1440 px)",
+   "situacao": "passou",
+   "resultado": "100 medições; console limpo em 98. As 2 restantes são o passo admin-looker-1 do próprio roteiro, já registrado no LST-81; nenhum 403 novo.",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  },
+  {
+   "id": "L80-R2",
+   "cenario": "Regressão: portal do LST-84 (7 telas, axe, console)",
+   "situacao": "passou",
+   "resultado": "14/14.",
+   "evidencia": [],
+   "vinculo": "LST-80"
+  }
+ ],
+ "nao_aprovacao": [],
+ "sugestoes": [
+  {
+   "id": "S1",
+   "titulo": "Limite também na pergunta da análise nova",
+   "texto": "POST /api/demandas aceita pergunta sem limite; o campo do portal não tem maxlength. Mesmo tratamento (300 ou 500 caracteres) num card pequeno."
+  }
+ ],
+ "mais_testes": [
+  {
+   "id": "M1",
+   "titulo": "Conferir em produção",
+   "texto": "Com a conta de QA: fontes e cargas por papel e o 422 do Pergunte."
+  }
+ ],
+ "decisoes": [
+  [
+   "Tiago",
+   "Confirmar a regra de papéis (restrita pelo catálogo) e dar o aval para o merge na main."
+  ]
+ ],
+ "encaminhamento": "Card em revisão. Pronto para o merge assim que o Tiago der o aval."
+}
